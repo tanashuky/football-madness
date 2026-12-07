@@ -1,0 +1,21 @@
+# Teşhis: Supabase projesinin durumunu (ACTIVE / INACTIVE / silinmiş) ve alan adının çözülüp çözülmediğini gösterir. Elle başlatılır.
+name: supabase-status
+on:
+  workflow_dispatch:
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: hukoepbvntsksefzguxl
+    steps:
+      - name: Alan adi
+        run: |
+          nslookup "$PROJECT_REF.supabase.co" || echo "DNS cozulmuyor"
+      - name: Proje durumu
+        run: |
+          curl -s -o projects.json -w "HTTP %{http_code}\n" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects"
+          jq -r 'if type=="array" then (.[] | "\(.id) \(.name) \(.status) \(.region) \(.created_at)") else tostring end' projects.json | cut -c1-300
+      - name: REST istegi
+        run: |
+          curl -s -m 20 -o /dev/null -w "HTTP %{http_code}\n" -H "apikey: sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU" "https://$PROJECT_REF.supabase.co/rest/v1/saves?select=profile&limit=1" || echo "istek basarisiz"
