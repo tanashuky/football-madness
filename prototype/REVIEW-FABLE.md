@@ -350,3 +350,12 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
 - Derin taktik önerisi: 40'tan fazla açılır kutu yerine oyuncu listesi; oyuncuya dokununca alttan açılan pencere; rol varsayılanından farklı seçim sarı çerçeveyle işaretli.
 - Açık soru: Ekranlar sekmesindeki "her şey yatay" kararı ile istemcinin bugünkü hali (menüler dikeyde de çalışıyor) uyuşmuyor; örnekler dikey çizildi.
 - Not: yazı tipleri şu an Google Fonts'tan `@import` ile geliyor; yön seçilince dosyalar uygulamaya gömülmeli (iOS'ta çevrimdışı açılış ve gizlilik beyanı için).
+
+## Yalnızca yatay kararı ve yatay düzen örnekleri (17 Aralık)
+- **Karar (kullanıcı):** dikey ekran yok; oyun baştan sona yatay tutulur. Dokümandaki "her şey yatay, kullanıcı telefonu çevirmez" kuralı teyit edildi. Gerekçe: maç zaten yatay; menü dikey olursa her maçta telefon çevrilir, dönme kilidiyle uğraşılır.
+- Güncel eğilim: tek elle oynanan gündelik oyunlar dikey; iki başparmakla gerçek zamanlı kontrol isteyen oyunlar ve futbol oyunlarının çoğu yatay. İki yönü birden desteklemek arayüz işini ikiye katlar.
+- **Öneri (onay bekliyor):** tüm menülerin yatay yerleşimi `design/gorsel-yon/land.*` ile çizildi; istemci kodu değişmedi. Kabuk: solda gezinme şeridi (Kulüp, Takım, Maç, Kadro yenileme + ana menü), üstte ince durum şeridi (başlık, kasa, profil, ayarlar), içerik yan yana panolarda, ana düğme sağ altta. Çentik ve alt çizgi payları hesaba katıldı.
+- Ekran ekran: ana menü (solda kariyer ve sıradaki maç, sağda diğer modlar ve kısayollar); Maç Modu takım/rakip seçimi (solda seçenekler, sağda 4×2 kutucuk; kutucuğa dokunmak seçer); yeni kariyer ve kulüp kurulumu (sağda özet/önizleme ve ana düğme); Kulüp ve Ayarlar (solda bölüm listesi, sağda seçili bölüm); Takım (durum, antrenman, dizilişin küçük sahası); Maç (solda sıradaki maç, sağda fikstür ya da puan durumu); Kadro yenileme (tablo tam ekran, filtre yandan açılan panoda); futbolcu sayfası (kimlik, işlemler, kıyas yan yana); maç odası (üç pano, altta iki düğme); rapor (istatistik, olaylar, sağda sonuç).
+- Derin taktik önerisi yataya uyarlandı: sahadaki oyuncuya dokunulur, görevler sağdaki panoda yan yana seçeneklerle seçilir (alttan açılan pencere yatayda yer bırakmıyor).
+- Üç renk yönü (A, B, C) aynı yatay ekranlarda çizildi; renk kararı açık.
+- Uygulama sırası (onaydan sonra): yön kilidi (iOS paketi ve web bildirimi), yatay kabuk, ekranlar, yazı tiplerinin uygulamaya gömülmesi. Bugünkü istemci yatayda çalışıyor ama dikey düzenin genişlemiş hali.

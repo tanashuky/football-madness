@@ -1,0 +1,35 @@
+/* B · KULÜP BİNASI — yatay düzen ince ayarı: panolar kutu değil, defter sütunları gibi ince çizgilerle ayrılır */
+#aTop { height: var(--top-h); box-shadow: none; border-bottom: 0; margin: 0; background: var(--night); }
+#aTitle { font-size: 1.22em; }
+#aTabs { background: var(--night); border-right: 1px solid var(--line); }
+#aTabs button { border-top: 0; font-size: .74em; } #aTabs button[aria-selected="true"] { border-left-color: var(--accent); background: linear-gradient(90deg, rgba(201, 165, 91, .1), rgba(201, 165, 91, 0)); }
+.cols { --gap: 14px; }
+.card { padding: 10px 0 10px; margin: 0; }
+.cols.three > .pane + .pane, .cols.two > .pane + .pane, .cols.club > .pane + .pane, .cols.match > .pane + .pane, .cols.form > .pane + .pane, .cols.pick > .pane + .pane { border-left: 1px solid var(--line); padding-left: 14px; }
+.pane > .card:first-child { border-top: 1px solid var(--line); padding-top: 10px; }
+.swallet .tag { font-size: .84em; padding: 2px 8px; }
+#aFoot .btn { min-height: 46px; }
+.cols.home { --gap: 12px; }
+.cols.home .card.hero, .p-next .card.hero, .cols.player .card.hero { padding: 14px 16px; margin: 0; }
+.cols.home .card.hero { justify-content: flex-start; } .cols.home .card.hero h3 { font-size: 2em; } .cols.home .card.hero .next { margin-top: auto; } .cols.home .next b { font-weight: 500; font-size: 1.35em; }
+.cols.home .p-modes > .card.mode { border-top: 1px solid var(--line); padding: 10px 2px; } .cols.home .p-modes > .card.mode:first-child { border-top: 0; padding-top: 2px; }
+.cols.home .p-modes > .card.mode h3 { font-size: 1.3em; } .cols.home .card.link h3 { font-size: 1.05em; }
+.cols.home .cards.small { gap: 8px; }
+.card.tpl { background: var(--stand); border: 1px solid var(--line) !important; border-radius: var(--r); padding: 9px 11px !important; }
+.card.tpl h3 { font-family: var(--font-body); font-stretch: 78%; font-weight: 600; font-size: 1.04em; } .card.tpl .tgg { font-size: 1.5em; font-weight: 500; }
+.p-opt .card, .card.side { border-top: 1px solid var(--line); }
+.card.today { background: transparent; border-top: 1px solid var(--line); padding: 8px 0; } .card.today .tline { font-size: 1.2em; }
+.subnav button { border-radius: 0; } .subnav button b { font-size: 1.08em; font-weight: 500; }
+.cols.player { grid-template-columns: 190px 176px minmax(0, 1fr); } .cols.player .card.hero { padding: 12px; } .cols.player .kvs { grid-template-columns: 1fr; gap: 0; } .cols.player .kv { flex-direction: row; justify-content: space-between; align-items: baseline; gap: 8px; padding: 7px 0 6px; } .cols.player .kv b { font-family: var(--font-body); font-weight: 600; font-size: 1em; white-space: nowrap; }
+.cols.player .grid.cmp th, .cols.player .grid.cmp td { font-size: .76em; padding: 6px 2px; }
+.p-next .card.hero > p:not(.muted) { font-size: 1.35em; }
+.sidesheet { border-left: 1px solid var(--line); border-top: 2px solid var(--accent); }
+.tview .tblwrap { border-bottom: 0; }
+.dpanel { padding: 10px 0; border-top: 1px solid var(--line); } .dhead b { font-size: 1.2em; }
+.dtabs { border-bottom: 1px solid var(--line); }
+.pbar .seg { border-bottom: 0; } .pbar .seg button { padding: 6px 8px; } .pbar .btn.sm { padding: 4px 6px; }
+.cols.tac .p-pitch .card { padding: 10px 0; }
+.cols.report .card.score { background: var(--stand); padding: 12px 14px; }
+.res b { font-weight: 600; font-size: 1.2em; }
+/* giriş: antetli kâğıt — pirinç çizgi */
+.cols.login .lg-brand { border-left: 2px solid var(--accent); padding-left: 22px; } .cols.login .logo { font-size: 4em; line-height: 1; }

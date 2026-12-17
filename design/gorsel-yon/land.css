@@ -1,0 +1,189 @@
+/* YATAY DÜZEN — telefon hep yatay tutulur (örnek: 844×390, çentik payı solda ve sağda 47, altta 21).
+   Sol: gezinme şeridi. Üst: ince durum şeridi (başlık, kasa, ayarlar). İçerik: yan yana panolar, her pano kendi içinde kayar.
+   Ana düğme her ekranda sağ altta (sağ başparmak). Bu dosya renk içermez; renkler a.css / b.css / c.css'ten gelir. */
+:root { --sal: 47px; --sar: 47px; --sab: 21px; --sat: 0px; --rail: 62px; --top-h: 40px; --gap: 10px; --cta-w: 220px; }
+html, body { font-size: 14px; }
+
+/* kabuk */
+#app { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: var(--top-h) minmax(0, 1fr); padding: 0; height: 100%; }
+#aTop { grid-column: 2; grid-row: 1; height: var(--top-h); padding: 0 calc(var(--sar) - 4px) 0 8px; margin: 0; box-shadow: none; border-bottom: 0; gap: 4px; }
+#app:not(.hasTabs) #aTop { padding-left: calc(var(--sal) + 2px); }
+#aTitle { font-size: 1.3em; gap: 10px; }
+#aTop .ib { width: 36px; height: 36px; } #aTop .ib::before { width: 20px; height: 20px; }
+#aTop .right { gap: 2px; }
+.swallet { display: inline-flex; gap: 6px; margin-right: 8px; align-items: center; } .swallet .tag { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#aBody { grid-column: 2; grid-row: 2; padding: 4px var(--sar) calc(var(--sab) + 4px) 10px; overflow: auto; scrollbar-width: none; }
+#aBody::-webkit-scrollbar, .pane::-webkit-scrollbar, .tblwrap::-webkit-scrollbar { display: none; }
+#app:not(.hasTabs) #aBody { padding-left: calc(var(--sal) + 8px); }
+#aBody:has(> .cols) { overflow: hidden; padding-bottom: 0; }
+
+/* gezinme şeridi (kariyer): simge + ad, seçili olan vurgu renginde */
+#aTabs { grid-column: 1; grid-row: 1 / -1; order: 0; display: flex; flex-direction: column; justify-content: center; gap: 0; width: calc(var(--sal) + var(--rail)); height: auto; padding: 40px 0 var(--sab) var(--sal); border: 0; }
+#aTabs button { flex: 0 0 auto; min-height: 64px; padding: 6px 2px; gap: 4px; font-size: .76em; line-height: 1.1; border: 0; border-left: 3px solid transparent; border-radius: 0; }
+#aTabs button::before { width: 22px; height: 22px; }
+#app.hasTabs #aHome { position: fixed; z-index: 3; left: calc(var(--sal) + (var(--rail) - 36px) / 2); top: 2px; }
+
+/* ana düğme: sağ altta sabit */
+#aFoot { position: fixed; z-index: 5; right: var(--sar); bottom: calc(var(--sab) + 4px); left: auto; width: var(--cta-w); min-height: 0; padding: 0; background: none; border: 0; display: flex; flex-direction: column; gap: 6px; }
+#aFoot .btn { flex: 0 0 auto; min-height: 44px; font-size: 1em; }
+
+/* panolar */
+.cols { display: grid; gap: var(--gap); height: 100%; min-height: 0; align-items: stretch; }
+.pane { min-width: 0; min-height: 0; overflow: auto; padding-bottom: calc(var(--sab) + 4px); display: flex; flex-direction: column; gap: var(--gap); scrollbar-width: none; }
+.pane > * { flex-shrink: 0; }
+.pane > .card, .pane > .cards { margin: 0; flex: 0 0 auto; }
+.pane.fill > .card:not([hidden]) { flex: 1 0 auto; }
+.card { padding: 12px 14px; margin: 0 0 var(--gap); }
+h3 { font-size: 1.3em; margin-bottom: 6px; }
+.btn { min-height: 40px; } .btn.sm { min-height: 34px; }
+.cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cols.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols.form { grid-template-columns: minmax(0, 1fr) 240px; }
+.cols.club { grid-template-columns: 212px minmax(0, 1fr); }
+.cols.pick { grid-template-columns: 204px minmax(0, 1fr); }
+.cols.match { grid-template-columns: 252px minmax(0, 1fr); }
+
+/* yan yana seçenekler (açılır kutu yerine) */
+.seg.opt { display: flex; width: 100%; margin: 0; } .seg.opt button { flex: 1 1 0; padding: 8px 6px; font-size: .92em; line-height: 1.15; white-space: normal; }
+.seg.opt.vert { flex-direction: column; } .seg.opt.vert button { text-align: left; padding: 7px 10px; flex: 0 0 auto; }
+.f { gap: 5px; }
+
+/* ana menü: solda öne çıkan pano (kariyer), sağda diğer modlar ve kısayollar */
+.cols.home { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+.scr-home #aHome { display: none; }
+.cols.home .card.hero { display: flex; flex-direction: column; justify-content: flex-end; padding: 16px 18px; position: relative; overflow: hidden; }
+.cols.home .card.hero h3 { font-size: 2.4em; line-height: 1; margin: 0 0 6px; }
+.cols.home .card.hero > p { margin: 0; max-width: 36ch; }
+.cols.home .card.hero > p:not(.muted):not(.next) { color: var(--muted); font-size: .95em; }
+.cols.home .card.hero > p.muted { display: none; }
+.cols.home .card.hero .next { margin-top: 12px; display: flex; flex-direction: column; gap: 1px; } .cols.home .next span { color: var(--muted); font-size: .84em; } .cols.home .next b { font-family: var(--font-display); font-size: 1.5em; font-weight: 600; letter-spacing: .01em; line-height: 1.15; }
+.cols.home .card.hero .row { margin-top: 12px; gap: 8px; } .cols.home .card.hero .btn.prim { min-height: 46px; padding: 8px 28px; font-size: 1.08em; }
+.cols.home .p-modes { gap: 8px; }
+.cols.home .p-modes > .card.mode { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 12px 14px; }
+.cols.home .p-modes > .card.mode:first-child { flex: 1 0 auto; }
+.cols.home .p-modes > .card.mode h3 { font-size: 1.5em; margin: 0; grid-column: 1; } .cols.home .p-modes > .card.mode p { margin: 0; color: var(--muted); font-size: .92em; grid-column: 1; }
+.cols.home .p-modes > .card.mode .row { margin: 0; grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.cols.home .p-modes > .card.locked { padding: 9px 14px; } .cols.home .card.locked h3 { font-size: 1.15em !important; } .cols.home .card.locked h3 small { margin-left: 8px; }
+.cols.home .card.locked p { display: none; } .cols.home .card.locked .btn { min-height: 32px; padding: 4px 12px; font-size: .88em; }
+.cols.home .cards.small { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 8px; margin: 0; flex: 1.5 0 auto; }
+.cols.home .card.link { padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; } .cols.home .card.link h3 { font-size: 1.15em; margin: 0; } .cols.home .card.link p { margin: 0; font-size: .82em; line-height: 1.25; }
+
+/* seçim ekranları: Maç Modu takım / rakip */
+.p-opt .card { display: flex; flex-direction: column; gap: 8px; } .p-opt .card h3 { margin: 0; }
+.p-opt .grid2 { grid-template-columns: 1fr; gap: 10px; } .p-opt .seg.opt:not(.vert) button { white-space: nowrap; padding: 8px 2px; font-size: .86em; } .p-opt p.muted { margin: auto 0 0; font-size: .88em; }
+.p-grid { padding-bottom: calc(var(--sab) + 4px); } .p-grid .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; flex: 1 0 auto; }
+.card.tpl { position: relative; padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; min-height: 0; }
+.card.tpl h3 { font-size: 1.22em; margin: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .card.tpl h3 .dot { width: 10px; height: 10px; margin-right: 5px; }
+.card.tpl .tmeta { color: var(--muted); font-size: .82em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.tpl .tgg { order: 9; margin-top: auto; padding-top: 4px; display: flex; align-items: baseline; gap: 5px; font-family: var(--font-display); font-size: 1.7em; line-height: 1; } .card.tpl .tgg small { order: -1; font: 500 .5em/1 var(--font-body); color: var(--muted); }
+.card.tpl p.muted { font-size: .8em; line-height: 1.3; margin: 5px 0 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* yeni kariyer, kulüp kurulumu */
+.cols.form .p-main .card { display: flex; flex-direction: column; gap: 4px; } .cols.form .p-main .grid2 { grid-template-columns: 1fr; gap: 10px; }
+.scr-setup .cols.form .p-main .grid2 { grid-template-columns: 1fr 1fr; } .scr-setup .f input { width: 100%; }
+.card.side { display: flex; flex-direction: column; gap: 6px; } .card.side p { margin: 0; font-size: .92em; }
+.pts { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: .92em; } .pts li { padding-left: 14px; position: relative; } .pts li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-text); }
+.scr-careerNew, .scr-setup { --cta-w: 240px; } .scr-careerNew .p-side, .scr-setup .p-side { padding-bottom: calc(var(--sab) + 60px); }
+.scr-setup #aProfile, .scr-setup #aHome { display: none; }
+.preview .pv { display: flex; align-items: center; gap: 10px; } .preview .pv b { display: block; font-family: var(--font-display); font-size: 1.3em; line-height: 1.1; }
+.pvcrest { width: 40px; height: 40px; border-radius: 50%; border: 4px solid #fff; flex: 0 0 auto; }
+.pvsc { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 10px; background: rgba(0, 0, 0, .35); font-family: var(--font-display); font-weight: 700; font-size: 1.15em; margin-top: 6px; } .pvsc i { width: 10px; height: 10px; border-radius: 50%; } .pvsc b { color: var(--accent-text); }
+.pvkit { display: flex; align-items: center; gap: 6px; margin-top: 6px; } .pvkit .disc, .dhead .disc { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; display: inline-flex; align-items: center; justify-content: center; font: 700 11px var(--font-body); color: #fff; font-style: normal; flex: 0 0 auto; } .pvkit span { margin-left: 4px; }
+
+/* kariyer › kulüp ve ayarlar: solda bölüm listesi, sağda seçili bölüm */
+.p-nav { gap: 8px; }
+.card.today { padding: 9px 12px; font-size: .9em; } .card.today h3 { display: none; } .card.today p { margin: 2px 0; } .card.today .tline { font-family: var(--font-display); font-size: 1.3em; font-weight: 600; display: flex; align-items: center; gap: 2px; margin: 0; } .card.today .tline b { font-weight: 600; } .card.today .tag { padding: 1px 7px; margin: 0 2px 0 0; }
+.subnav { display: flex; flex-direction: column; gap: 3px; }
+.subnav button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; min-height: 40px; padding: 4px 12px; border-radius: 10px; border-left: 3px solid transparent; cursor: pointer; min-width: 0; }
+.subnav button b { font-family: var(--font-display); font-size: 1.15em; font-weight: 600; line-height: 1.15; letter-spacing: .01em; } .subnav button span { color: var(--muted); font-size: .8em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.subnav button[aria-selected="true"] { background: var(--stand); border-left-color: var(--accent); }
+.p-detail .row.staff { padding: 5px 0; gap: 10px; } .p-detail .row.staff .who { line-height: 1.25; } .p-detail .row.staff .who .muted { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .p-detail .row.staff .who br { display: none; }
+.p-detail .row.staff select { max-width: 190px; min-height: 34px; padding-top: 5px; padding-bottom: 5px; }
+.p-detail .grid2:has(> .fac) { grid-template-columns: 1fr 1fr; gap: 10px; }
+.cols.settings .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; } .cols.settings .f select { min-height: 36px; }
+
+.scr-career #aBack { display: none; }
+.p-detail .fac .btn { width: 100%; font-size: .86em; padding: 8px 4px; white-space: nowrap; } .p-detail .li > :last-child:not(:first-child) { margin-left: auto; white-space: nowrap; }
+/* kariyer › takım */
+.pitchmini.ro { pointer-events: none; margin: 4px 0 0; border-width: 1px; } .pitchmini.ro .dot { width: 18px; height: 18px; font-size: 9px; border-width: 1.5px; } .pitchmini.ro::before, .pitchmini.ro::after { border-width: 1px; }
+[data-tab="team"] .seg.opt { flex-wrap: wrap; } [data-tab="team"] .seg.opt button { flex: 1 1 30%; }
+[data-tab="team"] .grid2 { grid-template-columns: 1fr; } [data-tab="team"] .meter { grid-template-columns: 68px 1fr 36px; padding: 5px 0; }
+[data-tab="team"] .pane .card { display: flex; flex-direction: column; } [data-tab="team"] .pane .card > .row:last-of-type { margin-top: auto; padding-top: 8px; }
+[data-tab="team"] .pane:last-child .card .row { flex-wrap: nowrap; margin-top: auto; gap: 6px; } [data-tab="team"] .pane:last-child .card .btn { flex: 1 1 0; min-height: 40px; padding: 6px 4px; font-size: .9em; white-space: nowrap; } [data-tab="team"] .pane:last-child .card > p:last-child { margin: 6px 0 0; }
+
+/* kariyer › maç */
+.p-next .card.hero { display: flex; flex-direction: column; padding: 14px 16px; } .p-next .card.hero h3 { font-size: 1.1em; color: var(--muted); font-weight: 600; margin: 0; }
+.p-next .card.hero > p:not(.muted) { font-family: var(--font-display); font-size: 1.55em; line-height: 1.15; margin: 6px 0 8px; } .p-next .card.hero .row { margin-top: auto; } .p-next .card.hero .btn.prim { width: 100%; min-height: 46px; font-size: 1.05em; }
+.p-list .seg.sub { margin: 0; align-self: flex-start; position: sticky; top: 0; z-index: 3; } .p-list > .card { flex: 0 0 auto; }
+
+/* kariyer › kadro yenileme: tablo ekranın tamamını kullanır; filtre yandan açılır */
+.tview { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.thead { display: flex; align-items: center; gap: 10px; min-width: 0; } .thead .seg { margin: 0; flex-wrap: nowrap; flex: 0 0 auto; } .thead .seg button { padding: 7px 10px; white-space: nowrap; }
+.ttools { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; } .ttools .tcount { margin: 0; font-size: .86em; white-space: nowrap; } .ttools .tag { margin: 0; white-space: nowrap; }
+.fbtn i { width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--ico-filter) center / contain no-repeat; mask: var(--ico-filter) center / contain no-repeat; }
+:root { --ico-filter: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M7 12h10M10 18h4'/%3E%3C/svg%3E"); }
+.tview .tblwrap { min-height: 0; overflow: auto; border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: var(--sab); }
+.tview .grid th, .tview .grid td { padding-top: 8px; padding-bottom: 8px; }
+.tview:has(> .tblwrap) .tscroll { display: none; } .tscroll { overflow: auto; min-height: 0; padding-bottom: calc(var(--sab) + 4px); }
+.sheetdim { position: fixed; inset: 0; background: rgba(0, 0, 0, .52); z-index: 80; }
+.sidesheet { position: fixed; top: 0; right: 0; bottom: 0; z-index: 81; width: calc(318px + var(--sar)); padding: 12px calc(var(--sar) + 4px) calc(var(--sab) + 6px) 16px; background: var(--stand); display: flex; flex-direction: column; gap: 10px; box-shadow: -14px 0 44px rgba(0, 0, 0, .5); }
+.sidesheet .shh { display: flex; align-items: center; justify-content: space-between; } .sidesheet .shh h3 { margin: 0; }
+.sidesheet .filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 10px; margin: 0; } .sidesheet .filters label.chk { grid-column: 1 / -1; min-height: 30px; } .sidesheet .filters select { width: 100%; }
+.sidesheet > .btn.prim { margin-top: auto; min-height: 44px; }
+
+/* futbolcu sayfası */
+.cols.player { grid-template-columns: 198px 192px minmax(0, 1fr); }
+.cols.player .kvs { grid-template-columns: 1fr 1fr; gap: 6px; } .cols.player .kv { padding: 6px 9px; } .cols.player .kv b { font-size: 1.1em; white-space: nowrap; }
+.cols.player .card.hero h3 small { display: block; margin: 2px 0 0; }
+.cols.player .btn { white-space: normal; text-align: center; line-height: 1.2; }
+.cols.player label.f, .cols.player label.f.inline { display: flex; flex-direction: column; align-items: stretch; gap: 3px; font-size: .86em; } .cols.player select { width: 100%; min-height: 36px; } .cols.player .row { margin-top: 7px; gap: 6px; } .cols.player .pane:nth-child(2) .btn { width: 100%; }
+
+.cols.player .grid.cmp th, .cols.player .grid.cmp td { white-space: nowrap; padding: 6px 3px; font-size: .82em; } .cols.player .grid.cmp { margin-top: 6px; }
+/* maç odası ve rapor */
+#aTitle .fx { display: inline-flex; align-items: center; gap: 6px; font: 500 .72em var(--font-body); color: var(--chalk); letter-spacing: 0; text-transform: none; font-stretch: 100%; } #aTitle .fx em { font-style: normal; color: var(--muted); margin-right: 4px; } #aTitle .fx .dot { margin: 0; }
+.cols.room { grid-template-columns: minmax(0, .4fr) minmax(0, .6fr) 226px; }
+.scr-room #aFoot { flex-direction: row-reverse; width: auto; gap: var(--gap); } .scr-room #aFoot .btn { width: 226px; } .scr-room #aFoot #rSim { width: calc((100vw - var(--sal) - var(--rail) - var(--sar) - 256px) * .6); }
+.cols.room .pane.last, body:has(#rSim) .cols.room .pane:nth-child(2) { padding-bottom: calc(var(--sab) + 60px); }
+.cols.room .card .tag { font-size: .8em; padding: 2px 6px; margin: 1px 0 1px 0; white-space: nowrap; } .cols.room .card p { margin: 4px 0; } .cols.room .pane.last p { font-size: .86em; line-height: 1.35; }
+.cols.room .card .row { margin-top: 6px; gap: 6px; } .cols.room .card .row .btn.sm { padding: 4px 10px; font-size: .86em; }
+.cols.room .seg { display: flex; } .cols.room .seg button { flex: 1; padding: 7px 6px; white-space: nowrap; font-size: .9em; }
+.cols.report { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 226px; } .scr-report { --cta-w: 226px; }
+.cols.report .p-score { padding-bottom: calc(var(--sab) + 60px); }
+.cols.report .card.score { display: flex; flex-direction: column; align-items: flex-start; gap: 0; } .cols.report .card.score .tm { font-size: 1.05em; } .cols.report .card.score .tm.b { justify-content: flex-start; flex-direction: row-reverse; }
+.cols.report .card.score b.big, .cols.report .card.score > b { font-size: 3.4em; line-height: 1.1; letter-spacing: .02em; }
+.res { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: .9em; color: var(--muted); } .res b { color: var(--good); font-family: var(--font-display); font-size: 1.35em; font-weight: 600; }
+
+/* kadro ve taktik */
+.cols.squad { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); } .cols.squad .li { padding: 6px 8px; } .hint { font-size: .84em; margin-top: 8px; }
+.cols.tac { grid-template-columns: 384px minmax(0, 1fr); }
+.cols.tac .p-pitch .card { display: flex; flex-direction: column; padding: 10px 12px; } .cols.tac .pitchmini { margin: 0 0 8px; }
+.pbar { display: flex; align-items: center; gap: 6px; } .pbar .seg { margin: 0; } .pbar .seg button { padding: 6px 10px; font-size: .9em; white-space: nowrap; } .pbar .btn.sm { padding: 4px 9px; font-size: .86em; white-space: nowrap; min-height: 32px; } .pbar .btn.sm:first-of-type { margin-left: auto; }
+.cols.tac .p-ctl .card:not(.dpanel) { display: flex; flex-direction: column; gap: 8px; } .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; } .cols.tac .p-ctl .card > .row.gap { margin: auto 0 0; justify-content: flex-end; } .cols.tac .p-ctl .card > p { margin: 0; font-size: .9em; }
+.cols.tac .p-ctl .f select { min-height: 36px; width: 100%; }
+/* derin taktik önerisi */
+.pitchmini .dot.cust { box-shadow: 0 0 0 2px var(--night), 0 0 0 4px var(--accent-text); } .pitchmini .dot.pick { transform: translate(-50%, -50%) scale(1.22); box-shadow: 0 0 0 3px #fff, 0 4px 12px rgba(0, 0, 0, .6); z-index: 3; }
+.legend { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--muted); font-size: .8em; } .legend .lg { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-left: 8px; } .legend .lg:first-child { margin-left: 0; }
+.legend .lg.cust { box-shadow: 0 0 0 2px var(--accent-text); background: transparent; } .legend .lg.pick { background: #fff; } .legend .lg.box { border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--accent-text); width: 13px; height: 13px; }
+.dtabs { display: flex; width: 100%; margin: 0; flex: 0 0 auto; } .dtabs button { flex: 1; padding: 7px 8px; white-space: nowrap; } .dtabs small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.dpanel { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; } .dhead { display: flex; align-items: center; gap: 9px; } .dhead > div { flex: 1; min-width: 0; } .dhead b { display: block; font-family: var(--font-display); font-size: 1.3em; line-height: 1.05; } .dhead .disc { width: 32px; height: 32px; font-size: 13px; background: #c8102e; border-color: #f3efe4; }
+.dopt { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 3px 8px; } .dopt > span { color: var(--muted); font-size: .88em; } .dopt .seg { display: flex; margin: 0; } .dopt .seg button { flex: 1 1 0; padding: 6px 2px; font-size: .84em; white-space: nowrap; }
+.dopt .seg button.custom[aria-pressed="true"] { color: var(--accent-text); box-shadow: inset 0 0 0 1.5px var(--accent-text); } .dopt .why { grid-column: 2; margin: 0; color: var(--muted); font-size: .8em; line-height: 1.3; }
+.striprow { margin: 0 0 0 4px !important; gap: 10px; flex-wrap: nowrap; flex: 0 0 auto; } .striprow .seg { margin: 0; } .striprow .seg button { padding: 5px 12px; } .striprow .muted { display: none; }
+
+/* giriş */
+.scr-login #aBody { grid-column: 1 / -1; grid-row: 1 / -1; padding: 0; overflow: hidden; }
+.cols.login { max-width: none; margin: 0; height: 100%; padding: 0 calc(var(--sar) + 28px) var(--sab) calc(var(--sal) + 36px); grid-template-columns: minmax(0, 1fr) 300px; align-items: center; text-align: left; gap: 40px; }
+.cols.login .logo { font-size: 4.6em; line-height: .92; margin: 0 0 10px; } .cols.login .logo span { display: block; } .cols.login .lg-brand p { margin: 0; font-size: 1.1em; }
+.cols.login .stack { width: 100%; margin: 0 0 10px; } .cols.login .lg-actions p { margin: 0; text-align: center; } .cols.login .btn.big { min-height: 50px; }
+
+/* yan ekranlar */
+.cols.rewards { grid-template-columns: 250px minmax(0, 1fr); } .cols.rewards .wallet { flex-direction: column; align-items: flex-start; margin: 0 0 4px; }
+.li.static { flex-wrap: nowrap; } .li.static > div:first-child { flex: 1 1 auto; min-width: 0; } .li.static .acts { width: auto; flex-wrap: nowrap; flex: 0 0 auto; }
+
+/* maç ekranı: çentik ve alt çizgi payı zaten kullanılıyor; yalnız yazı boyu */
+.mOverlay .box.panel { max-height: 100%; }
+
+/* cihaz çizimi (yalnız örnek görsellerde): çentik ve alt çizgi */
+#dev { position: fixed; inset: 0; pointer-events: none; z-index: 300; }
+#dev .notch { position: absolute; left: 0; top: 50%; width: 31px; height: 160px; transform: translateY(-50%); background: #000; border-radius: 0 21px 21px 0; }
+#dev .bar { position: absolute; left: 50%; bottom: 7px; width: 148px; height: 5px; transform: translateX(-50%); border-radius: 3px; background: rgba(255, 255, 255, .46); }
