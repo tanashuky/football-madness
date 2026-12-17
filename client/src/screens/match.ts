@@ -71,7 +71,7 @@ register('room', (c: RoomCtx) => {
   const tac = me.tactic; const mm = c.kind === 'mm';
   const meB: Badge = mm ? tplById(c.mine!) : store.db.account!.club;
   const oppB: Badge = mm ? tplById(c.tpl!) : c.cup && k && k.cup ? k.cup.opps[k.cup.round] : k ? badgeOf(k.league, c.oppIdx!) : opp;
-  const label = mm ? t('mm.title') : c.cup && k && k.cup ? `${t('cup.' + k.cup.kind)} · ${t('cup.r.' + k.cup.round)}` : t('career.week', { n: c.week! });
+  const label = mm ? t('mm.title') : c.cup && k && k.cup ? `${t('cup.title.short')} · ${t('cup.r.' + k.cup.round)}` : t('career.week', { n: c.week! }); // ust serit dar: kupanin tam adi sagdaki kartta ve raporda yazar
   const a = home_ ? [meB, me.name] as const : [oppB, opp.name] as const, b = home_ ? [oppB, opp.name] as const : [meB, me.name] as const;
   const xi = html`<div class="tags">${me.players.map((p) => tag(html`${p.num} ${p.name} <b>${p.gg}</b>`))}</div>`;
   const mid = mm ? card(t('room.tactic'), html`<div class="grid2"><label class="f">${t('tactics.formation.short')}<select id="mmF">${FORMATION_LIST.map((f) => html`<option ${f === me.formation ? raw('selected') : ''}>${f}</option>`)}</select></label>

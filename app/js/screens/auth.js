@@ -21,11 +21,23 @@ function dialog(inner, bind) {
     if (no)
         no.onclick = close;
     bind(m.querySelector('.box'), close);
-    for (const inp of m.querySelectorAll('input'))
+    const inputs = [...m.querySelectorAll('input')];
+    inputs.forEach((inp, i) => {
         inp.addEventListener('focus', () => setTimeout(() => { try {
             inp.scrollIntoView({ block: 'center' });
         }
         catch (e) { } }, 300));
+        // klavyedeki onay tusu: siradaki alana gecer, son alanda pencerenin ana dugmesine basar (yatay ekranda dugme klavyenin altinda kalabilir)
+        const nx = inputs[i + 1];
+        inp.setAttribute('enterkeyhint', nx ? 'next' : 'go');
+        inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter')
+            return; e.preventDefault(); if (nx)
+            nx.focus();
+        else {
+            inp.blur();
+            m.querySelector('#aGo')?.click();
+        } });
+    });
     const first = m.querySelector('input');
     if (first && !matchMedia('(pointer: coarse)').matches)
         setTimeout(() => first.focus(), 50); // telefonda klavye kendiliginden acilmasin
@@ -140,8 +152,6 @@ function openEmailLogin(prefill = '') {
             close();
         });
         goBtn.onclick = run;
-        box.querySelector('#aPw').onkeydown = (e) => { if (e.key === 'Enter')
-            run(); };
     });
 }
 // ---- sifre sifirlama ----

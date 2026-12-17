@@ -37,7 +37,8 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--chalk); font: 500 calc(14px * var(--text-scale)) / 1.4 var(--font-body); overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--chalk); font: 500 calc(14px * var(--text-scale)) / 1.4 var(--font-body); overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html { touch-action: pan-x pan-y; } /* iki parmakla ve çift dokunuşla yakınlaştırma kapalı; kaydırma açık */
 body.contrast { --stand: #0b100e; --line: #4b5f55; --hair: #3a4b42; --muted: #c4d1c8; --dim: #a9b8ae; }
 body.reduce * { transition: none !important; animation: none !important; }
 button, input, select { font: inherit; color: inherit; }
@@ -349,7 +350,8 @@ body.scr-home .lay > .pane:last-child { margin-bottom: 0; }
 
 /* ---------- küçük telefon (sanal genişlik 740'ın altı; örnek 667×375) ---------- */
 body.narrow { --cta-w: 196px; --rail: 56px; --gap: 8px; }
-body.tight #aChips .wk { display: none; } body.tight .grid th button, body.tight .grid td { padding-left: 5px; padding-right: 5px; }
+body.tight #aChips .wk, body.scr-room #aChips .wk { display: none; } /* maç odasında hafta başlıkta yazar; şeritte karşılaşmaya yer kalır */
+body.tight .grid th button, body.tight .grid td { padding-left: 5px; padding-right: 5px; }
 body.narrow .lay.home { grid-template-columns: 226px minmax(0, 1fr); }
 body.narrow .lay.player { grid-template-columns: 168px minmax(0, 1fr) var(--cta-w); }
 body.narrow .lay.tac { grid-template-columns: minmax(240px, 286px) minmax(0, 1fr); }

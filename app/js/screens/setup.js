@@ -78,6 +78,15 @@ register('setup', (c) => {
                 stEl.oninput = () => { w.stadSet = stEl.value.trim().length > 0; w.stadium = stEl.value.trim(); redraw(); };
             if (ct)
                 ct.oninput = () => { w.city = ct.value.trim(); redraw(); };
+            // klavyedeki onay tusu klavyeyi kapatir (yatay ekranda klavye ekranin yarisini kaplar)
+            for (const inp of [nm, sh, stEl, ct])
+                if (inp) {
+                    inp.setAttribute('enterkeyhint', 'done');
+                    inp.onkeydown = (e) => { if (e.key === 'Enter') {
+                        e.preventDefault();
+                        inp.blur();
+                    } };
+                }
             for (const g of root.querySelectorAll('.sw, .picks'))
                 g.onclick = (e) => {
                     const bt = e.target.closest('button[data-v]');

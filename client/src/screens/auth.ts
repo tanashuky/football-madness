@@ -18,7 +18,13 @@ function dialog(inner: Raw, bind: (box: HTMLElement, close: () => void) => void)
   const close = () => { m.hidden = true; m.innerHTML = ''; };
   const no = m.querySelector<HTMLElement>('#mNo'); if (no) no.onclick = close;
   bind(m.querySelector<HTMLElement>('.box')!, close);
-  for (const inp of m.querySelectorAll<HTMLInputElement>('input')) inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center' }); } catch (e) {} }, 300));
+  const inputs = [...m.querySelectorAll<HTMLInputElement>('input')];
+  inputs.forEach((inp, i) => {
+    inp.addEventListener('focus', () => setTimeout(() => { try { inp.scrollIntoView({ block: 'center' }); } catch (e) {} }, 300));
+    // klavyedeki onay tusu: siradaki alana gecer, son alanda pencerenin ana dugmesine basar (yatay ekranda dugme klavyenin altinda kalabilir)
+    const nx = inputs[i + 1]; inp.setAttribute('enterkeyhint', nx ? 'next' : 'go');
+    inp.addEventListener('keydown', (e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (nx) nx.focus(); else { inp.blur(); m.querySelector<HTMLElement>('#aGo')?.click(); } });
+  });
   const first = m.querySelector<HTMLInputElement>('input'); if (first && !matchMedia('(pointer: coarse)').matches) setTimeout(() => first.focus(), 50); // telefonda klavye kendiliginden acilmasin
 }
 const v = (box: HTMLElement, id: string) => ((box.querySelector('#' + id) as HTMLInputElement | null)?.value || '').trim();
@@ -90,7 +96,7 @@ function openEmailLogin(prefill = '') {
       const email = v(box, 'aEmail'), pw = v(box, 'aPw'); if (!emailOk(email)) return msg(box, t('auth.err.email')); if (!pw) return msg(box, t('login.pw.short'));
       const e = await CLOUD.signInPassword(email, pw); if (e) return msg(box, e); close();
     });
-    goBtn.onclick = run; box.querySelector<HTMLInputElement>('#aPw')!.onkeydown = (e) => { if (e.key === 'Enter') run(); };
+    goBtn.onclick = run;
   });
 }
 // ---- sifre sifirlama ----
