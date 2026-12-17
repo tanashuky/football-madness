@@ -33,7 +33,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] Maç Modu: güç seviyesiyle seçim; Elo gösterilmiyor ve değişmiyor
 - [x] görevler / ödüller / profil / müze / ayarlar / premium
 - [x] maç ekranı: renk uyumu, forma deseni disklerde, radar güvenli alanda
-- [x] denemeler; `main`; `ios.yml` (iPhone yataya kilit)
+- [x] denemeler; `main` (56fbc4d); `ios.yml` (iPhone yataya kilit, e8aa4a7) → TestFlight 1.0 (7) yüklendi
 
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
