@@ -374,3 +374,13 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
 - Bakılamayanlar: erişim anahtarında `database_read` ve `auth_config_read` izni yok, bu yüzden hesap ve kayıt sayıları ile e-posta ayarları görülemedi. Gerçek hesapla giriş ve e-posta gönderimi denenmedi (sahte adrese e-posta gitmesin diye). Supabase'in belgesine göre uyutulan proje verisini ve ayarlarını korur; kesin doğrulama kullanıcının girişiyle olur.
 - Neden uyudu: yoklama günde tek okuma isteğiydi ve 5 Aralık'a kadar her gün 200 aldı; proje yine de 6 Aralık'ta uyutuldu. Supabase "haftalık veri tabanı etkinliği çok azsa" uyutuyor; günde birkaç istek çoğu zaman yetiyor ama garanti değil. Yoklama 4 saatte bire ve üç tabloya çıkarıldı (her istek üç kez denenir). Kesin çözüm ücretli plan; yayın öncesi gerekecek.
 - Not: `supabase-deploy` içindeki migrasyon adımı hep atlanıyor (veri tabanı şifresi gizli değişkeni yok); tablolar SQL Editor'den kurulmuştu. Hesap silme özelliği Edge Function ile yapılabilir (deploy çalışıyor).
+
+## Yatay kurgu, ikinci tur kritikler (17 Aralık, gece) — henüz uygulanmadı, "başla" bekleniyor
+- **Kullanıcı:** Maç sekmesinde Fikstür / Puan durumu sekmeleri hizayı bozuyor (yatay ve dikey simetri önemli); seçim kutucukları parlak beyaz olmasın, temaya uysun; Kulübünü kur daha heyecanlı, ayrıntılı ve zarif olsun; ana menüde Görevler, Ödüller, Premium da mod kartları gibi görünsün, liste kaydırmalı ve rulet benzeri vurgulu olabilir; Maç Modu'nda Elo verilmeyecekti (ya da arka planda saklanacaktı) diye hatırlıyor.
+- **Öneriler (onay bekliyor; dokümanda Görsel Stil ve Ses sekmesinde):**
+  - Hiza kuralı: sekme satırı ya tüm içerik genişliğinde ya üst şeritte; panolar aynı üst ve alt çizgide; ana düğme her ekranda aynı boyda ve köşede.
+  - Kontroller: tarayıcının hazır kutucuğu, renk seçicisi ve açılır kutusu kalmayacak.
+  - Maç Modu ve Elo: bilgisayara karşı gösterilmez ve değişmez; online tek maçta arka planda eşleşme için. Kayıtlarda böyle bir karar yoktu; istemci bugün Elo veriyor ve gösteriyor (`mmElo`, ana menü, profil, rapor).
+  - Kulübünü kur: sahne + üç kısa adım + hazır palet + arma biçimi ve forma deseni (yeni içerik) + kuruluş anı; her adım hazır seçimle gelir.
+  - Ana menü çarkı: altı giriş aynı kart biçiminde, solda dönen çark, sağda sahne, ana düğme sağ altta; dokunma doğrudan seçer, dönüş kısa, görünüm orta saha çemberi, son oynanan modla açılır.
+- **Uygulama sırası ("başla" gelince):** ortak hiza ve kontroller → ana menü çarkı → Kulübünü kur → kariyer ekranları → Maç Modu (güç seviyesiyle seçim). Web sürümünde telefon dik tutulursa "yan çevir" uyarısı; iOS paketinde yataya kilit.
