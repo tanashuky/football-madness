@@ -341,3 +341,12 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
 
 ## Serbest futbolcu: bonservis yok, imza parası (hata düzeltmesi)
 - Serbest futbolcu için istenen tutar piyasa değerine yakın bir "fiyat"tı ve bonservis gibi görünüyordu. Artık bonservis yok: futbolcuya **imza parası** (değerin %15'i) ödenir, maaşı %15 yüksek olur. İmza parası için %50–90 arası teklif verilebilir (alt limit %80, altı karşı teklif). Botlar da aynı koşulla imzalar. Sayılar onay bekliyor.
+
+## Görsel yön örnekleri ve arayüz konforu (17 Aralık, onay bekliyor)
+- İstek: koyu ve ciddi görünüm, içinde küçük keyifli detaylar (gol sevinci, hakeme itiraz, hava durumu), ileride satılabilir kutlama ve saha kozmetikleri; kalabalık ekranların sadeleşmesi (ör. derin taktik).
+- Üç yön gerçek istemci üstünde CSS ile çizildi (`design/gorsel-yon/`): A · Stat gecesi, B · Kulüp binası, C · Yayın. İstemci kodu değişmedi.
+- Üç yönde ortak öneri: sekmeler altta, çizgi simgeler (dokümandaki 2 px kuralı), ekranda tek birincil düğme, sade seçim kutuları.
+- Dokümanla ilişki: A, 28 Ekim "gece maçı" kararının devamı. B palet ve yazı tipi kararını değiştirir. C "takım renkleri arayüzde kullanılmaz" ve "büyük harf yalnız skorbord ve bölüm başlıklarında" kurallarını değiştirir.
+- Derin taktik önerisi: 40'tan fazla açılır kutu yerine oyuncu listesi; oyuncuya dokununca alttan açılan pencere; rol varsayılanından farklı seçim sarı çerçeveyle işaretli.
+- Açık soru: Ekranlar sekmesindeki "her şey yatay" kararı ile istemcinin bugünkü hali (menüler dikeyde de çalışıyor) uyuşmuyor; örnekler dikey çizildi.
+- Not: yazı tipleri şu an Google Fonts'tan `@import` ile geliyor; yön seçilince dosyalar uygulamaya gömülmeli (iOS'ta çevrimdışı açılış ve gizlilik beyanı için).

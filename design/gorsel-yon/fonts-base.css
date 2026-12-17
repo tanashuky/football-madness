@@ -1,0 +1,8 @@
+/* yerel yazı tipleri (ekran görüntüsü için): uygulamanın bugünkü Barlow ailesi */
+@font-face { font-family: "Barlow"; font-weight: 400; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlow/Barlow-Regular.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 500; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlow/Barlow-Medium.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 600; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlow/Barlow-SemiBold.ttf"); }
+@font-face { font-family: "Barlow"; font-weight: 700; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlow/Barlow-Bold.ttf"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlowcondensed/BarlowCondensed-Medium.ttf"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlowcondensed/BarlowCondensed-SemiBold.ttf"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 700; src: url("http://127.0.0.1:8765/google/fonts/ofl/barlowcondensed/BarlowCondensed-Bold.ttf"); }

@@ -1,0 +1,81 @@
+/* C · YAYIN — maç yayını grafiği: nötr grafit zemin, beyaz metin; vurgu rengi KULÜBÜN KENDİ RENGİ (örnekte Kordon FK kırmızısı).
+   Yazı: tek aile, Archivo. Başlık ve sayılar dar ve kalın, büyük harf; metin normal genişlikte.
+   Paneller köşeli, başlıkları bant; öne çıkan panelin bandı kulüp renginde. */
+@font-face { font-family: "Archivo"; font-weight: 100 900; font-stretch: 62% 125%; src: url("http://127.0.0.1:8765/google/fonts/ofl/archivo/Archivo%5Bwdth,wght%5D.ttf"); }
+:root {
+  --club: #c8102e; --club-text: #ff7285;
+  --night: #0e1013; --stand: #181a1f; --raised: #22252c; --line: #2d3139; --chalk: #f4f5f7; --muted: #a0a6b0;
+  --flood: var(--club-text); --accent: var(--club); --on-accent: #ffffff; --accent-text: var(--club-text);
+  --good: #57c794; --warn: #e9b44c; --bad: #ff8a5c; --grass: #2f7d3d; --grass2: #2a7237; --r: 3px;
+  --font-display: "Archivo", "Arial Narrow", sans-serif; --font-body: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a6b0' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+html, body { background: var(--night); font-weight: 450; font-stretch: 100%; line-height: 1.4; }
+h1, h2, h3, h4, #aTitle, .li .num, .li .gg, .card.score b, .meter b, .mTop .sc, .mTop .clk, .ev .t, .logo { font-stretch: 68%; font-weight: 800; }
+h3, h4, #aTitle { text-transform: uppercase; letter-spacing: .035em; }
+h3 small, h4 small { text-transform: none; letter-spacing: 0; font-stretch: 100%; font-weight: 450; font-size: .72em; }
+b, strong { font-weight: 700; }
+
+/* üst bant: koyu zemin, altında kulüp renginde yayın şeridi */
+#aTop { background: #0a0b0e; border-bottom: 3px solid var(--club); height: 55px; padding-left: calc(12px + var(--sal)); }
+#aTitle { font-size: 1.4em; }
+#aTop .ib { border-radius: 3px; color: #c9ced6; }
+#aBody { padding-top: 12px; }
+
+/* paneller: başlık bandı + içerik */
+.card { background: var(--stand); border: 0; border-radius: var(--r); padding: 0 14px 14px; margin-bottom: 10px; overflow: hidden; }
+.cards { gap: 10px; }
+.card:not(:has(> h3:first-child)) { padding-top: 14px; }
+.card > h3:first-child { margin: 0 -14px 12px; padding: 10px 14px 9px; background: var(--raised); font-size: 1.12em; line-height: 1.15; }
+.card.hero > h3:first-child { background: var(--club); color: #fff; font-size: 1.3em; padding: 11px 14px 10px; }
+.card.hero > h3:first-child small { color: rgba(255, 255, 255, .85); }
+.card.hero { background: var(--stand); }
+.card.locked { opacity: .5; }
+.fac { background: var(--raised); border-radius: 2px; padding: 11px 12px; }
+.kv { border: 0; background: var(--raised); border-radius: 2px; padding: 8px 10px; } .kv span { font-size: .76em; } .kv b { font-stretch: 68%; font-weight: 800; font-size: 1.3em; letter-spacing: .02em; }
+
+/* düğmeler */
+.btn { background: var(--raised); border: 1px solid transparent; border-radius: 3px; min-height: 44px; text-transform: uppercase; font-stretch: 76%; font-weight: 700; letter-spacing: .045em; font-size: .95em; }
+.btn:hover { border-color: transparent; }
+.btn.prim { background: var(--chalk); border-color: var(--chalk); color: #0e1013; }
+.btn.ghost { background: transparent; border-color: #3a3f49; }
+.btn.sm { min-height: 36px; font-size: .86em; }
+.btn.danger { border-color: rgba(255, 138, 92, .6); }
+.fac .btn.prim, .card.mode:not(.hero) .btn.prim, .li .btn.prim, .row.staff .btn.prim { background: transparent; color: var(--chalk); border-color: #5a606b; }
+
+/* etiketler, bölmeler, alanlar */
+.tag { background: var(--raised); border-color: transparent; border-radius: 2px; padding: 3px 8px; font-size: .84em; }
+.tag.y { background: transparent; border-color: var(--club-text); color: var(--club-text); } .tag.g { background: transparent; }
+.wallet { margin: 0 0 10px; gap: 6px; } .wallet .tag { font-stretch: 76%; font-weight: 700; font-size: 1em; letter-spacing: .02em; padding: 5px 10px; }
+.seg { border: 0; background: #0a0b0e; border-radius: 3px; padding: 0; }
+.seg button { border-radius: 0; padding: 9px 14px; text-transform: uppercase; font-stretch: 76%; font-weight: 700; letter-spacing: .04em; font-size: .88em; } .seg button[aria-pressed="true"] { background: var(--chalk); color: #0e1013; }
+.f input, .f select, select, input[type=email], input[type=number], .duty select, .row.staff select, .panel select { background-color: #0a0b0e; border-color: var(--line); border-radius: 3px; }
+
+/* listeler ve tablolar */
+.li { background: transparent; border-radius: 0; padding: 9px 4px; border-bottom: 1px solid #23262d; }
+.li:hover { background: transparent; } .li.sel { border-color: transparent; border-bottom-color: var(--club-text); background: var(--raised); }
+.li .num { color: var(--chalk); font-size: 1.5em; width: 32px; } .li .gg { font-size: 1.45em; }
+.tblwrap { border: 0; border-radius: var(--r); background: var(--stand); }
+.grid th, .grid td, .tbl th, .tbl td, .ev, .stat, .prow, .duty, .row.staff { border-bottom-color: #23262d; }
+.grid th, .grid th.w { background: var(--raised); } .grid td.w { background: var(--stand); } .grid th.w, .grid td.w { box-shadow: 1px 0 0 #23262d; }
+.grid th button { font-stretch: 76%; font-weight: 700; color: #c9ced6; }
+.grid td b { font-stretch: 72%; font-weight: 800; font-size: 1.12em; }
+.tbl tr.me td { color: var(--chalk); font-weight: 700; background: rgba(200, 16, 46, .22); }
+.meter .k { height: 6px; border-radius: 0; background: #2a2d35; } .meter .k i { background: var(--club); }
+.spinner { border-top-color: var(--club); }
+
+/* alt çubuklar */
+#aTabs { background: #0a0b0e; border-top-color: #1c1e24; }
+#aTabs button { color: #8b919c; font-family: var(--font-body); text-transform: uppercase; font-stretch: 72%; font-weight: 700; letter-spacing: .05em; font-size: .78em; border-top-width: 3px; }
+#aTabs button[aria-selected="true"] { color: #fff; border-top-color: var(--club); }
+#aFoot { background: #0a0b0e; border-top-color: #1c1e24; } #aFoot .btn { min-height: 48px; }
+#modal .box, .mOverlay .box { border: 0; border-radius: 4px; background: var(--stand); }
+.toast { background: var(--raised); border-radius: 3px; }
+.pitchmini { border-radius: 2px; }
+.pitchmini .dot.att, .pitchmini .dot.inrot { border-color: #fff; }
+
+/* maç: yayın skor göstergesi */
+.mTop .sc { background: #0a0b0e; border: 0; border-radius: 3px; padding: 0 4px; font-size: 1.25em; gap: 8px; letter-spacing: .03em; overflow: hidden; }
+.mTop .sc b { background: var(--chalk); color: #0e1013; padding: 3px 10px; font-size: 1.1em; }
+.mTop .clk { background: #0a0b0e; border: 0; border-radius: 3px; font-size: 1.15em; font-variant-numeric: tabular-nums; }
+.mTop .ib, .mTop .btn, .mBottom .ment, .mBottom .seg { background: rgba(10, 11, 14, .88); border-color: transparent; border-radius: 3px; }
