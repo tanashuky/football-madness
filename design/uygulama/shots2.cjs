@@ -66,7 +66,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const id of ['game', 'access', 'account', 'about']) await step('settings-' + id, async () => { await go('home'); await go('settings', { sub: id }); await snap(pg, 'settings-' + id); });
   await step('premium', async () => { await go('home'); await go('premium'); await snap(pg, 'premium'); });
   await step('report', async () => { await go('career', { tab: 'match', sub: 'fixture' }); await pg.click('#aFoot [data-go="room"]'); await pg.waitForSelector('#rSim', { state: 'attached' }); await pg.click('#rSim', { force: true }); await pg.waitForSelector('.scorec'); await sleep(200); await snap(pg, 'report'); });
-  await step('modal', async () => { await go('home'); await pg.click('#careerNew'); await sleep(250); await snap(pg, 'modal'); await pg.click('#mNo'); });
+  await step('modal', async () => { await go('home'); await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 6 && (await pg.evaluate(() => document.querySelector('.wcard.on').dataset.id)) !== 'career'; i++) { await pg.keyboard.press('ArrowDown'); await sleep(420); } await pg.click('#careerNew'); await sleep(250); await snap(pg, 'modal'); await pg.click('#mNo'); });
   await ctx.close();
   if (want('pitch') || want('panel') || want('mmreport')) {
     ({ ctx, pg } = await open(true)); if (await pg.$('#guest')) await pg.click('#guest');

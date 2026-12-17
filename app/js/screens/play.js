@@ -11,6 +11,7 @@ import { applyCupResult } from '../model/cup.js';
 import { afterWeek, applyCards, fixLineup, injure } from '../model/manage.js';
 import { track } from '../model/missions.js';
 import { grantCareer } from '../model/rewards.js';
+import { kitOf } from '../core/crest.js';
 const REPLAY_KEY = 'fm.lastReplay';
 export function saveReplay(st) { try {
     const r = replayOf(st);
@@ -63,7 +64,9 @@ export function startMatchFlow(c, me, opp, home, instant) {
         return;
     }
     try {
-        sim.startMatch({ teams, side, minutes, seed, knockout: !!c.cup, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
+        const myKit = c.kind === 'career' ? store.db.account?.club.kit?.pat : undefined;
+        const kitPats = teams.map((tm, i) => (i === side && myKit !== undefined ? myKit : kitOf(tm).pat));
+        sim.startMatch({ teams, side, minutes, seed, knockout: !!c.cup, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
             onEnd: (st) => { saveReplay(st); finish(st, false); },
             onExit: (st) => { if (st && !st.done) {
                 setControl(st, side, 'none');

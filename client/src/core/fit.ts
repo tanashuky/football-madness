@@ -19,8 +19,10 @@ export function fit(force = false) {
   if (!force && typing() && Math.abs(w - lastW) < 2) return; // klavye acildi: yukseklik degisse de olcek ayni kalir
   lastW = w;
   let s = 1;
-  if (h < MIN_H) s = h / MIN_H; else if (h > MAX_H) s = h / MAX_H;
+  if (h < MIN_H) s = h / MIN_H; else if (h > MAX_H) s = Math.max(1, Math.min(h / 390, w / 844)); // tablet, masaustu: 844x390 tasarim boyutu ekrana sigdirilir
   if (w / s < MIN_W) s = w / MIN_W; // dar pencere: genislige sigdir
+  document.body.classList.toggle('short', h / s < 380); // alcak ekran (ornegin 800x360): secim kutulari biraz kuculur
+  document.body.classList.toggle('narrow', w / s < 740); // kucuk telefon (ornegin 667x375): sutunlar ve dugme daralir
   const r = root(); r.setProperty('--s', s.toFixed(4)); r.setProperty('--vw', (w / s).toFixed(2) + 'px'); r.setProperty('--vh', (h / s).toFixed(2) + 'px');
 }
 function keyboard() {

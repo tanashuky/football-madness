@@ -64,7 +64,7 @@ export const en: Record<string, string> = {
   'ev.goal': 'GOAL', 'ev.yellow': 'Yellow card', 'ev.red': 'Red card', 'ev.sub': 'Substitution', 'ev.injury': 'Injury', 'ev.penalty': 'Penalty', 'ev.post': 'Woodwork', 'ev.miss': 'Chance missed', 'ev.save': 'Save',
 
   'report.title': 'Match report', 'report.stats': 'Stats', 'report.events': 'Events', 'report.players': 'Players', 'report.tacticlog': 'Tactic timeline',
-  'report.replay': 'Watch replay', 'report.verify': 'Replay and verification', 'report.verify.ok': 'Replay verified ✓ ({n} commands, {ms} ms)', 'report.verify.fail': 'Replay could not be verified ✗', 'report.verify.none': 'No recording for instant simulation.',
+  'report.replay': 'Watch replay', 'report.verify': 'Replay and verification', 'report.verify.ok': 'Replay verified ✓', 'report.verify.fail': 'Replay could not be verified ✗', 'report.verify.none': 'No recording for instant simulation.',
   'report.again': 'Play again', 'report.backleague': 'Back to career', 'report.win': 'Win', 'report.draw': 'Draw', 'report.loss': 'Loss', 'report.elo': 'Elo {a} → {b}',
   'report.poss': 'Possession', 'report.shots': 'Shots (on target)', 'report.xg': 'xG', 'report.pass': 'Pass accuracy', 'report.corners': 'Corners', 'report.fouls': 'Fouls', 'report.cards': 'Cards', 'report.offs': 'Offsides', 'report.wood': 'Woodwork',
   'report.reward': 'Career reward: +{pp} PP', 'report.table': '{n}. in the table',

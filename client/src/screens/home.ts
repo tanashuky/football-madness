@@ -151,7 +151,8 @@ function wheel(start: Id) {
       const hit = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('.wcard'); if (!hit || !el.contains(hit)) return;
       const i = +hit.dataset.i!; const dd = wrap(i - Math.round(pos)); if (Math.abs(dd) < 0.5) enter(ORDER[sel]); else glide(Math.round(pos) + dd); return;
     }
-    const fling = Math.max(-2, Math.min(2, (-d.vy * 160) / PITCH)); glide(Math.round(pos + fling));
+    const vy = performance.now() - d.lt > 90 ? 0 : d.vy; // parmak durduktan sonra birakildiysa savurma yok
+    const fling = Math.max(-2, Math.min(2, (-vy * 160) / PITCH)); glide(Math.round(pos + fling));
   };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; glide(Math.round(pos)); } });
   let lastWheel = 0;

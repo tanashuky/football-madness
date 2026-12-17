@@ -294,7 +294,8 @@ function wheel(start) {
                 glide(Math.round(pos) + dd);
             return;
         }
-        const fling = Math.max(-2, Math.min(2, (-d.vy * 160) / PITCH));
+        const vy = performance.now() - d.lt > 90 ? 0 : d.vy; // parmak durduktan sonra birakildiysa savurma yok
+        const fling = Math.max(-2, Math.min(2, (-vy * 160) / PITCH));
         glide(Math.round(pos + fling));
     };
     el.addEventListener('pointerup', up);

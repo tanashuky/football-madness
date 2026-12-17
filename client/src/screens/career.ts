@@ -100,8 +100,8 @@ function teamTab(k: Career, c: any): Part {
         ${kind === 'individual' ? html`<button class="btn two wide" id="trPick"><span>${picks.length ? picks.map((id) => k.roster.find((p) => p.id === id)?.name || '').filter(Boolean).join(', ') : t('train.pick')}</span><small>${picks.length}/3</small></button>` : ''}</div>`;
   return { title: t('tab.team'), html: lay('c2a',
       pane('', card(t('team.metrics'), html`${bar(t('met.U'), m.U)}${bar(t('met.T'), m.T)}${bar(t('met.F'), m.F)}${bar(t('met.M'), m.M)}${bar(t('met.fat'), fat)}`, 'grow', t('met.desc'))),
-      pane('', card(html`${t('team.squad')} <small>${t('team.squad.desc', { n: k.roster.length, f: tt.formation })}</small>`, html`${mini}<p class="muted small" style="margin-bottom:0">${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}</p>`, 'grow'),
-        html`<div class="pfoot"><button class="btn" data-go="squad">${t('team.squad')}</button><button class="btn" data-go="tactics">${t('team.tactics')}</button></div>`),
+      pane('fix', card(html`${t('team.squad')} <small>${k.roster.length}</small>`, html`${mini}<p class="muted small" style="margin-bottom:0">${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}</p>`, 'grow'),
+        html`<div class="pfoot"><button class="btn" data-go="squad">${t('team.squad')}</button><button class="btn" data-go="tactics">${t('match.tactic')}</button></div>`),
       pane('', card(html`${t('team.training')} <small>${t('train.today', { n, max: SESSIONS_PER_DAY })}</small>`, html`${train}${!job && k.train.last ? html`<p class="muted small">${t('train.last')}: ${t('train.' + k.train.last.kind)} ${k.train.last.text === 'rest' ? '' : k.train.last.text}</p>` : ''}`, 'grow', job ? t('train.running') : effect))),
     foot: job ? undefined : html`<button class="btn prim" id="trGo" ${n >= SESSIONS_PER_DAY ? raw('disabled') : ''}>${n >= SESSIONS_PER_DAY ? t('train.limit') : t('train.start')}</button>` };
 }

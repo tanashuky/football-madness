@@ -11,6 +11,7 @@ import { applyCupResult } from '../model/cup.js';
 import { afterWeek, applyCards, fixLineup, injure } from '../model/manage.js';
 import { track } from '../model/missions.js';
 import { grantCareer } from '../model/rewards.js';
+import { kitOf } from '../core/crest.js';
 
 export interface RoomCtx { kind: 'mm' | 'career'; mine?: string; tpl?: string; diff: number; minutes: number; oppIdx?: number; home?: boolean; week?: number; seed?: number; cup?: boolean }
 const REPLAY_KEY = 'fm.lastReplay';
@@ -30,7 +31,9 @@ export function startMatchFlow(c: RoomCtx, me: TeamIn, opp: TeamIn, home: boolea
   if (instant) { P.clockRate = 90 / minutes; P.dt = 0.1; P.playSpeed = 1; const st = simulate(teams[0], teams[1], seed, { knockout: !!c.cup }); P.clockRate = 6; clearReplay(); finish(st, true); return; }
   try { validateTeam(teams[0], teams[0].name); validateTeam(teams[1], teams[1].name); } catch (e: any) { console.error(e); toast(t('match.startFail') + ': ' + (e && e.message ? e.message : e), 'err'); return; }
   try {
-    sim.startMatch({ teams, side, minutes, seed, knockout: !!c.cup, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
+    const myKit = c.kind === 'career' ? store.db.account?.club.kit?.pat : undefined;
+    const kitPats = teams.map((tm, i) => (i === side && myKit !== undefined ? myKit : kitOf(tm).pat)) as [number, number];
+    sim.startMatch({ teams, side, minutes, seed, knockout: !!c.cup, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
       onEnd: (st) => { saveReplay(st); finish(st, false); },
       onExit: (st) => { if (st && !st.done) { setControl(st, side, 'none'); let g = 0; while (!st.done && g++ < 40000) step(st); toast(t('match.abandoned')); } if (st) { saveReplay(st); finish(st, false); } else render(); } });
   } catch (e: any) { console.error(e); try { sim.exit(); } catch (e2) {} render(); toast(t('match.startFail') + ': ' + (e && e.message ? e.message : e), 'err'); }

@@ -139,6 +139,7 @@ export function bindRenew(root: HTMLElement, k: Career, re: (msg?: string, kind?
   for (const b of root.querySelectorAll<HTMLElement>('[data-promo]')) b.onclick = () => { if (promoteYouth(k, b.dataset.promo!)) re(k.tw.open ? t('youth.promoted') : t('youth.promoted.nocup')); };
 }
 
+const dr = (lab: string, val: Raw | string) => html`<div class="drow"><span>${lab}</span><b>${val}</b></div>`;
 // ---- futbolcu sayfasi: kimlik | kiyas ve ek islemler | islemler (ana dugme sag altta) ----
 register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: string }) => {
   const k = store.db.career; if (!k) { go('home', {}); return { html: '' }; }
@@ -203,7 +204,8 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
         ${rowc(t('col.wage'), p.wage || 0, q.wage || 0, money, false)}${rowc(t('col.value'), marketValue(p), marketValue(q), money)}</tbody></table>`);
   }
   const id = html`<section class="card hero pid grow"><h3>${p.name}<small>${t('pos.' + p.natPos)}${it && it.club ? ' · ' + it.club : it ? ' · ' + t('pool.free') : ''}</small></h3>
-      <div class="kvs">${kv(t('col.gg'), String(Math.round(p.gg)))}${kv(t('col.age'), String(p.age))}${kv(t('col.value'), money(marketValue(p)), 'wide')}${kv(t('col.wage'), html`<span class="${overpaid(p) ? 'neg' : ''}">${money(p.wage || 0)}</span>`)}${kv(t('pl.fairwage'), money(wageFor(p.gg)))}${kv(t('col.trait'), p.traits.join(', ') || '–', 'wide')}${p.end ? kv(t('col.end'), t('con.until', { s: p.end }), 'wide') : ''}${p.clause ? kv(t('cl.title.short'), money(p.clause), 'wide') : ''}${c.src === 'squad' ? kv(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>`;
+      <div class="kvs">${kv(t('col.gg'), String(Math.round(p.gg)))}${kv(t('col.age'), String(p.age))}</div>
+      <div style="margin-top:6px">${dr(t('col.value'), money(marketValue(p)))}${dr(t('col.wage'), html`<span class="${overpaid(p) ? 'neg' : ''}">${money(p.wage || 0)}</span>`)}${dr(t('pl.fairwage'), money(wageFor(p.gg)))}${dr(t('col.trait'), p.traits.join(', ') || '–')}${p.end ? dr(t('col.end'), t('con.until', { s: p.end })) : ''}${p.clause ? dr(t('cl.title.short'), money(p.clause)) : ''}${c.src === 'squad' ? dr(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>`;
   return { title: p.name, tabs: careerTabs('renew'), onTab: onCareerTab, foot, html: html`<div class="lay player">${pane('', id)}${pane('', cmp, extra)}${pane('p-act', actions)}</div>`, after: () => {
     const back = (msg: string) => { save(); toast(msg, 'ok'); go('career', { tab: 'renew' }); }; const fail = (r: string) => toast(t('mng.err.' + r), 'err');
     const sg = () => ({ y: +(($('sgY') as HTMLSelectElement | null)?.value || 3), c: +(($('sgC') as HTMLSelectElement | null)?.value || 3) });

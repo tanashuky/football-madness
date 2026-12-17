@@ -1,5 +1,6 @@
 // Mac ekrani (Total simulation): motor adim adim kosar, tuval cizer; kullanici kaydirici (zihniyet), talimat ve degisiklik verir.
 // Team play (joystick, vurus jesti) bu surumde demoda kalir; sonraki adimda buraya tasinir. Tekrar izleme de bu ekrandan (watchReplay).
+import { kitOf } from '../core/crest.js';
 import { P, applyCmd, autoSubsFor, ballMoving, controlledPlayer, createMatch, pendingSubs, replayOf, setControl, setMentality, step, fromFrame } from '../engine.js';
 import { $, html, raw } from '../core/html.js';
 import { t, opts as iopts } from '../core/i18n.js';
@@ -17,6 +18,7 @@ const M = {
     cam: { mode: 'full', w: 65, cx: 52.5, cy: 34, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0 }, camKey: 'full', lastW: 0, lastH: 0, tacOpen: false, team: false, keys: 'arrows', vib: true, decide: null, layer: false, left: false, assist: [0, 1, true],
     kit: ['#d2433d', '#3b6fd6'], // cizim renkleri (forma catismasinda deplasman ikinci rengine ya da notr renge gecer)
     kitText: ['#fff', '#fff'], // numara rengi (acik formada koyu)
+    kit2: ['#ffffff', '#ffffff'], kitPat: [0, 0], // forma deseni: ikinci renk ve desen
 };
 const lum = (h) => { const [r, g, b] = rgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
 const rgb = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h.trim()); if (!m)
@@ -229,6 +231,16 @@ function begin(st, o, replay) {
             askExit(); }, onTac: () => (M.tacOpen ? closeTac() : openTac()), onMent: (d) => setMent(M.ment + d), onCam: () => $('mCam').click() });
     M.kit = kitColors(st.teams[0], st.teams[1]);
     M.kitText = [lum(M.kit[0]) > 0.62 ? '#1b1a0c' : '#fff', lum(M.kit[1]) > 0.62 ? '#1b1a0c' : '#fff'];
+    // forma deseni: desenin ikinci rengi, cizim renginden yeterince ayrisan ilk aday (takimin ikinci rengi, ana rengi, beyaz, siyah)
+    M.kitPat = [0, 1].map((i) => { try {
+        return o.kitPats ? o.kitPats[i] : kitOf(st.teams[i]).pat;
+    }
+    catch (e) {
+        return 0;
+    } });
+    // desenin ikinci rengi: kendi cizim renginden ayrisan ve rakibin cizim rengine benzemeyen ilk aday; yoksa forma duz cizilir (takimlar karismasin)
+    M.kit2 = [0, 1].map((i) => { const c2 = [st.teams[i].color2, st.teams[i].color, '#f3efe4', '#14181a'].find((c) => !!c && colorDist(M.kit[i], c) > 90 && colorDist(M.kit[1 - i], c) > 80); if (!c2)
+        M.kitPat[i] = 0; return c2 || '#f3efe4'; });
     document.body.classList.add('match');
     $('match').hidden = false;
     $('mHud').innerHTML = hud();
@@ -529,6 +541,35 @@ function draw(st, alpha, now) {
         ctx.arc(X(x), Y(y), r, 0, Math.PI * 2);
         ctx.fillStyle = p.pos === 'GK' ? (p.side === 0 ? '#7a2622' : '#22406f') : M.kit[p.side];
         ctx.fill();
+        const kp = p.pos === 'GK' ? 0 : M.kitPat[p.side];
+        if (kp) {
+            const cx = X(x), cy = Y(y);
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.clip();
+            ctx.fillStyle = M.kit2[p.side];
+            if (kp === 1) {
+                for (const k of [-0.74, -0.13, 0.48])
+                    ctx.fillRect(cx + k * r, cy - r, r * 0.26, r * 2);
+            }
+            else if (kp === 2)
+                ctx.fillRect(cx + r * 0.08, cy - r, r, r * 2);
+            else if (kp === 3) {
+                for (const k of [-0.7, -0.12, 0.46])
+                    ctx.fillRect(cx - r, cy + k * r, r * 2, r * 0.24);
+            }
+            else {
+                ctx.beginPath();
+                ctx.moveTo(cx - r * 1.1, cy + r * 0.55);
+                ctx.lineTo(cx + r * 0.55, cy - r * 1.1);
+                ctx.lineTo(cx + r * 1.1, cy - r * 0.55);
+                ctx.lineTo(cx - r * 0.55, cy + r * 1.1);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
         ctx.lineWidth = Math.max(1.5, s * 0.2) * (st.owner === p ? 2 : 1);
         ctx.strokeStyle = 'rgba(0,0,0,.35)';
         ctx.beginPath();
@@ -542,6 +583,12 @@ function draw(st, alpha, now) {
         ctx.font = `600 ${Math.round(r * 1.05)}px ${css('--font-body')}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
+        if (kp) {
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = Math.max(2, r * 0.34);
+            ctx.strokeStyle = M.kit[p.side];
+            ctx.strokeText(String(p.num), X(x), Y(y) + r * 0.05);
+        }
         ctx.fillText(String(p.num), X(x), Y(y) + r * 0.05);
         const showName = M.names === 'off' ? false : M.names === 'mine' ? (M.team ? i === cpi : p.side === M.side && r >= 9) : (C.mode === 'smart' ? r >= 9 : r >= 11);
         if (showName) {

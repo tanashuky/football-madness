@@ -116,7 +116,7 @@ register('tactics', (c) => {
         const base = html `<div class="grid2">${fsel(t('tactics.formation'), 'tForm', FORMATION_LIST, tt.formation)}${fsel(t('tactics.formationAtt'), 'tFormAtt', FORMATION_LIST, tt.formationAtt || tt.formation)}</div>${fsel(t('tactics.doctrine.short'), 'tDoc', DOCTRINE_LIST, tt.doctrine, (d) => DOCTRINES[d].label)}`;
         const so = (kk, cur) => { const o = iopts('instr.' + kk); return segc(o.label, kk, o.opts.map((l, i) => [i, l]), cur); };
         right = level === 'easy' ? card('', html `<div class="ctl">${base}${so('compact', tt.tactic.compact ?? 1)}</div>`, 'grow')
-            : card('', html `<div class="ctl">${base}<div class="grid2">${INSTR.map((kk) => so(kk, tt.tactic[kk] ?? 1))}${so('trap', tt.tactic.trap ? 1 : 0)}</div></div>`, 'grow');
+            : card('', html `<div class="ctl">${base}<div class="grid2 igrid">${INSTR.map((kk) => so(kk, tt.tactic[kk] ?? 1))}${so('trap', tt.tactic.trap ? 1 : 0)}</div></div>`, 'grow');
     }
     else {
         foot = undefined; // derin seviyede her secim aninda kaydedilir

@@ -47,7 +47,7 @@ register('setup', (c) => {
       <div class="f"><span>${t('setup.kit')}</span>${picks('kit', KIT_PATS, (i) => kitSvg({ ...b, kit: { pat: i } }, 34))}</div>`;
   const last = w.step === 2;
   return { title: w.edit ? t('setup.edit') : t('setup.title'), back: w.edit ? undefined : false, html: lay('setup',
-      pane('p-form', html`<div class="steps">${STEPS.map((_, i) => html`<i class="${i <= w.step ? 'on' : ''}"></i>`)}<b>${w.step + 1} / 3</b><span>${t(STEPS[w.step])}</span></div>`, card('', body, 'wz grow'),
+      pane('p-form fix', html`<div class="steps">${STEPS.map((_, i) => html`<i class="${i <= w.step ? 'on' : ''}"></i>`)}<b>${w.step + 1} / 3</b><span>${t(STEPS[w.step])}</span></div>`, card('', body, 'wz grow'),
         w.step > 0 ? html`<div class="pfoot"><button class="btn ghost" id="cPrev">${t('nav.back')}</button><span style="flex:2"></span></div>` : ''),
       pane('p-stage', html`<section class="card clubstage grow" id="cStage">${stage(w)}</section>`)),
     foot: html`<button class="btn prim" id="${last ? 'cOk' : 'cNext'}">${last ? (w.edit ? t('btn.save') : t('setup.create')) : t('btn.continue')}</button>`,

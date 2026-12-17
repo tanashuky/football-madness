@@ -54,7 +54,7 @@ export const tr = {
     'match.ment.-2': 'Çok savunmacı', 'match.ment.-1': 'Savunmacı', 'match.ment.0': 'Dengeli', 'match.ment.1': 'Hücumcu', 'match.ment.2': 'Çok hücumcu',
     'ev.goal': 'GOL', 'ev.yellow': 'Sarı kart', 'ev.red': 'Kırmızı kart', 'ev.sub': 'Değişiklik', 'ev.injury': 'Sakatlık', 'ev.penalty': 'Penaltı', 'ev.post': 'Direk', 'ev.miss': 'Kaçan pozisyon', 'ev.save': 'Kurtarış',
     'report.title': 'Maç raporu', 'report.stats': 'İstatistik', 'report.events': 'Olaylar', 'report.players': 'Oyuncular', 'report.tacticlog': 'Taktik zaman çizelgesi',
-    'report.replay': 'Tekrarı izle', 'report.verify': 'Tekrar ve doğrulama', 'report.verify.ok': 'Tekrar doğrulandı ✓ ({n} komut, {ms} ms)', 'report.verify.fail': 'Tekrar doğrulanamadı ✗', 'report.verify.none': 'Anında simülasyonda kayıt yok.',
+    'report.replay': 'Tekrarı izle', 'report.verify': 'Tekrar ve doğrulama', 'report.verify.ok': 'Tekrar doğrulandı ✓', 'report.verify.fail': 'Tekrar doğrulanamadı ✗', 'report.verify.none': 'Anında simülasyonda kayıt yok.',
     'report.again': 'Tekrar oyna', 'report.backleague': 'Kariyere dön', 'report.win': 'Galibiyet', 'report.draw': 'Beraberlik', 'report.loss': 'Mağlubiyet', 'report.elo': 'Elo {a} → {b}',
     'report.poss': 'Topa sahip olma', 'report.shots': 'Şut (isabet)', 'report.xg': 'xG', 'report.pass': 'Pas isabeti', 'report.corners': 'Korner', 'report.fouls': 'Faul', 'report.cards': 'Kart', 'report.offs': 'Ofsayt', 'report.wood': 'Direk',
     'report.reward': 'Kariyer ödülü: +{pp} PP', 'report.table': 'Puan durumunda {n}. sıra',
