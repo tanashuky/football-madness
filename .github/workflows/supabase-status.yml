@@ -1,4 +1,5 @@
-# Teşhis: Supabase projesinin durumunu (ACTIVE / INACTIVE / silinmiş) ve alan adının çözülüp çözülmediğini gösterir. Elle başlatılır.
+# Teşhis: Supabase projesinin ayakta olup olmadığını ve oyunun kullandığı parçaları (hesap servisi, kayıt tablosu, erişim kuralları, fonksiyon) tek tek dener.
+# Elle başlatılır. Depo herkese açık olduğu için günlüğe yalnızca durum kodları ve sayılar yazılır; e-posta ya da kayıt içeriği yazılmaz.
 name: supabase-status
 on:
   workflow_dispatch:
@@ -8,14 +9,57 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       PROJECT_REF: hukoepbvntsksefzguxl
+      KEY: sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU
     steps:
       - name: Alan adi
         run: |
           nslookup "$PROJECT_REF.supabase.co" || echo "DNS cozulmuyor"
-      - name: Proje durumu
+      - name: Hesap servisi (saglik ve ayarlar)
         run: |
-          curl -s -o projects.json -w "HTTP %{http_code}\n" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects"
-          jq -r 'if type=="array" then (.[] | "\(.id) \(.name) \(.status) \(.region) \(.created_at)") else tostring end' projects.json | cut -c1-300
-      - name: REST istegi
+          B="https://$PROJECT_REF.supabase.co"
+          curl -s -m 20 -o health.json -w "saglik HTTP %{http_code}\n" -H "apikey: $KEY" "$B/auth/v1/health" || echo "istek basarisiz"
+          jq -c '{name, version}' health.json 2>/dev/null || cut -c1-200 health.json
+          curl -s -m 20 -o settings.json -w "ayarlar HTTP %{http_code}\n" -H "apikey: $KEY" "$B/auth/v1/settings" || echo "istek basarisiz"
+          jq -c '{disable_signup, mailer_autoconfirm, saglayicilar: ((.external // {}) | to_entries | map(select(.value == true) | .key))}' settings.json 2>/dev/null || cut -c1-300 settings.json
+      - name: Giris denemesi (olmayan hesap; invalid_credentials beklenir, e-posta gitmez)
         run: |
-          curl -s -m 20 -o /dev/null -w "HTTP %{http_code}\n" -H "apikey: sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU" "https://$PROJECT_REF.supabase.co/rest/v1/saves?select=profile&limit=1" || echo "istek basarisiz"
+          B="https://$PROJECT_REF.supabase.co"
+          curl -s -m 20 -o login.json -w "HTTP %{http_code}\n" -H "apikey: $KEY" -H "Content-Type: application/json" \
+            -d '{"email":"saglik-kontrolu@example.invalid","password":"yanlis-sifre-000"}' "$B/auth/v1/token?grant_type=password" || echo "istek basarisiz"
+          jq -c '{error_code, msg}' login.json 2>/dev/null || cut -c1-200 login.json
+      - name: Tablolar (hesapsiz okuma; erisim kurallari geregi bos liste beklenir)
+        run: |
+          B="https://$PROJECT_REF.supabase.co"
+          for t in "saves?select=profile" "clubs?select=id" "matches?select=id"; do
+            printf "%s -> " "$t"
+            curl -s -m 20 -w " HTTP %{http_code}\n" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$B/rest/v1/$t&limit=1" | cut -c1-200
+          done
+      - name: Erisim kurali (hesapsiz yazma reddedilmeli; hicbir sey yazilmaz)
+        run: |
+          B="https://$PROJECT_REF.supabase.co"
+          curl -s -m 20 -w "\nHTTP %{http_code}\n" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d '{"profile":"00000000-0000-0000-0000-000000000000","data":{}}' "$B/rest/v1/saves" | cut -c1-300
+      - name: Fonksiyon (verify-match yayinda mi)
+        run: |
+          B="https://$PROJECT_REF.supabase.co"
+          curl -s -m 30 -o /dev/null -w "OPTIONS HTTP %{http_code}\n" -X OPTIONS -H "apikey: $KEY" "$B/functions/v1/verify-match" || echo "istek basarisiz"
+          curl -s -m 30 -w "\nPOST HTTP %{http_code}\n" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}' "$B/functions/v1/verify-match" | cut -c1-300
+      - name: Depolama servisi
+        run: |
+          B="https://$PROJECT_REF.supabase.co"
+          curl -s -m 20 -w "\nHTTP %{http_code}\n" -H "apikey: $KEY" "$B/storage/v1/status" | cut -c1-200
+      - name: Yonetim API'si (erisim anahtarinin izni olan kisimlar)
+        run: |
+          A="https://api.supabase.com/v1/projects/$PROJECT_REF"
+          H="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          curl -s -m 30 -o proj.json -w "proje HTTP %{http_code}\n" -H "$H" "$A" || echo "istek basarisiz"
+          jq -c 'if .status then {status, region, created_at} else . end' proj.json 2>/dev/null | cut -c1-300
+          curl -s -m 30 -o h.json -w "servisler HTTP %{http_code}\n" -H "$H" "$A/health?services=auth&services=db&services=rest&services=storage&services=realtime&services=pooler" || echo "istek basarisiz"
+          jq -c 'if type=="array" then map({name, status}) else . end' h.json 2>/dev/null | cut -c1-400
+          curl -s -m 30 -o f.json -w "fonksiyonlar HTTP %{http_code}\n" -H "$H" "$A/functions" || echo "istek basarisiz"
+          jq -c 'if type=="array" then map({slug, status, version, updated_at}) else . end' f.json 2>/dev/null | cut -c1-400
+          curl -s -m 30 -o a.json -w "hesap ayarlari HTTP %{http_code}\n" -H "$H" "$A/config/auth" || echo "istek basarisiz"
+          jq -c 'if .site_url then {site_url, uri_allow_list, mailer_autoconfirm, external_email_enabled, ozel_smtp: ((.smtp_host // "") != ""), rate_limit_email_sent} else . end' a.json 2>/dev/null | cut -c1-500
+          curl -s -m 30 -o q.json -w "sayim HTTP %{http_code}\n" -H "$H" -H "Content-Type: application/json" \
+            -d '{"query":"select (select count(*) from auth.users) as hesap, (select count(*) from public.saves) as kayit, (select max(updated_at) from public.saves) as son_kayit, (select count(*) from public.clubs) as kulup, (select count(*) from public.matches) as mac","read_only":true}' "$A/database/query" || echo "istek basarisiz"
+          cut -c1-400 q.json
