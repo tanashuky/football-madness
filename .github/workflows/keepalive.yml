@@ -1,18 +1,28 @@
-# Supabase ücretsiz projesi 7 gün istek almazsa uyutulur; her gün bir okuma isteğiyle uyanık tutulur.
+# Supabase ücretsiz projesi, bir hafta boyunca veri tabanı çok az kullanılırsa uyutulur. Günde tek istek yetmedi (proje 6 Aralık 2026'da uyutuldu);
+# bu yüzden 4 saatte bir, üç tabloya okuma isteği atılır. Bu iş hata verirse proje büyük olasılıkla yine uyutulmuştur: Supabase panelinde "Restore project".
 name: supabase-keepalive
 on:
   schedule:
-    - cron: '17 6 * * *'
+    - cron: '17 */4 * * *'
   workflow_dispatch:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    env:
+      B: https://hukoepbvntsksefzguxl.supabase.co
+      KEY: sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU
     steps:
-      - name: Veri tabanına küçük bir istek (anon anahtar; RLS ile boş sonuç yeter)
+      - name: Veri tabanına okuma istekleri (anon anahtar; erişim kuralları gereği boş sonuç yeter)
         run: |
-          code=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "apikey: sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU" \
-            -H "Authorization: Bearer sb_publishable_8m8DORbwGcE-tiWPMfGV2g_tg3k2TEU" \
-            "https://hukoepbvntsksefzguxl.supabase.co/rest/v1/saves?select=profile&limit=1")
-          echo "HTTP $code"
-          test "$code" = "200"
+          fail=0
+          for t in "saves?select=profile" "clubs?select=id" "matches?select=id"; do
+            code=000
+            for i in 1 2 3; do
+              code=$(curl -s -m 30 -o /dev/null -w "%{http_code}" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" "$B/rest/v1/$t&limit=1" || true)
+              [ "$code" = "200" ] && break
+              sleep 20
+            done
+            echo "$t -> HTTP $code"
+            [ "$code" = "200" ] || fail=1
+          done
+          exit $fail
