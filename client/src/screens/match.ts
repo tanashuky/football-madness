@@ -1,41 +1,64 @@
-// Mac Modu (sablon takimlarla tek mac), mac odasi (tum modlarda ortak) ve mac raporu
-import { DOCTRINES, NAMES_A, NAMES_B, type TeamIn } from '../engine.js';
-import { $, html, raw } from '../core/html.js';
+// Mac Modu (guc seviyesiyle takim secimi), mac odasi (tum modlarda ortak) ve mac raporu.
+import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, NAMES_A, NAMES_B, type Doctrine, type Formation, type TeamIn } from '../engine.js';
+import { $, html, raw, type Raw } from '../core/html.js';
 import { t, money } from '../core/i18n.js';
 import { go, home, register, render } from '../core/router.js';
 import { store, save } from '../core/store.js';
-import { card, dot, muted, sel, seg, tag } from '../core/ui.js';
-import { toast } from '../core/ui.js';
-import { getLang } from '../core/i18n.js';
-import { TEMPLATES, DIFFS, botTeamIn, tplById } from '../model/templates.js';
+import { bindSeg, card, kv, lay, pane, segc, stars, stepper, tag, toast } from '../core/ui.js';
+import { crestSvg, type Badge } from '../core/crest.js';
+import { DIFFS, MM_ORDER, botTeamIn, mmStrength, mmTeamIn, tplById } from '../model/templates.js';
 import { botLeagueTeamIn } from '../model/bots.js';
-import { applyMyResult } from '../model/career.js';
-import { MATCH_MIN } from '../model/manage.js';
+import { applyMyResult, form } from '../model/career.js';
+import { MATCH_MIN, matchLineup, unavailable } from '../model/manage.js';
 import { applyCupResult } from '../model/cup.js';
 import { avgGG, ensureLineup, userTeamIn } from '../model/club.js';
-import { form } from '../model/career.js';
-import { matchLineup, unavailable } from '../model/manage.js';
 import { track } from '../model/missions.js';
 import type { Report } from '../model/report.js';
-import { careerTabs, onCareerTab } from './career.js';
+import { badgeOf, careerTabs, onCareerTab } from './career.js';
 import { loadReplay, startMatchFlow, verifyLast, watchLastReplay, type RoomCtx } from './play.js';
 
-const diffOpts = (): [number, string][] => DIFFS.map((d) => [d, t('diff.' + d)]);
-const tplCard = (tp: typeof TEMPLATES[number], btn: string, goTo: string, ctx: any) => html`<section class="card tpl"><h3>${dot(tp.color)}${tp.name} <small>${tp.formation} · ${DOCTRINES[tp.doctrine].label} · ${t('squad.gg')} ${tp.gg}</small></h3><p class="muted">${tp.blurb[getLang()]}</p><div class="row"><button class="btn prim sm" data-go="${goTo}" data-push="${goTo === 'mm' ? '0' : '1'}" data-ctx='${JSON.stringify(ctx)}'>${btn}</button></div></section>`;
+// ---- Mac Modu: sen ve rakip yan yana; oklarla takim degisir; sagda zorluk ve sure; "Devam" sag altta ----
+const MINUTES = [6, 10, 15];
+const MM_KEY = 'fm.mm.pick';
+function mmLast(): any { try { return JSON.parse(localStorage.getItem(MM_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function mmSave(o: any) { try { localStorage.setItem(MM_KEY, JSON.stringify({ ...mmLast(), ...o })); } catch (e) {} }
 register('mm', (c) => {
-  const step: 'mine' | 'opp' = c.mine ? 'opp' : 'mine';
-  const diff = c.diff ?? 2, minutes = c.minutes ?? store.db.settings.minutes;
-  const list = step === 'mine' ? TEMPLATES.map((tp) => tplCard(tp, t('mm.pick'), 'mm', { mine: tp.id, diff, minutes })) : TEMPLATES.filter((tp) => tp.id !== c.mine).map((tp) => tplCard(tp, t('mm.vs'), 'room', { kind: 'mm', mine: c.mine, tpl: tp.id, diff, minutes } as RoomCtx));
-  return { title: `${t('mm.title')} · ${step === 'mine' ? t('mm.yourteam') : t('mm.opponent')}`, html: html`
-    ${card('', html`<div class="grid2">${sel(t('mm.diff'), 'mDiff', diffOpts(), diff)}${sel(t('mm.minutes'), 'mMin', [[6, t('career.new.min', { n: 6 })], [10, t('career.new.min', { n: 10 })], [15, t('career.new.min', { n: 15 })]], minutes)}</div><p class="muted">${t('mm.elo')}: <b>${store.db.mm.elo}</b> · ${store.db.mm.played}${step === 'opp' ? html` · ${t('mm.yourteam')}: <b>${tplById(c.mine).name}</b>` : ''}</p>`)}
-    <div class="cards">${list}</div>`, after: (root) => {
-      const upd = () => { c.diff = +($('mDiff') as HTMLSelectElement).value; c.minutes = +($('mMin') as HTMLSelectElement).value; for (const b of root.querySelectorAll<HTMLElement>('[data-ctx]')) { try { const o = JSON.parse(b.dataset.ctx!); o.diff = c.diff; o.minutes = c.minutes; b.dataset.ctx = JSON.stringify(o); } catch (e) {} } };
-      $('mDiff')!.onchange = upd; $('mMin')!.onchange = upd;
+  const last = mmLast(); const ok = (id: any) => (MM_ORDER.includes(id) ? id : null);
+  let mine: string = ok(c.mine) || ok(last.mine) || 'kartal'; let opp: string = ok(c.opp) || ok(last.opp) || 'liman';
+  if (opp === mine) opp = MM_ORDER.find((x) => x !== mine)!;
+  const diff: number = c.diff ?? last.diff ?? 2; const minutes: number = c.minutes ?? last.minutes ?? store.db.settings.minutes;
+  const side = (who: 'mine' | 'opp', id: string) => { const tp = tplById(id); const s = mmStrength(id);
+    const ln = (n: string, v: number) => html`<div class="ln"><span>${n}</span><i style="--v:${Math.max(6, Math.min(100, (v - 45) * 3.2))}%"></i><b>${v}</b></div>`;
+    return html`<section class="card tside" data-side="${who}">${who === 'opp' ? html`<span class="vsb" aria-hidden="true">VS</span>` : ''}<span class="who">${t(who === 'mine' ? 'mm.you' : 'mm.opponent')}</span>
+      <div class="tpick"><button class="arr" type="button" data-d="-1" aria-label="${t('btn.prev')}"></button>${crestSvg(tp, 76)}<button class="arr r" type="button" data-d="1" aria-label="${t('btn.next')}"></button></div>
+      <b class="tname">${tp.name}</b><div class="lvl">${stars(s.stars)}<b>${s.gg}</b></div>
+      <div class="lines">${ln(t('line.att'), s.lines[0])}${ln(t('line.mid'), s.lines[1])}${ln(t('line.def'), s.lines[2])}</div>
+      <div class="pager">${MM_ORDER.map((x) => html`<i class="${x === id ? 'on' : ''}"></i>`)}</div></section>`; };
+  return { title: t('mm.title'), html: html`<div class="lay vs">${pane('', side('mine', mine))}${pane('', side('opp', opp))}${pane('', html`<section class="card vopt grow">${stepper('diff', t('mm.diff'), t('diff.' + diff))}${stepper('minutes', t('mm.minutes'), t('career.new.min', { n: minutes }))}</section>`)}</div>`,
+    foot: html`<button class="btn prim" id="mmGo">${t('btn.continue')}</button>`,
+    after: (root) => {
+      const re = (o: any) => { mmSave(o); go('mm', { mine, opp, diff, minutes, ...o }, false); };
+      for (const s of root.querySelectorAll<HTMLElement>('.tside')) {
+        const who = s.dataset.side as 'mine' | 'opp';
+        const move = (d: number) => { const cur = who === 'mine' ? mine : opp, other = who === 'mine' ? opp : mine; let i = MM_ORDER.indexOf(cur); do { i = (i + d + MM_ORDER.length) % MM_ORDER.length; } while (MM_ORDER[i] === other); re({ [who]: MM_ORDER[i] }); };
+        for (const b of s.querySelectorAll<HTMLElement>('.arr')) b.onclick = () => move(+b.dataset.d!);
+        // yana kaydirma da takim degistirir
+        let x0 = 0, on = false; s.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('.arr')) return; x0 = e.clientX; on = true; });
+        s.addEventListener('pointerup', (e) => { if (!on) return; on = false; const dx = e.clientX - x0; if (Math.abs(dx) > 40) move(dx < 0 ? 1 : -1); });
+      }
+      for (const st of root.querySelectorAll<HTMLElement>('.stp')) for (const b of st.querySelectorAll<HTMLElement>('.arr')) b.onclick = () => {
+        const d = +b.dataset.d!;
+        if (st.dataset.k === 'diff') re({ diff: Math.max(DIFFS[0], Math.min(DIFFS[DIFFS.length - 1], diff + d)) });
+        else { const i = Math.max(0, Math.min(MINUTES.length - 1, Math.max(0, MINUTES.indexOf(minutes)) + d)); re({ minutes: MINUTES[i] }); }
+      };
+      $('mmGo')!.onclick = () => { mmSave({ mine, opp, diff, minutes }); go('room', { kind: 'mm', mine, tpl: opp, diff, minutes } as RoomCtx); };
     } };
 });
 
+// Mac Modu'nda kullanicinin taktigi takima bagli degildir: dizilis ve oyun anlayisi mac odasinda secilir (son secim hatirlanir)
+function mmTactic(): { f: Formation; d: Doctrine } { const l = mmLast(); return { f: (FORMATION_LIST as readonly string[]).includes(l.f) ? l.f : '4-3-3', d: (DOCTRINE_LIST as readonly string[]).includes(l.d) ? l.d : 'balanced' }; }
 function roomTeams(c: RoomCtx): { me: TeamIn; opp: TeamIn } {
-  if (c.kind === 'mm') return { me: botTeamIn(tplById(c.mine!), 3, NAMES_A), opp: botTeamIn(tplById(c.tpl!), c.diff, NAMES_B) };
+  if (c.kind === 'mm') { const tc = mmTactic(); return { me: mmTeamIn(c.mine!, { formation: tc.f, doctrine: tc.d, names: NAMES_A, user: true }), opp: mmTeamIn(c.tpl!, { diff: c.diff, names: NAMES_B }) }; }
   const k = store.db.career!; const club = store.db.account!.club;
   if (ensureLineup(k.roster, k.team)) save(); // kayitli dizilis her zaman gecerli olsun (yorgunluk, sakatlik ve ceza buna gore islenir)
   const tt = { ...k.team, lineup: matchLineup(k, !!c.cup) }; const out = (p: any) => unavailable(p, !!c.cup);
@@ -44,17 +67,25 @@ function roomTeams(c: RoomCtx): { me: TeamIn; opp: TeamIn } {
 }
 register('room', (c: RoomCtx) => {
   const { me, opp } = roomTeams(c); const s = store.db.settings; if (c.kind === 'career') track(store.db, { t: 'analysis' }); const home_ = c.home !== false; const k = store.db.career;
-  if (c.kind === 'mm') { delete me.ai; me.rules = []; me.think = 0; me.U = 60; me.T = 60; me.F = 60; me.M = 70; }
-  const tac = me.tactic;
-  return { title: t('room.title'), tabs: c.kind === 'career' ? careerTabs('match') : undefined, onTab: onCareerTab, html: html`
-    <section class="card score"><div class="tm">${dot(home_ ? me.color : opp.color)}<span>${home_ ? me.name : opp.name}</span></div><b>${c.kind === 'mm' ? t('mm.title') : c.cup && k && k.cup ? `${t('cup.' + k.cup.kind)} · ${t('cup.r.' + k.cup.round)}` : t('career.week', { n: c.week! })}</b><div class="tm b"><span>${home_ ? opp.name : me.name}</span>${dot(home_ ? opp.color : me.color)}</div></section>
-    <div class="cards two">
-      ${card(t('room.opp'), html`<p><b>${opp.name}</b> · ${t('squad.gg')} ${avgGG(opp)} · ${opp.formation} · ${DOCTRINES[opp.tactic.doctrine!].label}</p><p class="muted">${t('mm.diff')}: ${t('diff.' + c.diff)}${c.cup ? html` · ${t('cup.knockout')}` : c.kind === 'career' && k ? html` · ${t('career.form')}: ${form(k.league, c.oppIdx!).join(' ') || '–'}` : ''}</p>`)}
-      ${card(t('squad.xi'), html`<p class="tags">${me.players.map((p) => tag(html`${p.num} ${p.name} <b>${p.gg}</b>`))}</p><p class="muted">${me.formation} · ${DOCTRINES[tac.doctrine!].label} · ${(['press', 'line', 'tempo'] as const).map((kk) => t('instr.' + kk).split('|')[(tac as any)[kk] + 1]).join(' · ')}</p>${c.kind === 'career' ? html`<div class="row"><button class="btn sm" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('room.edit')}: ${t('team.squad')}</button><button class="btn sm" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('room.edit')}: ${t('team.tactics')}</button></div>` : ''}`)}
-      ${card(t('mm.mode'), html`${seg('modeSeg', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode, 'data-m')}${muted(s.mode === 'team' ? t('room.mode.team') : t('room.mode.sim'))}<label class="f">${t('room.camera')}<select id="rCam"><option value="full" ${s.cam === 'full' ? raw('selected') : ''}>${t('cam.full')}</option><option value="length" ${s.cam === 'length' ? raw('selected') : ''}>${t('cam.tall')}</option><option value="near" ${s.cam === 'near' ? raw('selected') : ''}>${t('cam.near')}</option></select></label>`)}
-    </div>`, foot: html`<button class="btn prim" id="rStart">${t('room.ready')}</button>${c.kind === 'career' ? html`<button class="btn" id="rSim">${t('room.instant')}</button>` : ''}`, after: () => {
-      $('modeSeg')!.onclick = (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; store.db.settings.mode = b.dataset.m as any; save(); render(); };
-      ($('rCam') as HTMLSelectElement).onchange = () => { store.db.settings.cam = ($('rCam') as HTMLSelectElement).value as any; save(); };
+  const tac = me.tactic; const mm = c.kind === 'mm';
+  const meB: Badge = mm ? tplById(c.mine!) : store.db.account!.club;
+  const oppB: Badge = mm ? tplById(c.tpl!) : c.cup && k && k.cup ? k.cup.opps[k.cup.round] : k ? badgeOf(k.league, c.oppIdx!) : opp;
+  const label = mm ? t('mm.title') : c.cup && k && k.cup ? `${t('cup.' + k.cup.kind)} · ${t('cup.r.' + k.cup.round)}` : t('career.week', { n: c.week! });
+  const a = home_ ? [meB, me.name] as const : [oppB, opp.name] as const, b = home_ ? [oppB, opp.name] as const : [meB, me.name] as const;
+  const xi = html`<div class="tags">${me.players.map((p) => tag(html`${p.num} ${p.name} <b>${p.gg}</b>`))}</div>`;
+  const mid = mm ? card(t('room.tactic'), html`<div class="grid2"><label class="f">${t('tactics.formation.short')}<select id="mmF">${FORMATION_LIST.map((f) => html`<option ${f === me.formation ? raw('selected') : ''}>${f}</option>`)}</select></label>
+        <label class="f">${t('tactics.doctrine.short')}<select id="mmD">${DOCTRINE_LIST.map((d) => html`<option value="${d}" ${d === tac.doctrine ? raw('selected') : ''}>${DOCTRINES[d].label}</option>`)}</select></label></div><p class="muted small" style="margin:10px 0 4px">${t('squad.xi')}</p>${xi}`, 'grow')
+    : card(t('squad.xi'), html`${xi}<p class="muted small">${me.formation} · ${DOCTRINES[tac.doctrine!].label} · ${(['press', 'line', 'tempo'] as const).map((kk) => t('instr.' + kk).split('|')[(tac as any)[kk] + 1]).join(' · ')}</p>
+        <div class="row"><button class="btn sm" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('team.squad')}</button><button class="btn sm" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('team.tactics')}</button></div>`, 'grow');
+  return { title: html`${t('room.title')}<span class="fx"><em>${label}</em>${crestSvg(a[0], 18)}${a[1]} – ${b[1]}${crestSvg(b[0], 18)}</span>`, tabs: c.kind === 'career' ? careerTabs('match') : undefined, onTab: onCareerTab,
+    html: html`<div class="lay room">${pane('', card(t('room.opp'), html`<div class="idc">${crestSvg(oppB, 40)}<div><div class="nm" style="font-size:1.25em">${opp.name}</div>${mm ? stars(mmStrength(c.tpl!).stars) : ''}</div></div>
+        <div class="kvs">${kv(t('squad.gg'), String(avgGG(opp)))}${kv(t('tactics.formation.short'), opp.formation)}${kv(t('tactics.doctrine.short'), DOCTRINES[opp.tactic.doctrine!].label)}${kv(t('mm.diff'), t('diff.' + c.diff), 'wide')}${c.kind === 'career' && k && !c.cup ? kv(t('career.form'), form(k.league, c.oppIdx!).map((x) => (x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'))).join(' ') || '–') : ''}</div>`, 'grow', c.cup ? t('cup.knockout') : ''))}
+      ${pane('', mid, c.kind === 'career' ? html`<div class="pfoot"><button class="btn" id="rSim">${t('room.instant')}</button></div>` : '')}
+      ${pane('', card(t('mm.mode'), html`${segc('', 'mode', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode)}<div style="height:10px"></div>${segc(t('room.camera'), 'cam', [['full', t('cam.full')], ['length', t('cam.tall')], ['near', t('cam.near')]], s.cam)}`, 'grow', t('room.mode.team') + ' ' + t('room.mode.sim')))}</div>`,
+    foot: html`<button class="btn prim" id="rStart">${t('room.ready')}</button>`, after: (root) => {
+      bindSeg(root, (kk, v) => { if (kk === 'mode') store.db.settings.mode = v as any; else if (kk === 'cam') store.db.settings.cam = v as any; save(); });
+      const mf = $('mmF') as HTMLSelectElement | null, md = $('mmD') as HTMLSelectElement | null;
+      if (mf) mf.onchange = () => { mmSave({ f: mf.value }); render(); }; if (md) md.onchange = () => { mmSave({ d: md.value }); render(); };
       $('rStart')!.onclick = () => startMatchFlow(c, me, opp, home_, false);
       const sb = $('rSim'); if (sb) sb.onclick = () => startMatchFlow(c, me, opp, home_, true);
       // IFAB Kural 3: sahaya 7 oyuncu cikaramayan takim maca cikamaz -> hukmen 0-3
@@ -69,17 +100,23 @@ register('report', (c: { rep: Report; c: RoomCtx }) => {
   const r = c.rep; const rep = loadReplay();
   const evText = (e: Report['events'][number]) => e.type === 'goal' ? t('ev.goal') : e.type === 'yellow' ? t('ev.yellow') : e.type === 'red' ? t('ev.red') : e.type === 'penalty' ? t('ev.penalty') : e.type === 'miss' ? t('ev.post') : e.type === 'rule' ? e.text : e.type;
   const tacText = (x: string) => x === 'duties' ? t('tactics.duties') : x === 'instr' ? t('tactics.mid.desc') : x.startsWith('shape:') ? `${t('tactics.formation')}: ${x.slice(6)}` : x.startsWith('rule:') ? `${t('tactics.rules')}: ${x.slice(5)}` : x.startsWith('slider:') ? `${t('match.ment.0')} ↔ ${x.slice(7)}` : x;
-  return { title: t('report.title'), back: false, html: html`
-    <section class="card score"><div class="tm">${dot(r.teams[0].color)}<span>${r.teams[0].name}</span></div><b class="big">${r.goals[0]} : ${r.goals[1]}${r.shootout ? html` <small>(${r.shootout[0]}–${r.shootout[1]} ${t('cup.pens')})</small>` : ''}</b><div class="tm b"><span>${r.teams[1].name}</span>${dot(r.teams[1].color)}</div>
-      <p class="muted center">${r.result === 'win' ? t('report.win') : r.result === 'loss' ? t('report.loss') : t('report.draw')}${r.elo !== undefined ? ` · Elo ${r.elo >= 0 ? '+' : ''}${r.elo}` : ''}${r.cup ? ` · ${t('cup.' + r.cup.kind)} ${t('cup.r.' + r.cup.round)}: ${r.cup.title ? t('cup.title') : r.cup.win ? t('cup.through') : t('cup.out')}` : ''}${r.rank ? ` · ${t('report.table', { n: r.rank })}` : ''}${r.fm ? ` · +${money(r.fm)}` : ''}${r.pp ? ` · ${t('report.reward', { pp: r.pp })}` : ''}</p></section>
-    <div class="cards two">
-      ${card(t('report.stats'), html`${r.stats.map(([l, a, b]) => html`<div class="stat"><div class="l">${a}</div><div class="c">${t(l)}</div><div class="r">${b}</div></div>`)}<p class="muted">${t('report.potm')}: ${r.potm[0]} / ${r.potm[1]}</p>`)}
-      ${card(t('report.events'), r.events.length ? html`${r.events.map((e) => html`<div class="ev"><div class="t">${e.t}'</div><div>${e.type === 'half' ? tag(t('match.half')) : html`${tag(r.teams[e.side].short, e.type === 'goal' ? 'y' : e.type === 'red' ? 'r' : e.type === 'yellow' ? 'o' : '')} ${evText(e)}${e.who ? ' · ' + e.who : ''}`}</div></div>`)}` : muted('–'))}
-      ${card(html`${t('report.players')} <small>${r.teams[r.side].short}</small>`, html`${r.players.map((p) => html`<div class="prow"><span><b>${p.num}</b> ${p.name} <span class="muted">${t('pos.' + p.pos)}</span>${p.goals ? ' ⚽'.repeat(p.goals) : ''}${p.yellow ? ' 🟨' : ''}${p.red ? ' 🟥' : ''}${p.injured ? ' ✚' : ''}${p.subbed ? ' ↩' : ''}</span><span class="muted">xG ${p.xg.toFixed(2)} · ${t('squad.fatigue')} ${100 - p.k}</span></div>`)}`)}
-      ${card(t('report.tacticlog'), html`${r.tactics.length ? r.tactics.map((e) => html`<div class="ev"><div class="t">${e.t}'</div><div>${tacText(e.text)}</div></div>`) : muted(t('report.noTactic'))}<p class="muted">${r.ruleCounts.length ? r.ruleCounts.map(([kk, v]) => `${kk} ×${v}`).join(', ') + ' · ' : ''}${t('report.rot', { a: r.rotations.count, b: r.rotations.oppCount })}</p>`)}
-      ${(r.injuries && r.injuries.length) || (r.bans && r.bans.length) ? card(t('report.absent'), html`${(r.injuries || []).map((x) => html`<p>✚ ${x.name}: ${t('inj.matches', { n: x.n })}</p>`)}${(r.bans || []).map((x) => html`<p>🟥 ${x.name}: ${t('ban.matches', { n: x.n })}</p>`)}`) : ''}
-      ${card(t('report.verify'), html`<p class="muted" id="rVerify">${rep && !r.instant ? '…' : t('report.verify.none')}</p>`)}
-    </div>`, foot: html`${rep && !r.instant ? html`<button class="btn" id="rReplay">${t('report.replay')}</button>` : ''}${r.kind === 'mm' ? html`<button class="btn prim" data-go="mm" data-ctx='${JSON.stringify({ mine: c.c.mine, diff: c.c.diff, minutes: c.c.minutes })}'>${t('report.again')}</button><button class="btn" id="rHome">${t('nav.home')}</button>` : html`<button class="btn prim" data-go="career" data-push="0" data-ctx='{"tab":"match"}'>${t('report.backleague')}</button>`}`,
+  const club = store.db.account?.club; const bd = (i: number): Badge => (r.kind === 'career' && i === r.side && club ? { ...r.teams[i], ...club, name: r.teams[i].name } : { ...r.teams[i], color2: r.teams[i].color2 || '#ffffff' });
+  const lines: Raw[] = [];
+  if (r.cup) lines.push(html`<span>${t('cup.' + r.cup.kind)} ${t('cup.r.' + r.cup.round)}: ${r.cup.title ? t('cup.title') : r.cup.win ? t('cup.through') : t('cup.out')}</span>`);
+  if (r.rank) lines.push(html`<span>${t('report.table', { n: r.rank })}</span>`);
+  if (r.fm) lines.push(html`<span>+${money(r.fm)}</span>`);
+  if (r.pp) lines.push(html`<span>${t('report.reward', { pp: r.pp })}</span>`);
+  const absent = (r.injuries && r.injuries.length) || (r.bans && r.bans.length);
+  return { title: t('report.title'), back: false, html: html`<div class="lay report">
+      ${pane('', card(t('report.stats'), html`${r.stats.map(([l, a, b]) => html`<div class="stat"><div class="l">${a}</div><div class="c">${t(l)}</div><div class="r">${b}</div></div>`)}<p class="muted small">${t('report.potm')}: ${r.potm[0]} / ${r.potm[1]}</p>`),
+        card(html`${t('report.players')} <small>${r.teams[r.side].short}</small>`, html`${r.players.map((p) => html`<div class="prow"><span><b>${p.num}</b> ${p.name} <span class="muted">${p.pos}</span>${p.goals ? ' ⚽'.repeat(p.goals) : ''}${p.yellow ? ' 🟨' : ''}${p.red ? ' 🟥' : ''}${p.injured ? ' ✚' : ''}${p.subbed ? ' ↩' : ''}</span><span class="muted">xG ${p.xg.toFixed(2)}</span></div>`)}`, 'grow'))}
+      ${pane('', card(t('report.events'), r.events.length ? html`${r.events.map((e) => html`<div class="ev"><div class="t">${e.t}'</div><div>${e.type === 'half' ? tag(t('match.half')) : html`${tag(r.teams[e.side].short, e.type === 'goal' ? 'y' : e.type === 'red' ? 'r' : e.type === 'yellow' ? 'o' : '')} ${evText(e)}${e.who ? ' · ' + e.who : ''}`}</div></div>`)}` : html`<p class="empty">–</p>`),
+        absent ? card(t('report.absent'), html`${(r.injuries || []).map((x) => html`<p>✚ ${x.name}: ${t('inj.matches', { n: x.n })}</p>`)}${(r.bans || []).map((x) => html`<p>🟥 ${x.name}: ${t('ban.matches', { n: x.n })}</p>`)}`) : '',
+        card(t('report.tacticlog'), html`${r.tactics.length ? r.tactics.map((e) => html`<div class="ev"><div class="t">${e.t}'</div><div>${tacText(e.text)}</div></div>`) : html`<p class="empty">${t('report.noTactic.short')}</p>`}<p class="muted small">${r.ruleCounts.length ? r.ruleCounts.map(([kk, v]) => `${kk} ×${v}`).join(', ') + ' · ' : ''}${t('report.rot', { a: r.rotations.count, b: r.rotations.oppCount })}</p>`, 'grow'))}
+      ${pane('', html`<section class="card hero scorec col grow"><span class="tm">${crestSvg(bd(0), 22)}<span>${r.teams[0].name}</span></span><div class="sc">${r.goals[0]} : ${r.goals[1]}${r.shootout ? html` <small>(${r.shootout[0]}–${r.shootout[1]} ${t('cup.pens')})</small>` : ''}</div><span class="tm">${crestSvg(bd(1), 22)}<span>${r.teams[1].name}</span></span>
+        <div class="res"><b class="${r.result}">${r.result === 'win' ? t('report.win') : r.result === 'loss' ? t('report.loss') : t('report.draw')}</b>${lines}</div>
+        <div class="end" style="padding-top:8px;display:flex;flex-direction:column;gap:6px"><span class="muted small" id="rVerify">${rep && !r.instant ? '…' : ''}</span>${rep && !r.instant ? html`<button class="btn sm ghost wide" id="rReplay">${t('report.replay')}</button>` : ''}${r.kind === 'mm' ? html`<button class="btn sm ghost wide" id="rHome">${t('nav.home')}</button>` : ''}</div></section>`)}</div>`,
+    foot: r.kind === 'mm' ? html`<button class="btn prim" data-go="mm" data-ctx='${JSON.stringify({ mine: c.c.mine, opp: c.c.tpl, diff: c.c.diff, minutes: c.c.minutes })}'>${t('report.again')}</button>` : html`<button class="btn prim" data-go="career" data-push="0" data-ctx='{"tab":"match"}'>${t('report.backleague')}</button>`,
     after: () => {
       const h = $('rHome'); if (h) h.onclick = () => home();
       const rp = $('rReplay'); if (rp) rp.onclick = () => watchLastReplay();

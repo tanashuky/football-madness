@@ -1,118 +1,164 @@
-// Ana menu, profil, oduller, gorevler, ayarlar (Katman 0)
-import { $, html, raw } from '../core/html.js';
-import { t, fmtNum, fmtDate, money, setLang, type Lang } from '../core/i18n.js';
-import { go, register, render } from '../core/router.js';
-import { store, save, reset, APP_VERSION } from '../core/store.js';
-import { CLOUD } from '../core/cloud.js';
-import { card, confirmBox, dot, muted, sel, tag, toast } from '../core/ui.js';
-import { clearError, lastError } from '../core/errors.js';
-import { openLogin, openNewPassword, openSignup } from './auth.js';
-import { rank, seasonDone } from '../model/career.js';
+// Ana menu: solda sonsuz donen cark (Kariyer, Mac Modu, Online, Gorevler, Oduller, Premium), sagda secili girisin sahnesi,
+// ana dugme sag altta. Sol basparmak cevirir, sag basparmak onaylar. Karta dokunmak dogrudan secer; cark son oynanan modla acilir.
+import { $, html, raw, type Raw } from '../core/html.js';
+import { t, fmtNum } from '../core/i18n.js';
+import { go, register, R } from '../core/router.js';
+import { store } from '../core/store.js';
+import { confirmBox, lay, pane } from '../core/ui.js';
+import { crestSvg } from '../core/crest.js';
+import { nextFixture, rank, seasonDone } from '../model/career.js';
 import { CAP, rollCaps } from '../model/rewards.js';
-import { CONFIG } from '../config.js';
-import { claimDaily, claimWeekly, claimable, roll } from '../model/missions.js';
+import { claimable, roll } from '../model/missions.js';
+
+type Id = 'career' | 'mm' | 'online' | 'missions' | 'rewards' | 'premium';
+// carkta komsuluk: Kariyer'in ustunde Gorevler ve Oduller, altinda Mac Modu ve Online
+const ORDER: Id[] = ['career', 'mm', 'online', 'premium', 'rewards', 'missions'];
+const MODE_KEY = 'fm.home.mode';
+let cur: Id | null = null; // bu oturumda carkin durdugu giris
+export function playedMode(id: 'career' | 'mm') { cur = id; try { localStorage.setItem(MODE_KEY, id); } catch (e) {} }
+function startId(): Id { if (cur) return cur; let m: string | null = null; try { m = localStorage.getItem(MODE_KEY); } catch (e) {} return m === 'mm' ? 'mm' : 'career'; }
+
+// sahne motifleri: 320x220 tuvalde ince cizgi; sag uste yaslanir
+const MOTIF: Record<Id, string> = {
+  career: '<circle cx="206" cy="0" r="112"/><line x1="206" y1="0" x2="206" y2="220"/>',
+  mm: '<rect x="150" y="-4" width="174" height="150"/><rect x="236" y="-4" width="88" height="62"/><circle cx="196" cy="96" r="2.5" fill="currentColor"/><path d="M150 46 A46 46 0 0 0 150 100"/>',
+  online: '<circle cx="250" cy="22" r="44"/><circle cx="250" cy="22" r="92"/><circle cx="250" cy="22" r="140"/><circle cx="250" cy="22" r="3" fill="currentColor"/>',
+  missions: '<polyline points="156,40 170,54 198,24"/><rect x="214" y="32" width="88" height="12" rx="6"/><polyline points="156,88 170,102 198,72"/><rect x="214" y="80" width="62" height="12" rx="6"/><rect x="158" y="126" width="34" height="28" rx="6"/><rect x="214" y="134" width="76" height="12" rx="6"/>',
+  rewards: '<path d="M198 22h76v30c0 24-16 40-38 40s-38-16-38-40z"/><path d="M198 32h-22c0 22 10 34 26 36"/><path d="M274 32h22c0 22-10 34-26 36"/><path d="M236 92v28"/><path d="M208 130h56"/>',
+  premium: '<path d="M236 14l19 39 43 6-31 30 7 43-38-20-38 20 7-43-31-30 43-6z"/>',
+};
+const motif = (id: Id) => raw(`<svg class="motif" viewBox="0 0 320 220" preserveAspectRatio="xMaxYMin meet" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MOTIF[id]}</svg>`);
+function lineOf(id: Id): string {
+  const db = store.db; const k = db.career;
+  if (id === 'career') { if (!k) return t('home.career.none'); if (seasonDone(k.league)) return t('career.seasonend'); const n = nextFixture(k.league); return `${t('career.week', { n: k.league.week + 1 })}${n ? ' · ' + k.league.teams[n.oppIdx].name : ''}`; }
+  if (id === 'mm') return db.mm.last ? lastMm() : t('home.mm.line');
+  if (id === 'missions') { const n = claimable(db); return n ? t('missions.ready', { n }) : t('home.missions.line', { a: db.missions.daily.filter((d) => d.done).length, b: db.missions.daily.length }); }
+  if (id === 'rewards') return `${fmtNum(db.rewards.pp)} ${t('home.pp')} · ${db.rewards.boosts} ${t('home.boosts')}`;
+  return t('sys.soon');
+}
+// eski kayitlarda son sonucun sonunda Elo farki yazar; gosterilmez
+const lastMm = () => String(store.db.mm.last || '').replace(/\s*\([+\-−]?\d+\)\s*$/, '');
+const NAME: Record<Id, string> = { career: 'home.career', mm: 'home.mm', online: 'home.online', missions: 'home.missions', rewards: 'home.rewards', premium: 'home.premium' };
+function stageOf(id: Id): Raw {
+  const db = store.db; const k = db.career; const club = db.account!.club;
+  let inner: Raw;
+  if (id === 'career') {
+    if (!k) inner = html`<h3>${t('home.career')}</h3><p class="sline">${t('home.career.none')}</p><div class="srow"></div>`;
+    else {
+      const l = k.league; const n = nextFixture(l); const done = seasonDone(l);
+      const a = n ? (n.home ? [club, l.teams[n.oppIdx]] : [l.teams[n.oppIdx], club]) : null;
+      inner = html`<h3>${t('home.career')}</h3><p class="sline">${t('career.season', { n: l.season })} · ${t('home.weeks', { w: l.week, total: l.fixtures.length })} · ${t('career.rank', { n: rank(l) })}</p>
+        ${a ? html`<div class="next"><span>${t('career.next')} · ${t('career.week', { n: l.week + 1 })} · ${n!.home ? t('career.home') : t('career.away')}</span>
+          <div class="vs"><span class="tm">${crestSvg(a[0], 26)}<span>${a[0].name}</span></span><em>–</em><span class="tm">${crestSvg(a[1], 26)}<span>${a[1].name}</span></span></div></div>` : done ? html`<div class="next"><span>${t('career.seasonend')}</span></div>` : ''}
+        <div class="srow"><button class="btn ghost sm" id="careerNew">${t('home.career.new')}</button></div>`;
+    }
+  } else if (id === 'mm') inner = html`<h3>${t('home.mm')}</h3><p class="sline">${t('home.mm.played', { n: db.mm.played })}</p>${db.mm.last ? html`<div class="next"><span>${t('mm.last')}</span><div class="vs">${lastMm()}</div></div>` : ''}<div class="srow"></div>`;
+  else if (id === 'online') inner = html`<h3>${t('home.online')}</h3><p class="sline">${t('sys.soon')}</p><div class="srow"></div>`;
+  else if (id === 'missions') { const m = db.missions;
+    inner = html`<h3>${t('home.missions')}</h3><p class="sline">${t('missions.streak', { n: m.streak })}</p>
+      <div class="mini">${m.daily.map((d) => html`<div class="ml ${d.claimed ? 'done' : d.done ? 'ready' : ''}"><i></i><span>${t('mis.d.' + d.id)}</span></div>`)}</div><div class="srow"></div>`; }
+  else if (id === 'rewards') { const r = db.rewards;
+    inner = html`<h3>${t('home.rewards')}</h3><p class="big">${fmtNum(r.pp)}<small>${t('home.pp')}</small> &nbsp;${r.boosts}<small>${t('home.boosts')}</small></p><p class="sline">${t('rewards.cap.short', { d: r.day.pp, dcap: CAP.day, s: r.season.pp, scap: CAP.season })}</p><div class="srow"></div>`; }
+  else inner = html`<h3>${t('home.premium')}</h3><p class="sline">${t('home.premium.desc')}</p><div class="srow"></div>`;
+  return html`<i class="beam"></i>${motif(id)}${inner}`;
+}
+function footOf(id: Id): Raw {
+  const k = store.db.career;
+  const b = (label: string, off = false) => html`<button class="btn prim" id="hGo" ${off ? raw('disabled') : ''}>${label}</button>`;
+  if (id === 'career') return b(k ? t('home.career.continue') : t('home.career.start'));
+  if (id === 'mm') return b(t('btn.play'));
+  if (id === 'missions') return b(t('home.missions.open'));
+  if (id === 'rewards') return b(t('rewards.ledger'));
+  return b(t('sys.soon'), true);
+}
+function enter(id: Id) {
+  if (id === 'career') { playedMode('career'); if (store.db.career) go('career', { tab: 'match' }); else go('careerNew'); }
+  else if (id === 'mm') { playedMode('mm'); go('mm'); }
+  else if (id === 'missions') go('missions'); else if (id === 'rewards') go('rewards');
+}
 
 register('home', () => {
-  const db = store.db; const c = db.account!.club; const k = db.career;
-  rollCaps(db.rewards); roll(db);
-  return { title: raw(`<i class="crest" style="background:${c.color};border-color:${c.color2}"></i>` + c.name), back: false, html: html`
-  <div class="wallet"><span>${tag(html`${fmtNum(db.rewards.pp)} ${t('home.pp')}`, 'y')}</span><span>${tag(html`${db.rewards.boosts} ${t('home.boosts')}`)}</span>${k ? html`<span>${tag(html`${money(k.fm)}`, 'g')}</span>` : ''}</div>
-  <div class="cards modes">
-    <section class="card hero mode"><h3>${t('home.career')}</h3><p>${t('home.career.desc')}</p>
-      ${k ? html`<p class="muted">${t('career.season', { n: k.league.season })} · ${t('career.played', { w: k.league.week, total: k.league.fixtures.length })} · ${t('career.rank', { n: rank(k.league) })}${seasonDone(k.league) ? ' · ' + t('career.seasonend') : ''}</p>
-        <div class="row"><button class="btn prim" data-go="career" data-ctx='{"tab":"match"}'>${t('home.career.continue')}</button><button class="btn ghost" id="careerNew">${t('home.career.new')}</button></div>`
-      : html`<p class="muted">${t('home.career.none')}</p><div class="row"><button class="btn prim" data-go="careerNew">${t('home.career.new')}</button></div>`}
-    </section>
-    <section class="card mode"><h3>${t('home.mm')}</h3><p>${t('home.mm.desc', { elo: db.mm.elo })}</p>${db.mm.last ? html`<p class="muted">${t('mm.last')}: ${db.mm.last}</p>` : ''}<div class="row"><button class="btn prim" data-go="mm">${t('home.mm.play')}</button></div></section>
-    <section class="card mode locked"><h3>${t('home.online')} <small>${t('home.online.locked')}</small></h3><p>${t('home.online.desc')}</p><div class="row"><button class="btn ghost" disabled>${t('sys.soon')}</button></div></section>
-  </div>
-  <div class="cards small">
-    <button class="card link" data-go="rewards"><h3>${t('home.rewards')}</h3><p class="muted">${fmtNum(db.rewards.pp)} ${t('home.pp')} · ${db.rewards.boosts} ${t('home.boosts')}</p></button>
-    <button class="card link" data-go="missions"><h3>${t('home.missions')}</h3><p class="muted">${claimable(db) ? t('missions.ready', { n: claimable(db) }) : t('missions.none')}</p></button>
-    <button class="card link" data-go="profile"><h3>${t('profile.title')}</h3><p class="muted">${t('profile.mm', { p: db.mm.played, elo: db.mm.elo })}</p></button>
-    <button class="card link" data-go="premium"><h3>${t('home.premium')}</h3><p class="muted">${t('home.premium.desc')}</p></button>
-  </div>`, after: () => { const b = $('careerNew'); if (b) b.onclick = async () => { if (await confirmBox(t('career.endleague.confirm'), t('home.career.new'), true)) go('careerNew'); }; } };
+  const db = store.db; if (!db.account) { go('login', {}, false); return { html: '' }; }
+  const c = db.account.club; rollCaps(db.rewards); roll(db);
+  const start = startId(); const n = claimable(db);
+  return { title: html`${crestSvg(c, 26)}<span>${c.name}</span>`, back: false,
+    html: lay('home', pane('wheelwrap', html`<div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${t('nav.home')}">
+        <svg class="arc" aria-hidden="true"><g id="wArc"></g><path id="wPtr" fill="var(--flood)"/></svg>
+        ${ORDER.map((id, i) => html`<button class="wcard ${id === 'online' || id === 'premium' ? 'locked' : ''}" data-i="${i}" data-id="${id}" role="option" tabindex="-1"><b>${t(NAME[id])}${id === 'online' || id === 'premium' ? html`<i class="lock"></i>` : ''}${id === 'missions' && n ? html`<i class="badge">${n}</i>` : ''}</b><span>${lineOf(id)}</span></button>`)}
+      </div>`), pane('p-stage', html`<section class="card stage grow" id="hStage">${stageOf(start)}</section>`)),
+    foot: footOf(start),
+    after: () => wheel(start) };
 });
 
-register('premium', () => ({ title: t('home.premium'), html: html`${card(t('home.premium'), html`<p>${t('home.premium.desc')}</p>${muted(t('premium.soon'))}`)}` }));
-register('missions', () => {
-  const db = store.db; roll(db); const m = db.missions;
-  const row = (title: string, sub: string, done: boolean, claimed: boolean, attr: string, reward: string) => html`<div class="li static"><div><div class="nm">${title}</div><div class="sub">${sub}</div></div><div class="acts"><span class="muted small">${reward}</span>${claimed ? tag('✓', 'g') : html`<button class="btn sm ${done ? 'prim' : ''}" ${raw(attr)} ${done ? '' : raw('disabled')}>${t('missions.claim')}</button>`}</div></div>`;
-  return { title: t('missions.title'), html: html`
-    ${card(html`${t('missions.daily')} <small>${t('missions.streak', { n: m.streak })}</small>`, html`<div class="list compact">${m.daily.map((d, i) => row(t('mis.d.' + d.id), d.done ? t('missions.done') : t('missions.todo'), d.done, d.claimed, `data-cd="${i}"`, d.id === 'login' ? money(63) + (m.streak === 7 ? ' + ⚡' : '') : '⚡ 1'))}</div>${muted(t('missions.daily.desc'))}`)}
-    ${card(t('missions.weekly'), html`<div class="list compact">${m.weekly.map((w, i) => row(t('mis.w.' + w.id), `${w.prog}/${w.goal}`, w.prog >= w.goal, w.claimed, `data-cw="${i}"`, money(375)))}</div>${muted(t('missions.weekly.desc'))}`)}`,
-    after: (root) => {
-      const show = (r: { fm: number; boost: number } | null) => { if (!r) return; save(); toast(r.fm || r.boost ? `${r.fm ? '+' + money(r.fm) + ' ' : ''}${r.boost ? '+' + r.boost + ' ⚡' : ''}` : t('missions.capped'), r.fm || r.boost ? 'ok' : ''); render(); };
-      for (const b of root.querySelectorAll<HTMLElement>('[data-cd]')) b.onclick = () => show(claimDaily(db, +b.dataset.cd!));
-      for (const b of root.querySelectorAll<HTMLElement>('[data-cw]')) b.onclick = () => show(claimWeekly(db, +b.dataset.cw!));
-    } };
-});
-
-register('profile', () => {
-  const db = store.db; const c = db.account!.club; const k = db.career;
-  const trophies = k ? k.trophies : [];
-  return { title: t('profile.title'), html: html`
-    ${card(t('profile.club'), html`<p>${dot(c.color)} <b>${c.name}</b> · ${c.short}${c.city ? ' · ' + c.city : ''}${c.stadium ? ' · ' + c.stadium : ''}</p><p class="muted">${t('profile.mm', { p: db.mm.played, elo: db.mm.elo })}</p>${k ? html`<p class="muted">${t('home.career')}: ${t('career.result', { w: k.stats.won, d: k.stats.drawn, l: k.stats.lost, gf: '', ga: '' }).replace(' · :', '')} · ${t('career.season', { n: k.league.season })}</p>` : ''}`)}
-    ${card(t('profile.trophies'), trophies.length ? html`<div class="row wrap">${trophies.map((tr) => tag(html`🏆 ${tr.name} · ${t('career.season', { n: tr.season })} <small>${t('profile.career.tag')}</small>`, 'y'))}</div>` : muted(t('profile.empty')))}
-    ${card(t('profile.achievements'), muted(t('sys.soon.desc')))}` };
-});
-
-register('rewards', () => {
-  const r = store.db.rewards; rollCaps(r);
-  const kindLabel = (k: string) => ({ win: t('reward.win'), draw: t('reward.draw'), cup: t('reward.cup'), cupTitle: t('reward.title'), title: t('reward.title'), boost: t('rewards.boost') } as Record<string, string>)[k] || k;
-  return { title: t('rewards.title'), html: html`
-    <div class="wallet big"><span>${tag(html`${fmtNum(r.pp)} ${t('rewards.pp')}`, 'y')}</span><span>${tag(html`${r.boosts} ${t('rewards.boost')}`)}</span></div>
-    ${muted(t('rewards.desc'))}
-    ${card(t('rewards.ledger'), html`<p class="muted">${t('rewards.cap', { d: r.day.pp, dcap: CAP.day, s: r.season.pp, scap: CAP.season })}</p>${r.entries.length ? html`<div class="list">${r.entries.slice(0, 30).map((e) => html`<div class="li"><div><div class="nm">${kindLabel(e.kind)} <small class="muted">${e.src === 'career' ? t('rewards.source.career') : t('rewards.source.online')}</small></div><div class="sub">${fmtDate(e.t)}</div></div><div class="gg">${e.boost ? '+' + e.boost + ' ⚡' : '+' + e.pp + ' PP'}</div></div>`)}</div>` : muted(t('rewards.empty'))}`)}` };
-});
-
-register('settings', () => {
-  const s = store.db.settings; const err = lastError();
-  const onoff: [string, string][] = [['1', t('settings.on')], ['0', t('settings.off')]];
-  const b = (v: boolean) => (v ? '1' : '0');
-  return { title: t('settings.title'), html: html`
-    ${card(t('settings.game'), html`<div class="grid2">
-      ${sel(t('settings.lang'), 'sLang', [['tr', 'Türkçe'], ['en', 'English']], s.lang, 'class="sk" data-k="lang"')}
-      ${sel(t('settings.minutes'), 'sMin', [[6, t('career.new.min', { n: 6 })], [10, t('career.new.min', { n: 10 })], [15, t('career.new.min', { n: 15 })]], s.minutes, 'class="sk" data-k="minutes"')}
-      ${sel(t('settings.cam'), 'sCam', [['full', t('cam.full')], ['length', t('cam.tall')], ['near', t('cam.near')]], s.cam, 'class="sk" data-k="cam"')}
-      ${sel(t('mm.mode'), 'sMode', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode, 'class="sk" data-k="mode"')}
-      ${sel(t('settings.controls'), 'sKeys', [['arrows', t('controls.arrows')], ['wasd', t('controls.wasd')]], s.keys, 'class="sk" data-k="keys"')}
-      ${sel(t('settings.assistP'), 'sAP', [[0, t('assist.0')], [1, t('assist.1')], [2, t('assist.2')]], s.assistP, 'class="sk" data-k="assistP"')}
-      ${sel(t('settings.assistS'), 'sAS', [[0, t('assist.0')], [1, t('assist.1')], [2, t('assist.2')]], s.assistS, 'class="sk" data-k="assistS"')}
-      ${sel(t('settings.left'), 'sLeft', onoff, b(s.left), 'class="sk" data-k="left"')}
-      ${sel(t('settings.layer'), 'sLayer', onoff, b(s.layer), 'class="sk" data-k="layer"')}
-      ${sel(t('settings.names'), 'sNames', [['auto', t('names.auto')], ['mine', t('names.mine')], ['off', t('settings.off')]], s.names, 'class="sk" data-k="names"')}
-    </div>`)}
-    ${card(t('settings.access'), html`<div class="grid2">
-      ${sel(t('settings.textscale'), 'sTS', [[1, '100%'], [1.15, '115%'], [1.3, '130%']], s.textScale, 'class="sk" data-k="textScale"')}
-      ${sel(t('settings.reducemotion'), 'sRM', onoff, b(s.reduceMotion), 'class="sk" data-k="reduceMotion"')}
-      ${sel(t('settings.contrast'), 'sHC', onoff, b(s.contrast), 'class="sk" data-k="contrast"')}
-      ${sel(t('settings.colorblind'), 'sCB', onoff, b(s.colorblind), 'class="sk" data-k="colorblind"')}
-      ${sel(t('settings.vibration'), 'sVib', onoff, b(s.vibration), 'class="sk" data-k="vibration"')}
-      ${sel(t('settings.sp'), 'sSP', onoff, b(s.spSlow), 'class="sk" data-k="spSlow"')}
-    </div>`)}
-    ${card(t('settings.sound'), muted(t('settings.soon.sound')))}
-    ${card(t('settings.account'), html`<p>${store.db.account?.club.name || ''} · <span id="cloudStatus">${CLOUD.statusText()}</span></p>
-      <div class="row">${CLOUD.user ? html`<button class="btn sm" id="cloudSync">${t('settings.sync')}</button><button class="btn sm" id="pwChange">${t('auth.changepw')}</button><button class="btn sm ghost" id="cloudOut">${t('settings.signout')}</button>` : CLOUD.state !== 'off' ? html`<button class="btn sm prim" id="accNew">${t('auth.signup')}</button><button class="btn sm" id="accIn">${t('auth.login')}</button>` : ''}<button class="btn sm danger" id="resetAll">${t('settings.reset')}</button></div>`)}
-    ${card(t('settings.about'), html`<p class="muted">${t('settings.version')} ${APP_VERSION}</p><div class="row"><a class="btn sm ghost" href="${CONFIG.demoUrl}">${t('settings.demo')}</a></div>
-      <h4>${t('settings.diag')}</h4>${err ? html`<p class="muted">${fmtDate(err.t)} · ${err.build || ''}</p><pre class="errpre">${'[' + err.where + '] ' + err.msg}</pre><div class="row"><button class="btn sm" id="errClr">${t('settings.diag.clear')}</button></div>` : muted(t('settings.diag.none'))}`)}`,
-    after: (root) => {
-      for (const el of root.querySelectorAll<HTMLSelectElement>('.sk')) el.onchange = () => {
-        const k = el.dataset.k!; let v: any = el.value;
-        if (['reduceMotion', 'contrast', 'colorblind', 'vibration', 'spSlow', 'left', 'layer'].includes(k)) v = v === '1'; else if (!isNaN(+v) && !['keys', 'lang'].includes(k)) v = +v;
-        (store.db.settings as any)[k] = v; save(); applySettings();
-        if (k === 'lang') setLang(v as Lang);
-      };
-      const pc = $('pwChange'); if (pc) pc.onclick = () => openNewPassword(); const an = $('accNew'); if (an) an.onclick = () => openSignup(); const ai = $('accIn'); if (ai) ai.onclick = () => openLogin();
-      const cs = $('cloudSync'); if (cs) cs.onclick = async () => { await CLOUD.push(); toast(t('toast.saved'), 'ok'); };
-      const co = $('cloudOut'); if (co) co.onclick = async () => { if (!(await confirmBox(t('login.switch.confirm'), t('login.switch')))) return; await CLOUD.signOut(); go('login', {}, false); };
-      $('resetAll')!.onclick = async () => { if (await confirmBox(t('settings.reset.confirm'), t('settings.reset'), true)) { reset(); location.reload(); } };
-      const ec = $('errClr'); if (ec) ec.onclick = () => { clearError(); render(); };
-    } };
-});
-// ayarlarin gorsel etkileri (yazi olcegi, hareket, kontrast, renk koru)
-export function applySettings() {
-  const s = store.db.settings; const r = document.documentElement;
-  r.style.setProperty('--text-scale', String(s.textScale));
-  document.body.classList.toggle('reduce', s.reduceMotion); document.body.classList.toggle('contrast', s.contrast); document.body.classList.toggle('cb', s.colorblind);
+// cark: kartlar, merkezi solda ekran disinda duran bir cemberin uzerinde durur; secili kart cemberin en sag noktasindadir.
+// Liste sonsuzdur: konum mod N alinir, son karttan sonra ilk kart gelir.
+function wheel(start: Id) {
+  const el = $('wheel'); if (!el) return; const N = ORDER.length; const cards = [...el.querySelectorAll<HTMLElement>('.wcard')];
+  const reduce = store.db.settings.reduceMotion;
+  const RAD = 250, STEP = 0.288, X0 = 38; const PITCH = RAD * Math.sin(STEP);
+  let pos = ORDER.indexOf(start); let sel = pos; let raf = 0;
+  const wrap = (d: number) => { d = ((d + N / 2) % N + N) % N - N / 2; return d; };
+  const arc = $('wArc') as unknown as SVGGElement | null, ptr = $('wPtr') as unknown as SVGPathElement | null;
+  function drawArc() {
+    const H = el!.clientHeight, W = el!.clientWidth; const svg = el!.querySelector('svg.arc')!; svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const cx = X0 - RAD - 4, cy = H / 2, r = RAD - 8; let ticks = '';
+    for (let i = -14; i <= 14; i++) { const a = (i * STEP) / 2; const big = i % 2 === 0; const x1 = cx + r * Math.cos(a), y1 = cy + r * Math.sin(a), x2 = cx + (r - (big ? 9 : 5)) * Math.cos(a), y2 = cy + (r - (big ? 9 : 5)) * Math.sin(a); ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="rgba(232,238,232,${big ? 0.3 : 0.16})" stroke-width="2" stroke-linecap="round"/>`; }
+    if (arc) { arc.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(232,238,232,.14)" stroke-width="2"/><g id="wTicks">${ticks}</g>`; arc.dataset.cx = String(cx); arc.dataset.cy = String(cy); }
+    if (ptr) ptr.setAttribute('d', `M${X0 - 26} ${cy - 6} L${X0 - 17} ${cy} L${X0 - 26} ${cy + 6} Z`);
+  }
+  function place() {
+    for (let i = 0; i < N; i++) {
+      const d = wrap(i - pos), ad = Math.abs(d); const a = d * STEP;
+      const x = X0 + RAD * (Math.cos(a) - 1), y = RAD * Math.sin(a);
+      const sc = 1 - Math.min(ad, 1) * 0.16 - Math.max(0, Math.min(ad, 2) - 1) * 0.1;
+      const op = ad >= 2.7 ? 0 : ad <= 1 ? 1 - ad * 0.22 : Math.max(0, 0.78 - (ad - 1) * 0.42);
+      const c = cards[i]; c.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${sc.toFixed(3)})`; c.style.opacity = op.toFixed(2);
+      c.style.zIndex = String(10 - Math.round(ad)); c.style.pointerEvents = op < 0.12 ? 'none' : ''; c.classList.toggle('on', ad < 0.5); c.setAttribute('aria-selected', ad < 0.5 ? 'true' : 'false');
+    }
+    const tk = document.getElementById('wTicks'); if (tk && arc) tk.setAttribute('transform', `rotate(${((-(pos % 1) * STEP * 180) / Math.PI).toFixed(2)} ${arc.dataset.cx} ${arc.dataset.cy})`);
+    const s = ((Math.round(pos) % N) + N) % N; if (s !== sel) { sel = s; changed(); }
+  }
+  function changed() {
+    const id = ORDER[sel]; cur = id;
+    const st = $('hStage'); if (st) { st.innerHTML = String(stageOf(id)); st.classList.remove('swap'); void st.offsetWidth; st.classList.add('swap'); }
+    const ft = $('aFoot'); if (ft) ft.innerHTML = String(footOf(id));
+    bindStage();
+    try { if (store.db.settings.vibration && navigator.vibrate) navigator.vibrate(6); } catch (e) {}
+  }
+  function bindStage() {
+    const g = $('hGo'); if (g) g.onclick = () => enter(ORDER[sel]);
+    const nw = $('careerNew'); if (nw) nw.onclick = async () => { if (await confirmBox(t('career.endleague.confirm'), t('home.career.new'), true)) go('careerNew'); };
+  }
+  function glide(to: number) {
+    cancelAnimationFrame(raf); const from = pos; const dist = to - from; if (reduce || Math.abs(dist) < 0.001) { pos = to; place(); return; }
+    const dur = Math.min(320, 150 + Math.abs(dist) * 60); const t0 = performance.now();
+    const stepf = (now: number) => { if (R.screen !== 'home' || !el!.isConnected) return; const u = Math.min(1, (now - t0) / dur); pos = from + dist * (1 - Math.pow(1 - u, 3)); place(); if (u < 1) raf = requestAnimationFrame(stepf); else { pos = to; place(); } };
+    raf = requestAnimationFrame(stepf);
+  }
+  const by = (n: number) => glide(Math.round(pos) + n);
+  // surukleme, dokunma
+  let drag: null | { y: number; p: number; moved: boolean; t: number; vy: number; ly: number; lt: number } = null;
+  el.addEventListener('pointerdown', (e) => { if (e.button) return; cancelAnimationFrame(raf); drag = { y: e.clientY, p: pos, moved: false, t: performance.now(), vy: 0, ly: e.clientY, lt: performance.now() }; try { el.setPointerCapture(e.pointerId); } catch (err) {} });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return; const k = el.getBoundingClientRect().height / el.offsetHeight || 1; const dy = (e.clientY - drag.y) / k;
+    if (!drag.moved && Math.abs(dy) < 7) return; drag.moved = true; el.classList.add('drag');
+    const now = performance.now(); if (now > drag.lt) { drag.vy = ((e.clientY - drag.ly) / k) / (now - drag.lt); drag.ly = e.clientY; drag.lt = now; }
+    pos = drag.p - dy / PITCH; place();
+  });
+  const up = (e: PointerEvent) => {
+    if (!drag) return; const d = drag; drag = null; el.classList.remove('drag');
+    if (!d.moved) { // dokunma: karta git; secili karta dokunmak girer
+      const hit = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('.wcard'); if (!hit || !el.contains(hit)) return;
+      const i = +hit.dataset.i!; const dd = wrap(i - Math.round(pos)); if (Math.abs(dd) < 0.5) enter(ORDER[sel]); else glide(Math.round(pos) + dd); return;
+    }
+    const fling = Math.max(-2, Math.min(2, (-d.vy * 160) / PITCH)); glide(Math.round(pos + fling));
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', () => { if (drag) { drag = null; glide(Math.round(pos)); } });
+  let lastWheel = 0;
+  el.addEventListener('wheel', (e) => { e.preventDefault(); const now = performance.now(); if (now - lastWheel < 140) return; lastWheel = now; by(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+  el.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown') { e.preventDefault(); by(1); } else if (e.key === 'ArrowUp') { e.preventDefault(); by(-1); } else if (e.key === 'Enter') enter(ORDER[sel]); });
+  drawArc(); place(); bindStage();
+  const ro = new ResizeObserver(() => { if (!el.isConnected) { ro.disconnect(); return; } drawArc(); place(); }); ro.observe(el);
 }
+
+register('premium', () => ({ title: t('home.premium'), html: lay('c1', pane('', html`<section class="card stage grow">${motif('premium')}<h3>${t('home.premium')}</h3><p class="sline">${t('home.premium.desc')}</p><p class="sline">${t('sys.soon')}</p></section>`)) }));

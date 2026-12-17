@@ -4,7 +4,7 @@
 import { $, html, raw } from '../core/html.js';
 import { t } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
-import { store, save } from '../core/store.js';
+import { store } from '../core/store.js';
 import { CLOUD } from '../core/cloud.js';
 import { toast } from '../core/ui.js';
 import { CONFIG } from '../config.js';
@@ -21,9 +21,14 @@ function dialog(inner, bind) {
     if (no)
         no.onclick = close;
     bind(m.querySelector('.box'), close);
+    for (const inp of m.querySelectorAll('input'))
+        inp.addEventListener('focus', () => setTimeout(() => { try {
+            inp.scrollIntoView({ block: 'center' });
+        }
+        catch (e) { } }, 300));
     const first = m.querySelector('input');
-    if (first)
-        setTimeout(() => first.focus(), 50);
+    if (first && !matchMedia('(pointer: coarse)').matches)
+        setTimeout(() => first.focus(), 50); // telefonda klavye kendiliginden acilmasin
 }
 const v = (box, id) => (box.querySelector('#' + id)?.value || '').trim();
 const msg = (box, text, ok = false) => { const el = box.querySelector('#aMsg'); if (el) {
@@ -37,17 +42,16 @@ const busy = async (btn, f) => { const b = btn; if (b.disabled)
 finally {
     b.disabled = false;
 } };
-const head = (title) => html `<div class="row between"><h3>${title}</h3><button class="ib" id="mNo" aria-label="${t('btn.close')}">✕</button></div>`;
+const head = (title) => html `<div class="row between nowrap" style="margin:0"><h3>${title}</h3><button class="ib x" id="mNo" aria-label="${t('btn.close')}"></button></div>`;
 const emailOk = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 // ---- hesap olustur ----
 export function openSignup(prefill = '') {
     dialog(html `${head(t('auth.signup'))}
-    <label class="f">${t('auth.email')}<input id="aEmail" type="email" autocomplete="email" value="${prefill}"></label>
+    <div class="fields"><label class="f full">${t('auth.email')}<input id="aEmail" type="email" autocomplete="email" value="${prefill}"></label>
     <label class="f">${t('auth.pw')}<input id="aPw" type="password" autocomplete="new-password"></label>
-    <label class="f">${t('auth.pw2')}<input id="aPw2" type="password" autocomplete="new-password"></label>
+    <label class="f">${t('auth.pw2')}<input id="aPw2" type="password" autocomplete="new-password"></label></div>
     <p id="aMsg" class="errp"></p>
-    <div class="row end"><button class="btn prim" id="aGo">${t('auth.signup')}</button></div>
-    <p class="muted small center"><a href="#" id="aToLogin">${t('auth.have')}</a></p>`, (box, close) => {
+    <div class="row between nowrap"><a href="#" id="aToLogin" class="small">${t('auth.have')}</a><button class="btn prim" id="aGo">${t('auth.signup')}</button></div>`, (box, close) => {
         box.querySelector('#aToLogin').onclick = (e) => { e.preventDefault(); openEmailLogin(v(box, 'aEmail')); };
         const goBtn = box.querySelector('#aGo');
         goBtn.onclick = () => busy(goBtn, async () => {
@@ -118,11 +122,10 @@ export function openLogin() {
 }
 function openEmailLogin(prefill = '') {
     dialog(html `${head(t('auth.withEmail'))}
-    <label class="f">${t('auth.email')}<input id="aEmail" type="email" autocomplete="email" value="${prefill}"></label>
-    <label class="f">${t('auth.pw')}<input id="aPw" type="password" autocomplete="current-password"></label>
+    <div class="fields"><label class="f">${t('auth.email')}<input id="aEmail" type="email" autocomplete="email" value="${prefill}"></label>
+    <label class="f">${t('auth.pw')}<input id="aPw" type="password" autocomplete="current-password"></label></div>
     <p id="aMsg" class="errp"></p>
-    <div class="row end"><button class="btn prim" id="aGo">${t('auth.login')}</button></div>
-    <p class="muted small center"><a href="#" id="aForgot">${t('auth.forgot')}</a></p>`, (box, close) => {
+    <div class="row between nowrap"><a href="#" id="aForgot" class="small">${t('auth.forgot')}</a><button class="btn prim" id="aGo">${t('auth.login')}</button></div>`, (box, close) => {
         box.querySelector('#aForgot').onclick = (e) => { e.preventDefault(); openReset(v(box, 'aEmail')); };
         const goBtn = box.querySelector('#aGo');
         const run = () => busy(goBtn, async () => {
@@ -167,8 +170,8 @@ function openReset(prefill = '') {
 export function openNewPassword(email = '') {
     dialog(html `${head(t('auth.newpw'))}
     ${email ? html `<p>${t('auth.verify.code', { e: email })}</p><input id="aCode" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="······">` : ''}
-    <label class="f">${t('auth.newpw')}<input id="aPw" type="password" autocomplete="new-password"></label>
-    <label class="f">${t('auth.pw2')}<input id="aPw2" type="password" autocomplete="new-password"></label>
+    <div class="fields"><label class="f">${t('auth.newpw')}<input id="aPw" type="password" autocomplete="new-password"></label>
+    <label class="f">${t('auth.pw2')}<input id="aPw2" type="password" autocomplete="new-password"></label></div>
     <p id="aMsg" class="errp"></p>
     <div class="row end"><button class="btn prim" id="aGo">${t('btn.save')}</button></div>`, (box, close) => {
         const goBtn = box.querySelector('#aGo');
@@ -191,14 +194,15 @@ register('login', () => {
     const loading = CLOUD.state === 'loading';
     const offline = !loading && CLOUD.state === 'error';
     return { bare: true, back: false, html: html `
-  <div class="center login">
-    <div class="logo">Football <span>Madness</span></div>
-    <p class="muted">${t('login.tagline')}</p>
+  <div class="login">
+    <div class="lg-brand"><div class="logo">Football <span>Madness</span></div></div>
+    <div class="lg-actions">
     ${loading ? html `<div class="spinner"></div><p class="muted small">${t('auth.loading')}</p>`
-            : CLOUD.state === 'off' ? html `<div class="stack"><button class="btn prim big" id="guest">${t('auth.dev')}</button></div><p class="muted small">${t('login.cloud.off')}</p>`
+            : CLOUD.state === 'off' ? html `<div class="stack"><button class="btn prim big" id="guest">${t('auth.dev')}</button></div>`
                 : html `<div class="stack"><button class="btn prim big" id="wSignup" ${offline ? raw('disabled') : ''}>${t('auth.signup')}</button><button class="btn big" id="wLogin" ${offline ? raw('disabled') : ''}>${t('auth.login')}</button>
         ${offline && store.db.account ? html `<button class="btn ghost" id="wOffline">${t('auth.offline')}</button>` : ''}</div>
-      <p class="muted small">${offline ? t('auth.noconn') : t('auth.why')}</p>`}
+      ${offline ? html `<p class="muted small">${t('auth.noconn')}</p>` : ''}`}
+    </div>
   </div>`, after: () => {
             const g = $('guest');
             if (g)
@@ -214,29 +218,3 @@ register('login', () => {
                 o.onclick = () => enter();
         } };
 });
-register('setup', () => ({ title: t('setup.title'), back: false, html: html `
-  <section class="card hero">
-    <div class="grid2">
-      <label class="f">${t('setup.name')}<input type="text" id="cName" maxlength="24" value="Kartal SK"></label>
-      <label class="f">${t('setup.short')}<input type="text" id="cShort" maxlength="3" value="KSK"></label>
-      <label class="f">${t('setup.city')}<input type="text" id="cCity" maxlength="24" value="İstanbul"></label>
-      <label class="f">${t('setup.stadium')}<input type="text" id="cStad" maxlength="24" value="Kartal Arena"></label>
-    </div>
-    <div class="row"><label class="f">${t('setup.color1')}<input type="color" id="cCol" value="#d2433d"></label><label class="f">${t('setup.color2')}<input type="color" id="cCol2" value="#ffffff"></label></div>
-    <p class="muted">${t('setup.note')}</p>
-  </section>`, foot: html `<button class="btn prim" id="cOk">${t('setup.create')}</button>`, after: () => {
-        $('cOk').onclick = () => {
-            const name = $('cName').value.trim(), short = ($('cShort').value.trim() || name.slice(0, 3)).toUpperCase().slice(0, 3);
-            if (name.length < 3 || name.length > 24) {
-                toast(t('setup.err.name'), 'err');
-                return;
-            }
-            if (short.length !== 3) {
-                toast(t('setup.err.short'), 'err');
-                return;
-            }
-            store.db.account = { guest: !CLOUD.user, club: { name, short, city: $('cCity').value.trim(), stadium: $('cStad').value.trim(), color: $('cCol').value, color2: $('cCol2').value, gg: 62, createdAt: Date.now() } };
-            save();
-            go('home', {}, false);
-        };
-    } }));

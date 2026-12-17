@@ -1,10 +1,11 @@
-// Takim: kadro (dizilis, forma no) ve taktik tahtasi (Kolay / Orta / Derin: sekiller, gorev kartlari, kurallar, rotasyon)
+// Takim: kadro (dizilis, forma no) ve taktik tahtasi (Kolay / Orta / Derin: sekiller, gorevler, durum kurallari, rotasyon).
+// Seviye secimi ust seritte. Derin seviyede sahadaki oyuncuya dokunulur, gorevleri sagdaki panoda yan yana seceneklerle secilir.
 import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, FORM_POS, RULE_TEMPLATES, RULES_MAX } from '../engine.js';
 import { $, html, raw } from '../core/html.js';
 import { t, money, opts as iopts } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
 import { store, save } from '../core/store.js';
-import { card, muted, seg, tag, toast } from '../core/ui.js';
+import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
 import { coachWage, overpaid, trainCap } from '../model/manage.js';
@@ -23,16 +24,15 @@ register('squad', (c) => {
     const rp = (id) => k.roster.find((p) => p.id === id);
     const all = [...team.players.map((p, i) => ({ ...p, xi: true, slot: i })), ...team.bench.map((p) => ({ ...p, xi: false, slot: -1 }))];
     const p = sel !== null ? all.find((q) => q.id === sel) : null;
-    const row = (q) => html `<button class="li ${q.id === sel ? 'sel' : ''}" data-go="squad" data-push="0" data-ctx='${JSON.stringify(c.swap ? { ...c, target: q.id } : { sel: q.id })}'><div class="num">${q.num}</div><div><div class="nm">${q.name}</div><div class="sub">${q.xi ? posName(q.pos) : posName(q.natPos) + ' · ' + t('squad.bench')} · ${q.age} ${t('squad.age')}${(q.traits || []).map((tr) => ` · ${tr}`).join('')}${injOf(q.id) ? html ` ${tag('✚ ' + t('inj.matches', { n: injOf(q.id) }), 'r')}` : ''}${rp(q.id).reg === false ? html ` ${tag(t('reg.nocup'), 'o')}` : ''}${rp(q.id).susp ? html ` ${tag('🟥 ' + t('ban.matches', { n: rp(q.id).susp }), 'r')}` : ''}${rp(q.id).suspCup ? html ` ${tag('🟥 ' + t('ban.cup', { n: rp(q.id).suspCup }), 'r')}` : ''}${q.xi && q.natPos !== q.pos ? html ` ${tag(posName(q.natPos), 'o')}` : ''}</div></div><div class="gg">${q.gg}</div></button>`;
-    return { title: t('team.squad'), tabs: careerTabs('team'), onTab: onCareerTab, html: html `
-    ${muted(c.swap ? t('squad.swap') : t('squad.hint', { f: tt.formation }))}
-    <div class="cards two squadgrid">
-      <div class="list"><div class="muted">${t('squad.xi')}</div>${all.filter((q) => q.xi).map(row)}<div class="muted gap">${t('squad.bench')}</div>${all.filter((q) => !q.xi).map(row)}</div>
-      <div>${p ? card(html `${p.num} ${p.name} <small>${posName(p.natPos)}${p.xi ? ` · ${posName(p.pos)}` : ' · ' + t('squad.bench')}</small>`, html `
-        <div class="row wrap">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
-        <div class="row"><label class="f inline">${t('coach.title')} <select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label><span class="muted small">${t('coach.info', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}</span></div>
-        <div class="row">${c.swap ? html `<span class="muted">${t('squad.swap')}</span><button class="btn sm ghost" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id })}'>${t('btn.cancel')}</button>` : html `<button class="btn sm" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id, swap: p.id })}'>${t('squad.swapBtn')}</button><label class="f inline">${t('squad.number')} <input type="number" id="sqNum" min="1" max="99" value="${p.num}"><button class="btn sm" id="sqNumOk">${t('squad.number.set')}</button></label></div>
-        <div class="row"><button class="btn sm ghost" id="sqReset">${t('squad.reset')}</button></div>`}`) : card(t('squad.card'), muted(t('squad.pick')))}</div></div>`,
+    const row = (q) => html `<button class="li ${q.id === sel ? 'sel' : ''}" data-go="squad" data-push="0" data-ctx='${JSON.stringify(c.swap ? { ...c, target: q.id } : { sel: q.id })}'><div class="num">${q.num}</div><div><div class="nm">${q.name}</div><div class="sub">${q.xi ? posName(q.pos) : posName(q.natPos)} · ${q.age}${(q.traits || []).map((tr) => ` · ${tr}`).join('')}${injOf(q.id) ? html ` ${tag('✚ ' + t('inj.matches', { n: injOf(q.id) }), 'r')}` : ''}${rp(q.id).reg === false ? html ` ${tag(t('reg.nocup'), 'o')}` : ''}${rp(q.id).susp ? html ` ${tag('🟥 ' + t('ban.matches', { n: rp(q.id).susp }), 'r')}` : ''}${rp(q.id).suspCup ? html ` ${tag('🟥 ' + t('ban.cup', { n: rp(q.id).suspCup }), 'r')}` : ''}${q.xi && q.natPos !== q.pos ? html ` ${tag(posName(q.natPos), 'o')}` : ''}</div></div><div class="gg">${q.gg}</div></button>`;
+    const cardHtml = p ? card(html `${p.num} ${p.name} <small>${posName(p.natPos)}${p.xi ? ` · ${posName(p.pos)}` : ' · ' + t('squad.bench')}</small>`, html `
+        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
+        <label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>
+        ${c.swap ? html `<div class="row"><span class="muted">${t('squad.swap')}</span><button class="btn sm ghost" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id })}'>${t('btn.cancel')}</button></div>`
+        : html `<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>
+        <div class="end pfoot" style="padding-top:10px"><button class="btn ghost" id="sqReset">${t('squad.reset.short')}</button><button class="btn soft" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id, swap: p.id })}'>${t('squad.swapBtn')}</button></div>`}`, 'col grow')
+        : card(t('squad.card'), html `<p class="empty">${t('squad.pick')}</p>`, 'grow');
+    return { title: t('team.squad'), tabs: careerTabs('team'), onTab: onCareerTab, html: lay('squad', pane('', card(html `${t('squad.xi')} <small>${tt.formation}</small>`, html `<div class="list">${all.filter((q) => q.xi).map(row)}</div><h3 style="margin-top:12px">${t('squad.bench')}</h3><div class="list">${all.filter((q) => !q.xi).map(row)}</div>`, '', c.swap ? '' : t('squad.hint', { f: tt.formation }))), pane('', cardHtml)),
         after: () => {
             if (c.swap && c.target && c.target !== c.swap) {
                 const lu = tt.lineup;
@@ -68,6 +68,7 @@ register('squad', (c) => {
         } };
 });
 const INSTR = ['press', 'line', 'tempo', 'style', 'width', 'compact', 'fb', 'cm', 'runs'];
+const DUTY_KEYS = ['runs', 'press', 'pass', 'mark', 'overlap'];
 register('tactics', (c) => {
     const k = store.db.career;
     if (!k) {
@@ -84,6 +85,9 @@ register('tactics', (c) => {
     const rotMode = level === 'deep' && !!c.rot;
     const curRot = (c.rot && c.rot.cur) || [];
     const idOf = (i) => tt.lineup[i], idxOf = (id) => tt.lineup.indexOf(id);
+    const players = team.players;
+    const dutyCount = (id) => Object.keys((tt.duties || {})[id] || {}).length;
+    const pickId = level === 'deep' ? (c.pick && idxOf(c.pick) > 0 ? c.pick : idOf(players.findIndex((p) => p.pos === 'ST') > 0 ? players.findIndex((p) => p.pos === 'ST') : 10)) : '';
     const arrow = (a, b, dashed) => { const [x1, y1] = shape[a], [x2, y2] = shape[b]; const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1; const sx = x1 + (dx / d) * 2.2, sy = y1 + (dy / d) * 2.2, ex = x2 - (dx / d) * 2.6, ey = y2 - (dy / d) * 2.6; return `<line x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" stroke="${dashed ? 'var(--warn)' : '#fff'}" stroke-width="0.7" ${dashed ? 'stroke-dasharray="1.5 1"' : ''} marker-end="url(#ah)"/>`; };
     let rotSvg = '';
     if (level === 'deep') {
@@ -99,32 +103,43 @@ register('tactics', (c) => {
         rotSvg = `<svg class="rot" viewBox="0 0 105 68" preserveAspectRatio="none"><defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs>${parts.join('')}</svg>`;
     }
     const inRot = new Set([...(tt.rotations || []).flat(), ...curRot]);
-    const dots = shape.map(([x, y], i) => html `<div class="dot ${show === 'att' ? 'att' : ''} ${inRot.has(idOf(i)) ? 'inrot' : ''}" data-i="${i}" style="left:${(x / 105) * 100}%;top:${(y / 68) * 100}%;background:${team.color}">${team.players[i].num}</div>`);
-    const rotList = level === 'deep' ? html `<div class="row wrap">${(tt.rotations || []).map((cyc, q) => tag(html `↻ ${cyc.map((id) => { const i = idxOf(id); return i >= 0 ? team.players[i].num : '?'; }).join(' → ')} <button class="x rotDel" data-k="${q}">×</button>`))}${rotMode ? html `<span class="muted">${curRot.length ? `${curRot.map((id) => team.players[idxOf(id)].num).join(' → ')}` : t('tactics.rotation.hint')}</span>${curRot.length >= 2 ? html `<button class="btn sm" id="rotClose">${t('tactics.rotation.close')}</button>` : ''}<button class="btn sm ghost" id="rotCancel">${t('tactics.rotation.cancel')}</button>` : html `<button class="btn sm ghost" id="rotStart">${t('tactics.rotation.start')}</button>`}</div>` : html ``;
-    const shapeCard = card(html `${show === 'def' ? t('tactics.shape.def') : t('tactics.shape.att')}`, html `<div class="pitchmini ${rotMode ? 'rotmode' : ''}" id="mini">${raw(rotSvg)}${dots}</div>${rotList}
-    <div class="row">${seg('shp', [['def', t('tactics.shape.def')], ['att', t('tactics.shape.att')]], show, 'data-s')}</div>
-    ${level === 'deep' ? html `<div class="row"><label class="f">${t('tactics.load')}<select id="shLoad">${FORMATION_LIST.map((f) => html `<option ${f === (show === 'def' ? tt.formation : tt.formationAtt || tt.formation) ? raw('selected') : ''}>${f}</option>`)}</select></label><button class="btn sm" id="shLoadBtn">${t('btn.apply')}</button><button class="btn sm ghost" id="shReset">${t('tactics.reset')}</button></div>${muted(t('tactics.drag'))}` : muted(t('tactics.easy.shape'))}`);
-    let right = html ``;
+    const dots = shape.map(([x, y], i) => html `<div class="dot ${show === 'att' ? 'att' : ''} ${inRot.has(idOf(i)) ? 'inrot' : ''} ${level === 'deep' && dutyCount(idOf(i)) ? 'cust' : ''} ${level === 'deep' && !rotMode && idOf(i) === pickId ? 'pick' : ''}" data-i="${i}" style="left:${(x / 105) * 100}%;top:${(y / 68) * 100}%;background:${team.color}">${team.players[i].num}</div>`);
+    const rotList = level === 'deep' && ((tt.rotations || []).length || rotMode) ? html `<div class="tags">${(tt.rotations || []).map((cyc, q) => tag(html `↻ ${cyc.map((id) => { const i = idxOf(id); return i >= 0 ? team.players[i].num : '?'; }).join(' → ')} <button class="x rotDel" data-k="${q}" aria-label="${t('btn.delete')}">×</button>`))}${rotMode ? html `<span class="muted small">${curRot.length ? `${curRot.map((id) => team.players[idxOf(id)].num).join(' → ')}` : t('tactics.rotation.hint.short')}</span>` : ''}</div>` : html ``;
+    const pitchCard = html `<section class="card grow"><div class="pitchmini ${rotMode ? 'rotmode' : ''}" id="mini">${raw(rotSvg)}${dots}</div>
+    <div class="pbar">${seg('shp', [['def', t('tactics.shape.def')], ['att', t('tactics.shape.att')]], show, 'data-s')}<span class="sp"></span>${level === 'deep' ? (rotMode ? html `${curRot.length >= 2 ? html `<button class="btn sm soft" id="rotClose">${t('tactics.rotation.close')}</button>` : ''}<button class="btn sm ghost" id="rotCancel">${t('tactics.rotation.cancel')}</button>` : html `<button class="btn sm ghost" id="rotStart">${t('tactics.rotation.start')}</button>`) : ''}</div>
+    ${rotList}
+    ${level === 'deep' && !rotMode ? html `<div class="pbar"><select id="shLoad" aria-label="${t('tactics.load')}">${FORMATION_LIST.map((f) => html `<option ${f === (show === 'def' ? tt.formation : tt.formationAtt || tt.formation) ? raw('selected') : ''}>${f}</option>`)}</select><button class="btn sm" id="shLoadBtn">${t('tactics.load.short')}</button><span class="sp"></span><button class="btn sm ghost" id="shReset">${t('tactics.reset')}</button></div>` : ''}</section>`;
+    let right;
+    let foot = html `<button class="btn prim" id="tSave">${t('btn.save')}</button>`;
+    const fsel = (label, id, list, cur, lab = (x) => x) => html `<label class="f">${label}<select id="${id}">${list.map((f) => html `<option value="${f}" ${f === cur ? raw('selected') : ''}>${lab(f)}</option>`)}</select></label>`;
     if (level !== 'deep') {
-        right = html `<label class="f">${t('tactics.formation')}<select id="tForm">${FORMATION_LIST.map((f) => html `<option ${f === tt.formation ? raw('selected') : ''}>${f}</option>`)}</select></label>
-      <label class="f">${t('tactics.formationAtt')}<select id="tFormAtt">${FORMATION_LIST.map((f) => html `<option ${f === (tt.formationAtt || tt.formation) ? raw('selected') : ''}>${f}</option>`)}</select></label>
-      <label class="f">${t('tactics.doctrine')}<select id="tDoc">${DOCTRINE_LIST.map((d) => html `<option value="${d}" ${d === tt.doctrine ? raw('selected') : ''}>${DOCTRINES[d].label}</option>`)}</select></label>
-      ${level === 'easy' ? html `<label class="f">${iopts('instr.compact').label}<select id="tCompact">${iopts('instr.compact').opts.map((l, i) => html `<option value="${i}" ${i === (tt.tactic.compact ?? 1) ? raw('selected') : ''}>${l}</option>`)}</select></label>${muted(t('tactics.easy.desc'))}`
-            : html `<div class="grid2">${INSTR.map((kk) => { const o = iopts('instr.' + kk); return html `<label class="f">${o.label}<select data-k="${kk}" class="tk">${o.opts.map((l, i) => html `<option value="${i}" ${i === (tt.tactic[kk] ?? 1) ? raw('selected') : ''}>${l}</option>`)}</select></label>`; })}<label class="f">${iopts('instr.trap').label}<select data-k="trap" class="tk"><option value="0" ${!tt.tactic.trap ? raw('selected') : ''}>${iopts('instr.trap').opts[0]}</option><option value="1" ${tt.tactic.trap ? raw('selected') : ''}>${iopts('instr.trap').opts[1]}</option></select></label></div>${muted(t('tactics.mid.desc'))}`}`;
+        const base = html `<div class="grid2">${fsel(t('tactics.formation'), 'tForm', FORMATION_LIST, tt.formation)}${fsel(t('tactics.formationAtt'), 'tFormAtt', FORMATION_LIST, tt.formationAtt || tt.formation)}</div>${fsel(t('tactics.doctrine.short'), 'tDoc', DOCTRINE_LIST, tt.doctrine, (d) => DOCTRINES[d].label)}`;
+        const so = (kk, cur) => { const o = iopts('instr.' + kk); return segc(o.label, kk, o.opts.map((l, i) => [i, l]), cur); };
+        right = level === 'easy' ? card('', html `<div class="ctl">${base}${so('compact', tt.tactic.compact ?? 1)}</div>`, 'grow')
+            : card('', html `<div class="ctl">${base}<div class="grid2">${INSTR.map((kk) => so(kk, tt.tactic[kk] ?? 1))}${so('trap', tt.tactic.trap ? 1 : 0)}</div></div>`, 'grow');
     }
     else {
-        const du = (p, key, def) => { const o = iopts('duty.' + key); const d = ((tt.duties || {})[p.id] || {}); return html `<select class="du" data-n="${p.id}" data-k="${key}"><option value="">${o.label}: ${def}</option>${o.opts.map((l, i) => html `<option value="${i}" ${d[key] === i ? raw('selected') : ''}>${l}</option>`)}</select>`; };
-        right = html `<p class="muted">${t('tactics.duties')}</p>
-      ${team.players.filter((p) => p.pos !== 'GK').map((p) => html `<div class="row duty"><span class="who"><b>${p.num}</b> ${p.name} <span class="muted">${posName(p.pos)}</span></span>${du(p, 'runs', t('duty.role'))}${du(p, 'press', t('duty.role'))}${du(p, 'pass', t('duty.role'))}${du(p, 'mark', iopts('duty.mark').opts[0])}${p.pos === 'FB' ? du(p, 'overlap', iopts('duty.overlap').opts[1]) : ''}</div>`)}
-      <p class="muted gap">${t('tactics.rules')} (${t('tactics.rules.max', { n: RULES_MAX })})</p>
-      <div class="row wrap">${RULE_TEMPLATES.map((r) => html `<label class="tag chk"><input type="checkbox" class="rl" value="${r.id}" ${(tt.rules || []).includes(r.id) ? raw('checked') : ''}> ${r.label}</label>`)}</div>${muted(t('tactics.deep.desc'))}`;
+        foot = undefined; // derin seviyede her secim aninda kaydedilir
+        const dtab = c.dtab === 'rules' ? 'rules' : 'duty';
+        const nCust = players.filter((p) => dutyCount(p.id)).length;
+        const nRules = (tt.rules || []).length;
+        const tabs = html `<div class="seg dtabs" id="dtabs"><button type="button" data-t="duty" aria-pressed="${dtab === 'duty'}">${t('tactics.duties.short')}${nCust ? html ` <small>${t('tactics.custom.n', { n: nCust })}</small>` : ''}</button><button type="button" data-t="rules" aria-pressed="${dtab === 'rules'}">${t('tactics.rules.short')} <small>${nRules} / ${RULES_MAX}</small></button></div>`;
+        let panel;
+        if (dtab === 'rules')
+            panel = html `<section class="card dpanel grow"><div class="rules">${RULE_TEMPLATES.map((r) => html `<label class="tag chk"><input type="checkbox" class="rl" value="${r.id}" ${(tt.rules || []).includes(r.id) ? raw('checked') : ''}> ${r.label}</label>`)}</div></section>`;
+        else {
+            const p = players[idxOf(pickId)] || players[10];
+            const d = ((tt.duties || {})[p.id] || {});
+            const opt = (key) => { const o = iopts('duty.' + key); return html `<div class="dopt"><span>${o.label}</span><div class="seg" data-duty="${key}">${o.opts.map((l, i) => html `<button type="button" data-v="${i}" aria-pressed="${d[key] === i}" class="${d[key] === i ? 'custom' : ''}">${l}</button>`)}</div></div>`; };
+            panel = html `<section class="card dpanel grow"><div class="dhead"><i class="disc" style="background:${team.color}">${p.num}</i><div><b>${p.name}</b><span class="muted small">${posName(p.pos)} · ${t('squad.gg')} ${p.gg}</span></div>${dutyCount(p.id) ? html `<button class="btn sm ghost" id="duReset">${t('tactics.duty.reset')}</button>` : ''}</div>
+        ${p.pos === 'GK' ? html `<p class="empty">${t('tactics.duty.gk')}</p>` : html `${DUTY_KEYS.filter((key) => key !== 'overlap' || p.pos === 'FB').map(opt)}`}</section>`;
+        }
+        right = html `${tabs}${panel}`;
     }
-    return { title: t('tactics.title'), tabs: careerTabs('team'), onTab: onCareerTab, html: html `
-    <div class="row between">${seg('lvl', [['easy', t('tactics.level.easy')], ['mid', t('tactics.level.mid')], ['deep', t('tactics.level.deep')]], level, 'data-l')}<span class="muted">${tt.shapeDef || tt.shapeAtt ? t('tactics.custom') : `${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}`}</span></div>
-    <div class="cards two">${shapeCard}${card('', html `${right}<div class="row gap"><button class="btn prim" id="tSave">${t('btn.save')}</button></div>`)}</div>`,
-        after: () => {
-            $('lvl').onclick = (e) => { const b = e.target.closest('button'); if (b)
-                go('tactics', { ...c, level: b.dataset.l }, false); };
+    const lv = (id, key) => ({ id, label: t(key), on: level === id });
+    return { title: t('tactics.title'), tabs: careerTabs('team'), onTab: onCareerTab, subs: [lv('easy', 'tactics.level.easy'), lv('mid', 'tactics.level.mid'), lv('deep', 'tactics.level.deep')], onSub: (id) => go('tactics', { from: c.from, shape: c.shape, level: id }, false), foot,
+        html: lay('tac', pane('p-pitch', pitchCard), pane('', right)),
+        after: (root) => {
             $('shp').onclick = (e) => { const b = e.target.closest('button'); if (b)
                 go('tactics', { ...c, shape: b.dataset.s }, false); };
             const rs = $('shReset');
@@ -145,7 +160,48 @@ register('tactics', (c) => {
                     tt.formationAtt = f;
                     delete tt.shapeAtt;
                 } save(); toast(f, 'ok'); go('tactics', { ...c }, false); };
+            if (level !== 'deep')
+                bindSeg(root, () => { });
             if (level === 'deep') {
+                const dt = $('dtabs');
+                if (dt)
+                    dt.onclick = (e) => { const b = e.target.closest('button'); if (b)
+                        go('tactics', { ...c, dtab: b.dataset.t }, false); };
+                // gorevler: secime dokun = ozel gorev; ayni secime tekrar dokun = rol varsayilanina don. Aninda kaydedilir.
+                for (const g of root.querySelectorAll('[data-duty]'))
+                    g.onclick = (e) => {
+                        const b = e.target.closest('button[data-v]');
+                        if (!b)
+                            return;
+                        const key = g.dataset.duty;
+                        const v = +b.dataset.v;
+                        const all = (tt.duties = tt.duties || {});
+                        const cur = (all[pickId] = all[pickId] || {});
+                        if (cur[key] === v)
+                            delete cur[key];
+                        else
+                            cur[key] = v;
+                        if (!Object.keys(cur).length)
+                            delete all[pickId];
+                        save();
+                        go('tactics', { ...c, pick: pickId }, false);
+                    };
+                const dr = $('duReset');
+                if (dr)
+                    dr.onclick = () => { if (tt.duties)
+                        delete tt.duties[pickId]; save(); go('tactics', { ...c, pick: pickId }, false); };
+                for (const cb of root.querySelectorAll('.rl'))
+                    cb.onchange = () => {
+                        const rl = [...root.querySelectorAll('.rl:checked')].map((x) => x.value);
+                        if (rl.length > RULES_MAX) {
+                            cb.checked = false;
+                            toast(t('tactics.rules.max', { n: RULES_MAX }), 'err');
+                            return;
+                        }
+                        tt.rules = rl;
+                        save();
+                        go('tactics', { ...c }, false);
+                    };
                 const r1 = $('rotStart');
                 if (r1)
                     r1.onclick = () => go('tactics', { ...c, rot: { cur: [] } }, false);
@@ -188,23 +244,45 @@ register('tactics', (c) => {
                     });
                 }
                 else {
+                    // surukle = yer degistir (aninda kaydedilir); dokun = oyuncuyu sec (gorevleri sagda acilir)
                     let drag = null;
+                    let moved = false;
+                    let sx = 0, sy = 0;
                     const toXY = (ev) => { const r = mini.getBoundingClientRect(); return [Math.max(2, Math.min(103, ((ev.clientX - r.left) / r.width) * 105)), Math.max(2, Math.min(66, ((ev.clientY - r.top) / r.height) * 68))]; };
                     mini.addEventListener('pointerdown', (ev) => { const d = ev.target.closest('.dot'); if (!d)
-                        return; drag = d; try {
+                        return; drag = d; moved = false; sx = ev.clientX; sy = ev.clientY; try {
                         d.setPointerCapture(ev.pointerId);
                     }
                     catch (e) { } ev.preventDefault(); });
                     mini.addEventListener('pointermove', (ev) => { if (!drag)
-                        return; const [x, y] = toXY(ev); drag.style.left = (x / 105) * 100 + '%'; drag.style.top = (y / 68) * 100 + '%'; });
-                    const drop = (ev) => { if (!drag)
-                        return; const i = +drag.dataset.i; const [x0, y0] = toXY(ev); const x = i === 0 ? Math.min(x0, 14) : x0; const key = show === 'def' ? 'shapeDef' : 'shapeAtt'; const cur = (tt[key] || (show === 'def' ? sh.def : sh.att)).map((q) => [q[0], q[1]]); cur[i] = [Math.round(x * 10) / 10, Math.round(y0 * 10) / 10]; tt[key] = cur; save(); drag = null; };
+                        return; if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6)
+                        return; moved = true; const [x, y] = toXY(ev); drag.style.left = (x / 105) * 100 + '%'; drag.style.top = (y / 68) * 100 + '%'; });
+                    const drop = (ev) => {
+                        if (!drag)
+                            return;
+                        const i = +drag.dataset.i;
+                        const d = drag;
+                        drag = null;
+                        if (!moved) {
+                            go('tactics', { ...c, pick: idOf(i), dtab: 'duty' }, false);
+                            return;
+                        }
+                        const [x0, y0] = toXY(ev);
+                        const x = i === 0 ? Math.min(x0, 14) : x0;
+                        const key = show === 'def' ? 'shapeDef' : 'shapeAtt';
+                        const cur = (tt[key] || (show === 'def' ? sh.def : sh.att)).map((q) => [q[0], q[1]]);
+                        cur[i] = [Math.round(x * 10) / 10, Math.round(y0 * 10) / 10];
+                        tt[key] = cur;
+                        save();
+                        d.style.left = (cur[i][0] / 105) * 100 + '%';
+                    };
                     mini.addEventListener('pointerup', drop);
                     mini.addEventListener('pointercancel', () => { drag = null; });
                 }
             }
-            $('tSave').onclick = () => {
-                if (level !== 'deep') {
+            const sv = $('tSave');
+            if (sv)
+                sv.onclick = () => {
                     const nf = $('tForm').value, nfa = $('tFormAtt').value, nd = $('tDoc').value;
                     const docChanged = nd !== tt.doctrine;
                     if (nf !== tt.formation) {
@@ -218,33 +296,19 @@ register('tactics', (c) => {
                     tt.formationAtt = nfa;
                     tt.doctrine = nd;
                     if (level === 'easy')
-                        tt.tactic = { ...DOCTRINES[nd].tactic, compact: +$('tCompact').value };
+                        tt.tactic = { ...DOCTRINES[nd].tactic, compact: +(segVal(root, 'compact') || 1) };
                     else {
                         if (docChanged)
                             tt.tactic = { ...DOCTRINES[nd].tactic };
-                        for (const s of document.querySelectorAll('.tk'))
-                            tt.tactic[s.dataset.k] = +s.value;
+                        for (const kk of [...INSTR, 'trap']) {
+                            const v = segVal(root, kk);
+                            if (v !== '')
+                                tt.tactic[kk] = +v;
+                        }
                     }
-                }
-                else {
-                    const du = {};
-                    for (const s of document.querySelectorAll('.du')) {
-                        if (s.value === '')
-                            continue;
-                        du[s.dataset.n] = du[s.dataset.n] || {};
-                        du[s.dataset.n][s.dataset.k] = +s.value;
-                    }
-                    tt.duties = du;
-                    const rl = [...document.querySelectorAll('.rl:checked')].map((x) => x.value);
-                    if (rl.length > RULES_MAX) {
-                        toast(t('tactics.rules.max', { n: RULES_MAX }), 'err');
-                        return;
-                    }
-                    tt.rules = rl;
-                }
-                save();
-                toast(t('tactics.saved'), 'ok');
-                go('tactics', { ...c }, false);
-            };
+                    save();
+                    toast(t('tactics.saved'), 'ok');
+                    go('tactics', { ...c }, false);
+                };
         } };
 });

@@ -6,6 +6,8 @@ export interface Club {
   name: string; short: string; city: string; stadium: string; color: string; color2: string;
   gg: number; // kadro tabani (kadro uretiminde)
   createdAt: number;
+  crest?: { shape: number; pat: number }; // arma bicimi ve deseni (yoksa addan turetilir)
+  kit?: { pat: number }; // forma deseni
 }
 export interface RosterPlayer {
   id: string; num: number; name: string; natPos: Pos; gg: number; age: number; traits: string[]; fatigue: number;
@@ -26,7 +28,7 @@ export interface TeamSetup {
   lineup?: string[]; // 11 futbolcu id'si, slot sirasinda
   duties: Record<string, Duty>; rules: string[]; shapeDef?: Shape; shapeAtt?: Shape; rotations?: string[][];
 }
-export interface LeagueTeam { name: string; short: string; color: string; color2: string; formation: Formation; doctrine: Doctrine; gg: number; me?: boolean; roster?: RosterPlayer[]; fm?: number; style?: 'seller' | 'balanced' | 'ambitious';
+export interface LeagueTeam { name: string; short: string; color: string; color2: string; crest?: { shape: number; pat: number }; kit?: { pat: number }; formation: Formation; doctrine: Doctrine; gg: number; me?: boolean; roster?: RosterPlayer[]; fm?: number; style?: 'seller' | 'balanced' | 'ambitious';
   goal?: 'title' | 'top' | 'mid' | 'stay'; stad?: number; acad?: number; staffLv?: number; ticket?: number; tm?: number; tb?: number; lastAtt?: number; bidW?: string }
 export interface TableRow { p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number }
 export interface LeagueResult { week: number; a: number; b: number; ga_: number; gb_: number }

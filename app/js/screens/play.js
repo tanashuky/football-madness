@@ -1,11 +1,11 @@
-// Mac akisi: oda -> (anlik simulasyon | mac ekrani) -> sonuc isleme (Elo / lig / odul) -> rapor. Tekrar kaydi localStorage'da.
+// Mac akisi: oda -> (anlik simulasyon | mac ekrani) -> sonuc isleme (lig / kupa / odul) -> rapor. Tekrar kaydi localStorage'da.
 import { P, replayOf, setControl, simulate, step, validateTeam, verifyReplay } from '../engine.js';
 import { store, save } from '../core/store.js';
 import { go, render } from '../core/router.js';
 import { toast } from '../core/ui.js';
 import { t } from '../core/i18n.js';
 import * as sim from '../match/sim.js';
-import { buildReport, mmElo } from '../model/report.js';
+import { buildReport } from '../model/report.js';
 import { applyMyResult } from '../model/career.js';
 import { applyCupResult } from '../model/cup.js';
 import { afterWeek, applyCards, fixLineup, injure } from '../model/manage.js';
@@ -111,11 +111,9 @@ export function watchLastReplay() {
 function afterMatch(c, rep) {
     const db = store.db;
     if (c.kind === 'mm') {
-        const d = mmElo(db.mm.elo, c.diff, rep.result);
-        db.mm.elo += d;
+        // Mac Modu'nda bilgisayara karsi Elo degismez ve gosterilmez (kayittaki deger online tek maclar icin saklanir)
         db.mm.played++;
-        rep.elo = d;
-        db.mm.last = `${rep.teams[0].short} ${rep.goals[0]}–${rep.goals[1]} ${rep.teams[1].short} (${d >= 0 ? '+' : ''}${d})`;
+        db.mm.last = `${rep.teams[0].short} ${rep.goals[0]}–${rep.goals[1]} ${rep.teams[1].short}`;
     }
     else if (db.career) {
         const k = db.career;

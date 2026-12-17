@@ -1,17 +1,22 @@
-// Ekran yonlendirme: ad + baglam (ctx) yigini. go() iter, back() doner; tarayici/telefon geri tusu popstate ile yigina baglidir.
-// Her ekran bir fonksiyondur: ctx -> View. render() kabugu (baslik, govde, sekmeler, alt cubuk) doldurur ve after() ile olaylari baglar.
+// Ekran yonlendirme: ad + baglam (ctx). go() gecer, back() mantiksal ust ekrana doner; tarayici/telefon geri tusu popstate ile baglidir.
+// Her ekran bir fonksiyondur: ctx -> View. render() kabugu doldurur: sol gezinme seridi (tabs), ust serit (baslik, ikinci seviye
+// sekmeler = subs, gostergeler = chips), govde (yan yana panolar) ve sag alttaki ana dugme (foot); after() ile olaylar baglanir.
 import { Raw, $, html } from './html.js';
 import { onLang } from './i18n.js';
 const SCREENS = {};
 // Gezinme modeli: gecmis yigini yok. Her ekranin mantiksal bir "ust" ekrani vardir (parentOf); Geri her zaman oraya gider.
-// Boylece ayni iki ekran arasinda gidip geldikce yigin buyumez, oynanmis macin odasina geri donulmez, dongu olusmaz.
-// Yan ekranlar (Ayarlar, Profil, Oduller, Gorevler, Premium) nereden acildiysa oraya doner (R.ret).
-export const R = { screen: '', ctx: {}, ret: null, guard: null, key: '' };
-const SIDE = new Set(['settings', 'profile', 'rewards', 'missions', 'premium']);
+// Yan ekranlar (Ayarlar, Profil, Oduller, Gorevler, Premium, Muze) nereden acildiysa oraya doner (R.ret).
+export const R = { screen: '', ctx: {}, ret: null, guard: null, key: '',
+    chips: null };
+const SIDE = new Set(['settings', 'profile', 'rewards', 'missions', 'premium', 'museum']);
 export function register(name, s) { SCREENS[name] = s; }
 export function parentOf(s = R.screen, c = R.ctx) {
-    if (s === 'login' || s === 'setup' || s === 'home' || !s)
+    if (s === 'login' || s === 'home' || !s)
         return null;
+    if (s === 'setup')
+        return c && c.edit ? { s: 'profile', c: {} } : null;
+    if (s === 'museum')
+        return R.ret && R.ret.s !== 'museum' ? R.ret : { s: 'profile', c: {} };
     if (SIDE.has(s))
         return R.ret || { s: 'home', c: {} };
     if (s === 'squad' || s === 'tactics')
@@ -19,12 +24,10 @@ export function parentOf(s = R.screen, c = R.ctx) {
     if (s === 'player')
         return { s: 'career', c: { tab: 'renew' } };
     if (s === 'room')
-        return c.kind === 'mm' ? { s: 'mm', c: { mine: c.mine, diff: c.diff, minutes: c.minutes } } : { s: 'career', c: { tab: 'match' } };
-    if (s === 'mm')
-        return c && c.mine ? { s: 'mm', c: { diff: c.diff, minutes: c.minutes } } : { s: 'home', c: {} };
+        return c.kind === 'mm' ? { s: 'mm', c: { mine: c.mine, opp: c.tpl, diff: c.diff, minutes: c.minutes } } : { s: 'career', c: { tab: 'match' } };
     if (s === 'report')
         return c && c.rep && c.rep.kind === 'career' ? { s: 'career', c: { tab: 'match' } } : { s: 'home', c: {} };
-    return { s: 'home', c: {} }; // career, careerNew
+    return { s: 'home', c: {} }; // career, careerNew, mm
 }
 let armed = false; // tarayici gecmisinde tek nobetci kayit: telefonun geri tusu "ust ekran" olarak calisir
 function arm() { if (armed)
@@ -57,37 +60,82 @@ window.addEventListener('popstate', () => {
     if (R.guard && R.guard()) {
         arm();
         return;
-    } // mac ya da pencere acik: geri tusu onu kapatir
+    } // mac, pencere ya da yan pano acik: geri tusu onu kapatir
     const p = parentOf();
     if (p)
-        go(p.s, p.c); // go() ust ekrani olan ekranda nobetciyi yeniler; kok ekranda (ana menu) yenilemez: bir sonraki geri uygulamadan cikar
+        go(p.s, p.c); // kok ekranda (ana menu) bir sonraki geri uygulamadan cikar
 });
 onLang(() => render());
+const SCROLLERS = '.pane, .tblwrap, .scroll';
+let token = 0;
 export function render() {
     const sc = SCREENS[R.screen];
     if (!sc)
         return;
+    const mine = ++token;
     const v = sc(R.ctx);
+    if (mine !== token)
+        return; // ekran, cizim sirasinda baska ekrana yonlendirdi (ic ice render): eski gorunum yazilmaz
     const app = $('app');
-    document.body.className = document.body.className.replace(/\bscr-\S+/g, '').trim();
-    document.body.classList.add('scr-' + R.screen);
-    document.body.classList.toggle('bare', !!v.bare);
+    const B = document.body;
+    B.className = B.className.replace(/\bscr-\S+/g, '').trim();
+    B.classList.add('scr-' + R.screen);
+    B.classList.toggle('bare', !!v.bare);
     if (v.cls)
-        document.body.classList.add(v.cls);
+        for (const c of v.cls.split(' '))
+            if (c)
+                B.classList.add('scr-' + c);
+    const hasTabs = !!(v.tabs && v.tabs.length);
+    // sol serit
+    const tabs = $('aTabs');
+    if (hasTabs) {
+        tabs.hidden = false;
+        tabs.innerHTML = String(html `<button class="rhome" data-home="1" aria-label="Ana menü"></button><div class="rtabs">${v.tabs.map((tb) => html `<button data-tab="${tb.id}" aria-selected="${tb.on ? 'true' : 'false'}"><span>${tb.label}</span>${tb.badge ? html `<i class="badge">${tb.badge}</i>` : ''}</button>`)}</div>`);
+        tabs.onclick = (e) => { const b = e.target.closest('button'); if (!b)
+            return; if (b.dataset.home)
+            home();
+        else if (v.onTab)
+            v.onTab(b.dataset.tab); };
+    }
+    else {
+        tabs.hidden = true;
+        tabs.innerHTML = '';
+    }
+    app.classList.toggle('hasTabs', hasTabs);
+    // ust serit: geri, baslik, ikinci seviye sekmeler, gostergeler
     const title = $('aTitle');
     if (v.title instanceof Raw)
         title.innerHTML = v.title.s;
     else
         title.textContent = v.title || '';
-    const bk = $('aBack');
-    bk.hidden = !parentOf();
-    // ayni ekran (ve ayni sekme) yeniden cizilirken kaydirma konumu korunur; ekran degisince basa doner
-    const key = R.screen + '|' + (R.ctx && R.ctx.tab || '') + '|' + (R.ctx && R.ctx.level || '') + '|' + (R.screen === 'mm' && R.ctx.mine || '');
+    title.hidden = !v.title;
+    $('aBack').hidden = v.back === false || !parentOf();
+    const subs = $('aSubs');
+    if (v.subs && v.subs.length) {
+        subs.hidden = false;
+        subs.innerHTML = String(html `${v.subs.map((tb) => html `<button role="tab" data-sub="${tb.id}" aria-pressed="${tb.on ? 'true' : 'false'}">${tb.label}${tb.badge ? html `<i class="badge">${tb.badge}</i>` : ''}</button>`)}`);
+        subs.onclick = (e) => { const b = e.target.closest('button'); if (b && v.onSub)
+            v.onSub(b.dataset.sub); };
+        const on = subs.querySelector('[aria-pressed="true"]');
+        if (on && subs.scrollWidth > subs.clientWidth)
+            subs.scrollLeft = Math.max(0, on.offsetLeft - 24);
+    }
+    else {
+        subs.hidden = true;
+        subs.innerHTML = '';
+    }
+    $('aChips').innerHTML = String(v.chips !== undefined ? v.chips : R.chips ? R.chips(R.screen, hasTabs) : '');
+    // govde: ayni ekran (ve ayni sekme) yeniden cizilirken panolarin kaydirma konumu korunur; ekran degisince basa doner
+    const key = R.screen + '|' + (R.ctx && R.ctx.tab || '') + '|' + (R.ctx && R.ctx.sub || '') + '|' + (R.ctx && R.ctx.level || '') + '|' + (R.ctx && R.ctx.id || '');
     const body = $('aBody');
-    const keep = key === R.key ? body.scrollTop : 0;
+    const keep = key === R.key ? [...body.querySelectorAll(SCROLLERS)].map((e) => [e.scrollTop, e.scrollLeft]) : null;
     R.key = key;
     body.innerHTML = String(v.html);
-    body.scrollTop = keep;
+    if (keep) {
+        const now = [...body.querySelectorAll(SCROLLERS)];
+        if (now.length === keep.length)
+            now.forEach((e, i) => { e.scrollTop = keep[i][0]; e.scrollLeft = keep[i][1]; });
+    }
     const foot = $('aFoot');
     if (v.foot) {
         foot.hidden = false;
@@ -97,18 +145,7 @@ export function render() {
         foot.hidden = true;
         foot.innerHTML = '';
     }
-    const tabs = $('aTabs');
-    if (v.tabs && v.tabs.length) {
-        tabs.hidden = false;
-        tabs.innerHTML = String(html `${v.tabs.map((tb) => html `<button data-tab="${tb.id}" aria-selected="${tb.on ? 'true' : 'false'}">${tb.label}</button>`)}`);
-        tabs.onclick = (e) => { const b = e.target.closest('button'); if (b && v.onTab)
-            v.onTab(b.dataset.tab); };
-    }
-    else {
-        tabs.hidden = true;
-        tabs.innerHTML = '';
-    }
-    app.classList.toggle('hasTabs', !!(v.tabs && v.tabs.length));
+    B.classList.toggle('hasFoot', !!v.foot);
     if (v.after)
         v.after(body);
 }
@@ -117,6 +154,8 @@ export function bindNav(root) {
     root.addEventListener('click', (e) => {
         const b = e.target.closest('[data-go]');
         if (!b || !b.dataset.go)
+            return;
+        if (b.disabled)
             return;
         e.preventDefault();
         let ctx = {};

@@ -42,3 +42,51 @@ export function botBrain(t, doctrine, diff) {
     return t;
 }
 export const tplById = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
+// ---- Mac Modu: takimlar guc seviyesiyle secilir (yildiz + hat gucleri); takima bagli hazir taktik yoktur ----
+// Yildiz -> kadro tabani (GG): 2,5 -> 57 · 3 -> 60 · 3,5 -> 63 · 4 -> 66 · 4,5 -> 69. lines = [hucum, orta saha, savunma] sapmasi.
+// (Oneri degerler; Metrik sekmesiyle birlikte kesinlesecek. Kariyer ligindeki bot gucleri TEMPLATES.gg'den gelir, buradan etkilenmez.)
+export const MM_LEVEL = {
+    kale: { stars: 2.5, gg: 57, lines: [-3, -1, 4] }, simsek: { stars: 3, gg: 60, lines: [3, -2, -1] }, liman: { stars: 3, gg: 60, lines: [2, -2, 1] },
+    anadolu: { stars: 3.5, gg: 63, lines: [0, 0, 0] }, ruzgar: { stars: 3.5, gg: 63, lines: [3, 0, -3] }, kartal: { stars: 4, gg: 66, lines: [3, 1, -3] },
+    bogaz: { stars: 4, gg: 66, lines: [1, 2, -2] }, yildiz: { stars: 4.5, gg: 69, lines: [0, 3, -2] },
+};
+// secim ekranindaki sira: zayiftan gucluye
+export const MM_ORDER = ['kale', 'simsek', 'liman', 'anadolu', 'ruzgar', 'kartal', 'bogaz', 'yildiz'];
+const lineOf = (pos) => (pos === 'ST' || pos === 'W' ? 0 : pos === 'CM' || pos === 'DM' ? 1 : 2);
+// Mac Modu takimi: kadro guc seviyesinden uretilir; dizilis ve oyun anlayisi disaridan verilir (kullanici mac odasinda secer).
+// Rakipte zorluk yalniz yapay zekayi etkiler; kadro gucu gosterilen seviyeyle ayni kalir.
+export function mmTeamIn(id, o = {}) {
+    const tpl = tplById(id);
+    const lv = MM_LEVEL[tpl.id] || { stars: 3, gg: 60, lines: [0, 0, 0] };
+    const formation = o.formation || (o.user ? '4-3-3' : tpl.formation), doctrine = o.doctrine || (o.user ? 'balanced' : tpl.doctrine);
+    const t = mkSquad({ name: tpl.name, short: tpl.short, color: tpl.color, color2: tpl.color2, formation }, lv.gg, o.names || NAMES_B);
+    for (const p of [...t.players, ...(t.bench || [])])
+        p.gg = Math.max(30, Math.min(99, p.gg + lv.lines[lineOf(p.pos)]));
+    const out = botBrain(t, doctrine, o.user ? 3 : o.diff ?? 2);
+    if (o.user) {
+        delete out.ai;
+        out.rules = [];
+        out.think = 0;
+        out.U = 60;
+        out.T = 60;
+        out.F = 60;
+        out.M = 70;
+    }
+    return out;
+}
+// secim ekrani icin: genel guc ve uc hat gucu (ilk 11, 4-3-3 dizilisinde)
+export function mmStrength(id) {
+    const tpl = tplById(id);
+    const lv = MM_LEVEL[tpl.id] || { stars: 3, gg: 60, lines: [0, 0, 0] };
+    const t = mkSquad({ name: tpl.name, short: tpl.short, color: tpl.color, color2: tpl.color2, formation: '4-3-3' }, lv.gg, NAMES_B);
+    const sum = [0, 0, 0], cnt = [0, 0, 0];
+    let all = 0;
+    for (const p of t.players) {
+        const i = lineOf(p.pos);
+        const g = p.gg + lv.lines[i];
+        sum[i] += g;
+        cnt[i]++;
+        all += g;
+    }
+    return { stars: lv.stars, gg: Math.round(all / t.players.length), lines: [0, 1, 2].map((i) => Math.round(sum[i] / Math.max(1, cnt[i]))) };
+}

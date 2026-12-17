@@ -1,9 +1,10 @@
-// Kadro yenileme sekmesi: transfer donemi seridi, Havuz (siralanabilir tablo + filtre) · Teklifler · Satis · Scout · Altyapi; futbolcu sayfasi ve kiyaslama.
+// Transfer sekmesi: Havuz (siralanabilir tablo + yandan acilan filtre) · Teklifler · Satis · Scout · Altyapi; futbolcu sayfasi ve kiyaslama.
+// Ikinci seviye sekmeler ust seritte; transfer donemi acikken ustte ince bir serit, kapaliyken tablo basliginda etiket.
 import { $, html, raw } from '../core/html.js';
 import { t, money } from '../core/i18n.js';
 import { go, register, render } from '../core/router.js';
 import { store, save } from '../core/store.js';
-import { card, confirmBox, muted, sel, tag, toast } from '../core/ui.js';
+import { card, chk, confirmBox, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
 import { FREE_WAGE } from '../model/manage.js';
 import { ROSTER_MAX, SCOUTS, fmtLeft, marketValue, overpaid, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
 import { acceptBid, acceptCounter, buyNow, canDeal, declineBid, findMarket, listPlayer, market, nextWeek, offerOf, promoteYouth, quickSell, sendOffer, skipWindow, unlist, withdrawOffer } from '../model/transfer.js';
@@ -35,17 +36,22 @@ function table(id, cols, rows, src) {
     const c = COLS[s.k] || COLS.gg;
     const sorted = [...rows].sort((a, b) => { const x = c.get(a), y = c.get(b); return (typeof x === 'string' ? x.localeCompare(y) : x - y) * s.d; });
     return html `<div class="tblwrap"><table class="grid" data-tbl="${id}"><thead><tr>${cols.map((k) => html `<th class="${COLS[k].num ? 'n' : ''} ${COLS[k].wide ? 'w' : ''}"><button data-sort="${k}">${t(COLS[k].label)}${s.k === k ? (s.d < 0 ? ' ▾' : ' ▴') : ''}</button></th>`)}</tr></thead>
-    <tbody>${sorted.map((r) => html `<tr data-go="player" data-ctx='${JSON.stringify({ id: r.p.id, src })}'>${cols.map((k) => html `<td class="${COLS[k].num ? 'n' : ''} ${COLS[k].wide ? 'w' : ''}">${COLS[k].show(r)}</td>`)}</tr>`)}</tbody></table></div>${rows.length ? '' : muted(t('pool.nomatch'))}`;
+    <tbody>${sorted.map((r) => html `<tr data-go="player" data-ctx='${JSON.stringify({ id: r.p.id, src })}'>${cols.map((k) => html `<td class="${COLS[k].num ? 'n' : ''} ${COLS[k].wide ? 'w' : ''}">${COLS[k].show(r)}</td>`)}</tr>`)}</tbody></table>${rows.length ? '' : html `<p class="empty" style="padding:10px 14px">${t('pool.nomatch')}</p>`}</div>`;
 }
 const winLabel = (k) => k.tw.open ? (k.tw.closing ? t('tw.closing') : t('tw.open', { kind: t('tw.' + k.tw.kind), w: k.tw.week, n: k.tw.weeks })) : t('tw.closed');
-// transfer donemi seridi (Mac ve Kadro yenileme sekmelerinde)
-export function windowBar(k) {
+// transfer donemi: Mac sekmesinde sagdaki kart + ana dugme; Transfer sekmesinde ustte ince serit
+const twNextLabel = (k) => (k.tw.closing ? t('tw.finish') : k.tw.week >= k.tw.weeks ? t('tw.toClosing') : t('tw.next'));
+const twCounts = (k) => { const tw = k.tw; const pend = tw.offers.filter((o) => o.state === 'pending').length, wait = tw.offers.filter((o) => o.state === 'counter').length + tw.listings.filter((l) => !!l.offer).length; return [pend ? t('tw.pending', { n: pend }) : '', wait ? t('tw.waiting', { n: wait }) : ''].filter(Boolean).join(' · '); };
+export function windowCard(k) {
     const tw = k.tw;
-    const pend = tw.offers.filter((o) => o.state === 'pending').length, wait = tw.offers.filter((o) => o.state === 'counter').length + tw.listings.filter((l) => !!l.offer).length;
-    if (!tw.open)
-        return html `<section class="card twbar closed"><b>${t('tw.closed')}</b><span class="muted small">${t('tw.closed.desc')}</span></section>`;
-    return html `<section class="card twbar hero"><div><b>${winLabel(k)}</b><br><span class="muted small">${tw.closing ? t('tw.closing.desc') : t('tw.desc')}${pend ? ' · ' + t('tw.pending', { n: pend }) : ''}${wait ? ' · ' + t('tw.waiting', { n: wait }) : ''}</span></div>
-    <div class="row">${tw.closing ? html `<button class="btn prim sm" id="twNext">${t('tw.finish')}</button>` : html `<button class="btn prim sm" id="twNext">${tw.week >= tw.weeks ? t('tw.toClosing') : t('tw.next')}</button><button class="btn sm ghost" id="twSkip">${t('tw.skip')}</button>`}</div></section>`;
+    return { card: html `<section class="card hero nextc col grow"><span class="lab">${t('tw.name')}${infoBtn(t('tw.name'), tw.closing ? t('tw.closing.desc') : t('tw.desc'))}</span><div class="fxt"><span>${tw.closing ? t('tw.closing.short') : `${t('tw.' + tw.kind)} · ${t('tw.weekof', { w: tw.week, n: tw.weeks })}`}</span></div><span class="muted small">${twCounts(k)}</span>
+      ${tw.closing ? '' : html `<div class="end" style="padding-top:10px"><button class="btn ghost sm wide" id="twSkip">${t('tw.skip')}</button></div>`}</section>`,
+        foot: html `<button class="btn prim" id="twNext">${twNextLabel(k)}</button>` };
+}
+function windowLine(k) {
+    const tw = k.tw;
+    return html `<div class="twline"><b>${tw.closing ? t('tw.closing.short') : `${t('tw.' + tw.kind)} · ${t('tw.weekof', { w: tw.week, n: tw.weeks })}`}</b>${infoBtn(t('tw.name'), tw.closing ? t('tw.closing.desc') : t('tw.desc'))}<span>${twCounts(k)}</span>
+    ${tw.closing ? '' : html `<button class="btn sm ghost" id="twSkip">${t('tw.skip')}</button>`}<button class="btn sm soft" id="twNext">${twNextLabel(k)}</button></div>`;
 }
 export function bindWindowBar(k) {
     const say = (r) => { save(); toast(r === 'closed' ? t('tw.done') : r === 'closing' ? t('tw.closing') : t('tw.week', { w: k.tw.week }), 'ok'); render(); };
@@ -58,51 +64,74 @@ export function bindWindowBar(k) {
             say(skipWindow(k)); };
 }
 const left = (until) => fmtLeft(until - Date.now());
-export function renewTab(k) {
+const poolRows = (k) => {
     const f = V.f;
+    const all = market(k);
+    const rows = all.filter((m) => (!f.pos || m.p.natPos === f.pos) && (!f.st || (f.st === 'free' ? m.ti < 0 : !!m.listed)) && m.p.gg >= f.ggMin && m.p.gg <= f.ggMax && m.p.age <= f.ageMax && (!f.trait || m.p.traits.length > 0) && (!f.budget || (m.ask ?? marketValue(m.p)) <= k.fm))
+        .map((m) => { const o = offerOf(k, m.p.id); return { p: m.p, price: m.ask, club: m.club, note: o ? html ` ${tag(t('offer.' + o.state), o.state === 'counter' ? 'y' : '')}` : '' }; });
+    return { rows, all: all.length };
+};
+const activeFilters = () => { const f = V.f; return (f.pos ? 1 : 0) + (f.st ? 1 : 0) + (f.ggMin > 0 ? 1 : 0) + (f.ggMax < 99 ? 1 : 0) + (f.ageMax < 99 ? 1 : 0) + (f.trait ? 1 : 0) + (f.budget ? 1 : 0); };
+const countText = (n, all) => (n === all ? t('pool.count.all', { n }) : t('pool.count', { n, all }));
+// filtre: yandan acilan panoda; secim aninda tabloya yansir
+function openFilter(k) {
+    const f = V.f;
+    const opt = (vals, cur, any, lab) => vals.map((v) => html `<option value="${v}" ${v === cur ? raw('selected') : ''}>${v === any ? t('flt.any') : lab(v)}</option>`);
+    const body = html `<div class="filters">
+      <label>${t('col.pos')}<select data-f="pos"><option value="">${t('flt.any')}</option>${POS_ORDER.map((x) => html `<option value="${x}" ${f.pos === x ? raw('selected') : ''}>${t('pos.' + x)}</option>`)}</select></label>
+      <label>${t('flt.st')}<select data-f="st">${[['', t('flt.any')], ['sale', t('flt.sale')], ['free', t('pool.free')]].map(([v, l]) => html `<option value="${v}" ${f.st === v ? raw('selected') : ''}>${l}</option>`)}</select></label>
+      <label>${t('flt.age')}<select data-f="ageMax">${opt([99, 21, 24, 27, 30], f.ageMax, 99, (v) => '≤' + v)}</select></label>
+      <label>${t('flt.ggMin')}<select data-f="ggMin">${opt([0, 45, 50, 55, 60, 65, 70, 75, 80], f.ggMin, 0, (v) => v + '+')}</select></label>
+      <label>${t('flt.ggMax')}<select data-f="ggMax">${opt([99, 80, 75, 70, 65, 60, 55], f.ggMax, 99, (v) => '≤' + v)}</select></label><span></span>
+      ${chk('', t('flt.trait'), f.trait, 'data-f="trait"')}${chk('', t('flt.budget', { fm: money(k.fm) }), f.budget, 'data-f="budget"')}</div>`;
+    openSheet(t('flt.title'), body, (root, close) => {
+        const show = root.querySelector('#fShow');
+        const upd = () => { show.textContent = t('flt.show', { n: poolRows(k).rows.length }); };
+        for (const el of root.querySelectorAll('[data-f]'))
+            el.onchange = () => { const key = el.dataset.f; V.f[key] = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : key === 'pos' || key === 'st' ? el.value : +el.value; render(); upd(); };
+        root.querySelector('#fClear').onclick = () => { V.f = { pos: '', st: '', ggMin: 0, ggMax: 99, ageMax: 99, trait: false, budget: false }; render(); close(); openFilter(k); };
+        show.onclick = close;
+        upd();
+    }, html `<button class="btn ghost" id="fClear" style="flex:0 0 auto">${t('flt.clear')}</button><button class="btn prim" id="fShow"></button>`);
+}
+export function renewView(k) {
     const tw = k.tw;
+    const open = tw.open;
     const nOff = tw.offers.length + tw.listings.filter((l) => !!l.offer).length;
-    const subs = [['pool', t('mng.pool')], ['offers', `${t('tw.offers')}${nOff ? ` (${nOff})` : ''}`], ['sell', t('mng.sellTitle')], ['scout', t('renew.scout')], ['youth', `${t('renew.academy')}${k.youth.length ? ` (${k.youth.length})` : ''}`]];
+    const subs = [['pool', t('mng.pool.short'), 0], ['offers', t('tw.offers'), nOff], ['sell', t('mng.sellTitle'), 0], ['scout', t('renew.scout'), k.scout.found ? 1 : 0], ['youth', t('renew.academy'), k.youth.length]].map(([id, label, badge]) => ({ id, label, on: V.sub === id, badge: badge || undefined }));
+    const closedTag = open ? '' : html `<span class="tag">${t('tw.closed.short')}${infoBtn(t('tw.name'), t('tw.closed.desc'))}</span>`;
+    const wrap = (inner) => html `<div class="lay tview ${open ? '' : 'one'}">${open ? windowLine(k) : ''}${inner}</div>`;
     let body;
     if (V.sub === 'pool') {
-        const all = market(k);
-        const rows = all.filter((m) => (!f.pos || m.p.natPos === f.pos) && (!f.st || (f.st === 'free' ? m.ti < 0 : !!m.listed)) && m.p.gg >= f.ggMin && m.p.gg <= f.ggMax && m.p.age <= f.ageMax && (!f.trait || m.p.traits.length > 0) && (!f.budget || (m.ask ?? marketValue(m.p)) <= k.fm))
-            .map((m) => { const o = offerOf(k, m.p.id); return { p: m.p, price: m.ask, club: m.club, note: o ? html ` ${tag(t('offer.' + o.state), o.state === 'counter' ? 'y' : '')}` : '' }; });
-        const opt = (vals, cur, any, lab) => vals.map((v) => html `<option value="${v}" ${v === cur ? raw('selected') : ''}>${v === any ? t('flt.any') : lab(v)}</option>`);
-        body = html `<div class="filters">
-        <label>${t('col.pos')}<select data-f="pos"><option value="">${t('flt.any')}</option>${POS_ORDER.map((x) => html `<option value="${x}" ${f.pos === x ? raw('selected') : ''}>${t('pos.' + x)}</option>`)}</select></label>
-        <label>${t('flt.st')}<select data-f="st">${[['', t('flt.any')], ['sale', t('flt.sale')], ['free', t('pool.free')]].map(([v, l]) => html `<option value="${v}" ${f.st === v ? raw('selected') : ''}>${l}</option>`)}</select></label>
-        <label>${t('flt.ggMin')}<select data-f="ggMin">${opt([0, 45, 50, 55, 60, 65, 70, 75, 80], f.ggMin, 0, (v) => v + '+')}</select></label>
-        <label>${t('flt.ggMax')}<select data-f="ggMax">${opt([99, 80, 75, 70, 65, 60, 55], f.ggMax, 99, (v) => '≤' + v)}</select></label>
-        <label>${t('flt.age')}<select data-f="ageMax">${opt([99, 21, 24, 27, 30], f.ageMax, 99, (v) => '≤' + v)}</select></label>
-        <label class="chk"><input type="checkbox" data-f="trait" ${f.trait ? raw('checked') : ''}> ${t('flt.trait')}</label>
-        <label class="chk"><input type="checkbox" data-f="budget" ${f.budget ? raw('checked') : ''}> ${t('flt.budget', { fm: money(k.fm) })}</label></div>
-      ${table('pool', ['name', 'pos', 'gg', 'age', 'club', 'price', 'value', 'wage', 'trait'], rows, 'pool')}${muted(t('pool.count', { n: rows.length, all: all.length }))}`;
-    }
-    else if (V.sub === 'offers') {
-        const mine = tw.offers.map((o) => html `<div class="li static"><div><div class="nm">${o.name} <small class="muted">${money(o.amount)}</small>${o.loan ? html ` ${tag(t('loan.tag'), 'o')}` : ''}</div><div class="sub">${t('offer.' + o.state)}${o.state === 'counter' ? ': ' + money(o.counter || 0) : ''}${(o.state === 'rejected' || o.why === 'wantclause') && o.why ? ' · ' + t('why.' + o.why) : ''}</div></div><div class="acts">${o.state === 'counter' ? html `<button class="btn sm prim" data-cacc="${o.id}">${t('offer.accept')}</button>` : ''}${o.state === 'pending' || o.state === 'counter' ? html `<button class="btn sm ghost" data-owd="${o.id}">${o.state === 'counter' ? t('offer.decline') : t('offer.withdraw')}</button>` : ''}</div></div>`);
-        const bids = tw.listings.map((l) => { const p = k.roster.find((x) => x.id === l.id); if (!p)
-            return html ``; return html `<div class="li static"><div><div class="nm">${p.name} <small class="muted">${l.loan ? t('loan.listed') + ' ' + money(l.ask) : l.ask > 0 ? t('list.ask') + ' ' + money(l.ask) : t('list.unlisted')}</small></div><div class="sub">${l.offer ? t('list.bid', { club: l.offer.club, fm: money(l.offer.amount) }) : t('list.wait')}</div></div><div class="acts">${l.offer ? html `<button class="btn sm prim" data-bacc="${l.id}">${t('offer.accept')}</button><button class="btn sm ghost" data-bdec="${l.id}">${t('offer.decline')}</button>` : html `<button class="btn sm ghost" data-unl="${l.id}">${t('list.remove')}</button>`}</div></div>`; });
-        body = html `<label class="chk row"><input type="checkbox" id="noBids" ${k.noBids ? raw('checked') : ''}> ${t('bid.auto.team')}</label>${card(t('tw.myoffers'), mine.length ? html `<div class="list compact">${mine}</div>` : muted(t('tw.myoffers.none')))}${card(t('tw.mylist'), bids.length ? html `<div class="list compact">${bids}</div>` : muted(t('tw.mylist.none')))}`;
+        const { rows, all } = poolRows(k);
+        const nf = activeFilters();
+        body = wrap(html `<div class="tcard"><div class="thead"><span class="tcount">${countText(rows.length, all)}</span><span class="sp"></span>${k.news.length ? html `<button class="btn sm ghost" id="tNews">${t('mng.news.short')}</button>` : ''}${closedTag}<button class="btn sm fbtn" id="tFilter"><i class="ic"></i>${t('flt.title')}${nf ? html `<i class="badge">${nf}</i>` : ''}</button></div>
+      ${table('pool', ['name', 'pos', 'gg', 'age', 'club', 'price', 'value', 'wage', 'trait'], rows, 'pool')}</div>`);
     }
     else if (V.sub === 'sell') {
         const rows = k.roster.map((p) => { const l = tw.listings.find((x) => x.id === p.id); return { p, note: l ? html ` ${tag(t('list.listed'), 'y')}` : '' }; });
-        body = html `${muted(t('sell.desc'))}${table('sell', ['name', 'pos', 'gg', 'age', 'value', 'wage', 'end', 'trait', 'fat'], rows, 'squad')}`;
+        body = wrap(html `<div class="tcard"><div class="thead"><span class="tcount">${t('pool.count.all', { n: rows.length })}</span>${infoBtn(t('mng.sellTitle'), t('sell.desc'))}<span class="sp"></span>${closedTag}</div>
+      ${table('sell', ['name', 'pos', 'gg', 'age', 'value', 'wage', 'end', 'trait', 'fat'], rows, 'squad')}</div>`);
+    }
+    else if (V.sub === 'offers') {
+        const mine = tw.offers.map((o) => html `<div class="li static"><div><div class="nm">${o.name} <small class="muted">${money(o.amount)}</small>${o.loan ? html ` ${tag(t('loan.tag'), 'o')}` : ''}</div><div class="sub">${t('offer.' + o.state)}${o.state === 'counter' ? ': ' + money(o.counter || 0) : ''}${(o.state === 'rejected' || o.why === 'wantclause') && o.why ? ' · ' + t('why.' + o.why) : ''}</div></div><div class="acts">${o.state === 'counter' ? html `<button class="btn sm soft" data-cacc="${o.id}">${t('offer.accept')}</button>` : ''}${o.state === 'pending' || o.state === 'counter' ? html `<button class="btn sm ghost" data-owd="${o.id}">${o.state === 'counter' ? t('offer.decline') : t('offer.withdraw')}</button>` : ''}</div></div>`);
+        const bids = tw.listings.map((l) => { const p = k.roster.find((x) => x.id === l.id); if (!p)
+            return html ``; return html `<div class="li static"><div><div class="nm">${p.name} <small class="muted">${l.loan ? t('loan.listed') + ' ' + money(l.ask) : l.ask > 0 ? t('list.ask') + ' ' + money(l.ask) : t('list.unlisted')}</small></div><div class="sub">${l.offer ? t('list.bid', { club: l.offer.club, fm: money(l.offer.amount) }) : t('list.wait')}</div></div><div class="acts">${l.offer ? html `<button class="btn sm soft" data-bacc="${l.id}">${t('offer.accept')}</button><button class="btn sm ghost" data-bdec="${l.id}">${t('offer.decline')}</button>` : html `<button class="btn sm ghost" data-unl="${l.id}">${t('list.remove')}</button>`}</div></div>`; });
+        body = html `<div class="lay tview ${open ? '' : 'one'}">${open ? windowLine(k) : ''}${lay('c2', pane('', card(t('tw.myoffers'), mine.length ? html `<div class="list compact">${mine}</div>` : html `<p class="empty">${t('tw.myoffers.none.short')}</p>`, 'grow')), pane('', card(t('tw.mylist.short'), html `${bids.length ? html `<div class="list compact">${bids}</div>` : html `<p class="empty">${t('tw.mylist.none.short')}</p>`}<div class="end" style="padding-top:8px">${chk('noBids', t('bid.auto.short'), !!k.noBids)}</div>`, 'col grow', t('bid.auto.team'))))}</div>`;
     }
     else if (V.sub === 'scout') {
         const sc = k.scout;
         const full = k.roster.length >= ROSTER_MAX;
-        body = card(html `${t('renew.scout')} <small>${t('mng.roster', { n: k.roster.length, max: ROSTER_MAX })}</small>`, sc.found ? html `<div class="li" data-go="player" data-ctx='{"id":"${sc.found.id}","src":"scout"}'><div class="num">${sc.found.natPos}</div><div><div class="nm">${sc.found.name}</div><div class="sub">${t('squad.gg')} ${Math.round(sc.found.gg)} · ${sc.found.age} ${t('squad.age')} · ${money(sc.found.wage || 0)}${sc.found.traits.map((x) => ' · ' + x).join('')}</div></div><div class="gg">${money(marketValue(sc.found))}</div></div>
-        <div class="row"><button class="btn prim sm" id="scSign" ${full || !canDeal(k) ? raw('disabled') : ''}>${t('scout.sign')}</button><button class="btn sm ghost" id="scDrop">${t('scout.drop')}</button></div>${canDeal(k) ? '' : muted(t('scout.wait'))}`
-            : sc.job ? html `<div class="row"><span class="tag o">${t('scout.' + SCOUTS[sc.job.tier].id)} · ${left(sc.job.until)}</span>${store.db.rewards.boosts > 0 ? html `<button class="btn sm ghost" data-boost="scout">⚡ ${t('mng.boost')}</button>` : ''}</div>${muted(t('scout.running'))}`
-                : html `<div class="row">${sel(t('scout.pos'), 'scPos', [['', t('scout.any')], ...POS_ORDER.map((x) => [x, t('pos.' + x)])], '')}</div>
-        <div class="row wrap">${SCOUTS.map((s2, i) => html `<button class="btn sm" data-scout="${i}" ${k.fm < scoutCost(i) && !(i === 0 && k.scoutFree > 0) ? raw('disabled') : ''}>${t('scout.' + s2.id)} · ${t('squad.gg')} ${s2.gg[0]}–${s2.gg[1]} · ${i === 0 && k.scoutFree > 0 ? t('scout.free', { n: k.scoutFree }) : money(scoutCost(i))}</button>`)}</div>${muted(t('scout.desc'))}`);
+        body = wrap(lay('c1', pane('', card(html `${t('renew.scout')} <small>${t('mng.roster', { n: k.roster.length, max: ROSTER_MAX })}</small>`, sc.found ? html `<div class="li" data-go="player" data-ctx='{"id":"${sc.found.id}","src":"scout"}'><div class="num">${sc.found.natPos}</div><div><div class="nm">${sc.found.name}</div><div class="sub">${t('squad.gg')} ${Math.round(sc.found.gg)} · ${sc.found.age} ${t('squad.age')} · ${money(sc.found.wage || 0)}${sc.found.traits.map((x) => ' · ' + x).join('')}</div></div><div class="gg">${money(marketValue(sc.found))}</div></div>
+        <div class="row"><button class="btn soft" id="scSign" ${full || !canDeal(k) ? raw('disabled') : ''}>${t('scout.sign')}</button><button class="btn ghost" id="scDrop">${t('scout.drop')}</button>${canDeal(k) ? '' : html `<span class="muted small">${t('scout.wait.short')}</span>`}</div>`
+            : sc.job ? html `<div class="row" style="margin-top:0"><span class="tag o">${t('scout.' + SCOUTS[sc.job.tier].id)} · ${left(sc.job.until)}</span>${store.db.rewards.boosts > 0 ? html `<button class="btn sm ghost" data-boost="scout">⚡ ${t('mng.boost')}</button>` : ''}</div>`
+                : html `<div style="max-width:220px">${sel(t('scout.pos'), 'scPos', [['', t('scout.any')], ...POS_ORDER.map((x) => [x, t('pos.' + x)])], '')}</div>
+        <div class="row">${SCOUTS.map((s2, i) => html `<button class="btn" data-scout="${i}" ${k.fm < scoutCost(i) && !(i === 0 && k.scoutFree > 0) ? raw('disabled') : ''}>${t('scout.' + s2.id)} · ${t('squad.gg')} ${s2.gg[0]}–${s2.gg[1]}<small>${i === 0 && k.scoutFree > 0 ? t('scout.free', { n: k.scoutFree }) : money(scoutCost(i))}</small></button>`)}</div>`, 'grow', t('scout.desc')))));
     }
     else {
-        body = card(t('renew.academy'), html `${k.youth.length ? html `<div class="list compact">${k.youth.map((p) => html `<div class="li static"><div class="num">${p.natPos}</div><div><div class="nm">${p.name}</div><div class="sub">${t('squad.gg')} ${Math.round(p.gg)} · ${p.age} ${t('squad.age')}${p.traits.map((x) => ' · ' + x).join('')}</div></div><div class="acts"><button class="btn sm prim" data-promo="${p.id}" ${k.roster.length >= ROSTER_MAX ? raw('disabled') : ''}>${t('youth.promote')}</button></div></div>`)}</div>` : muted(k.facilities.academy.level ? t('youth.none') : t('fac.academy.none'))}${muted(t('youth.rule'))}`);
+        body = wrap(lay('c1', pane('', card(t('renew.academy'), html `${k.youth.length ? html `<div class="list compact">${k.youth.map((p) => html `<div class="li static"><div class="num">${p.natPos}</div><div><div class="nm">${p.name}</div><div class="sub">${t('squad.gg')} ${Math.round(p.gg)} · ${p.age} ${t('squad.age')}${p.traits.map((x) => ' · ' + x).join('')}</div></div><div class="acts"><button class="btn sm soft" data-promo="${p.id}" ${k.roster.length >= ROSTER_MAX ? raw('disabled') : ''}>${t('youth.promote')}</button></div></div>`)}</div>` : html `<p class="empty">${k.facilities.academy.level ? t('youth.none.short') : t('fac.academy.none.short')}</p>`}`, 'grow', t('youth.rule')))));
     }
-    return html `${windowBar(k)}<div class="seg sub wrapseg" id="rSub">${subs.map(([v, l]) => html `<button data-v="${v}" aria-pressed="${V.sub === v}">${l}</button>`)}</div>${body}
-    ${V.sub === 'pool' && k.news.length ? card(t('mng.news'), html `${k.news.map((x) => { const [a, b, n, g] = x.split('|'); return html `<p class="muted small">${t(['buy', 'free', 'clause', 'loan'].includes(a) ? 'news.' + a : 'news.sell', { club: b, name: n, gg: g })}</p>`; })}`) : ''}`;
+    return { html: body, subs, onSub: (id) => { V.sub = id; go('career', { tab: 'renew' }, false); } };
 }
 export function bindRenew(root, k, re, fail) {
     bindWindowBar(k);
@@ -110,12 +139,12 @@ export function bindRenew(root, k, re, fail) {
     if (nb)
         nb.onchange = () => { k.noBids = nb.checked; if (nb.checked)
             k.tw.listings = k.tw.listings.filter((l) => l.ask > 0 || l.loan); re(); };
-    const rs = $('rSub');
-    if (rs)
-        rs.onclick = (e) => { const b = e.target.closest('button'); if (b) {
-            V.sub = b.dataset.v;
-            render();
-        } };
+    const fb = $('tFilter');
+    if (fb)
+        fb.onclick = () => openFilter(k);
+    const nw = $('tNews');
+    if (nw)
+        nw.onclick = () => openSheet(t('mng.news'), html `${k.news.map((x) => { const [a, b, n, g] = x.split('|'); return html `<p class="muted" style="margin:0 0 8px">${t(['buy', 'free', 'clause', 'loan'].includes(a) ? 'news.' + a : 'news.sell', { club: b, name: n, gg: g })}</p>`; })}`, () => { });
     for (const b of root.querySelectorAll('[data-sort]'))
         b.onclick = (e) => { e.stopPropagation(); const id = b.closest('[data-tbl]').dataset.tbl; const s = V.sort[id]; if (s.k === b.dataset.sort)
             s.d = -s.d;
@@ -123,8 +152,6 @@ export function bindRenew(root, k, re, fail) {
             s.k = b.dataset.sort;
             s.d = COLS[s.k].num ? -1 : 1;
         } render(); };
-    for (const el of root.querySelectorAll('[data-f]'))
-        el.onchange = () => { const key = el.dataset.f; V.f[key] = el instanceof HTMLInputElement && el.type === 'checkbox' ? el.checked : key === 'pos' || key === 'st' ? el.value : +el.value; render(); };
     for (const b of root.querySelectorAll('[data-scout]'))
         b.onclick = () => { const r = startScout(k, +b.dataset.scout, ($('scPos').value || '')); if (r === 'ok') {
             track(store.db, { t: 'scout' });
@@ -163,7 +190,7 @@ export function bindRenew(root, k, re, fail) {
         b.onclick = () => { if (promoteYouth(k, b.dataset.promo))
             re(k.tw.open ? t('youth.promoted') : t('youth.promoted.nocup')); };
 }
-// ---- futbolcu sayfasi: tum bilgiler, islemler, kiyaslama ----
+// ---- futbolcu sayfasi: kimlik | kiyas ve ek islemler | islemler (ana dugme sag altta) ----
 register('player', (c) => {
     const k = store.db.career;
     if (!k) {
@@ -180,50 +207,61 @@ register('player', (c) => {
     const full = k.roster.length >= ROSTER_MAX;
     const o = offerOf(k, p.id);
     const lst = k.tw.listings.find((l) => l.id === p.id);
-    const info = (lab, val) => html `<div class="kv"><span>${lab}</span><b>${val}</b></div>`;
     const pct = (base, list, id, def) => html `<select id="${id}">${list.map((x) => html `<option value="${x}" ${x === def ? raw('selected') : ''}>%${x} · ${money(Math.round((base * x) / 1000) * 10)}</option>`)}</select>`;
     const season = k.league.season;
     const v0 = marketValue(p);
     const terms = (pre, optBase) => html `<div class="filters"><label>${t('loan.years')}<select id="${pre}Y">${[0, 1, 2].map((y) => html `<option value="${y}">${y ? t('loan.y', { n: y }) : t('loan.y0')}</option>`)}</select></label>
       <label>${t('loan.share')}<select id="${pre}S">${[100, 50, 0].map((x) => html `<option value="${x}">${t('loan.share.' + x)}</option>`)}</select></label>
-      <label>${t('loan.fee')}<select id="${pre}F">${LOAN_FEES.map((x) => html `<option value="${x}" ${x === 10 ? raw('selected') : ''}>%${x}</option>`)}</select></label>
+      <label>${t('loan.fee.short')}<select id="${pre}F">${LOAN_FEES.map((x) => html `<option value="${x}" ${x === 10 ? raw('selected') : ''}>%${x}</option>`)}</select></label>
       <label>${t('loan.opt')}<select id="${pre}O"><option value="0">${t('loan.opt.none')}</option>${[100, 120, 150, 200].map((x) => html `<option value="${x}">${money(Math.round((optBase * x) / 1000) * 10)}</option>`)}</select></label></div>`;
     const readTerms = (pre, optBase) => { const g = (x) => +$(pre + x).value; const y = g('Y'), o = g('O'); return { fee: loanFee(p, g('F'), y), terms: { years: y, share: g('S'), opt: o ? Math.round((optBase * o) / 1000) * 10 : undefined } }; };
+    const closedNote = deal ? '' : html `<p class="muted small">${k.tw.open ? t('tw.closing.short') : t('tw.closed.short')}</p>`;
     let actions = html ``;
     let extra = html ``;
-    if (c.src === 'pool' && it)
+    let foot;
+    const big = (id, label, sub, off) => html `<button class="btn prim two" id="${id}" ${off ? raw('disabled') : ''}><span>${label}</span>${sub ? html `<small>${sub}</small>` : ''}</button>`;
+    if (c.src === 'pool' && it) {
+        if (it.ask !== undefined)
+            foot = big('pBuy', t(it.ti < 0 ? 'pl.sign' : 'pl.buy'), (it.ti < 0 ? t('pool.signfee.long') + ' ' : '') + money(it.ask), !deal || full || k.fm < it.ask);
         actions = card(t('pl.actions'), html `
-      ${it.ask !== undefined ? html `<div class="row"><button class="btn prim" id="pBuy" ${!deal || full || k.fm < it.ask ? raw('disabled') : ''}>${t(it.ti < 0 ? 'pl.signfree' : 'pl.buynow', { fm: money(it.ask) })}</button></div>` : muted(t('pl.notlisted', { club: it.club }))}
-      <div class="filters"><label>${t('con.years')}<select id="sgY">${Array.from({ length: Math.min(maxYears(p), 5) }, (_, i) => i + 1).map((y) => html `<option value="${y}" ${y === Math.min(3, maxYears(p)) ? raw('selected') : ''}>${t('loan.y', { n: y })}</option>`)}</select></label>
-        <label>${t('cl.title')}<select id="sgC">${CLAUSES.map((x) => html `<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((marketValue(p) * x) / 10) * 10) : t('cl.none')} · ${money(Math.max(1, Math.round((p.wage || 0) * (it.ti < 0 ? FREE_WAGE : 1) * clauseWage(x) * (1 - 0.03 * (k.staff.manager || 0)))))}${t('con.perweek')}</option>`)}</select></label></div>
-      <div class="row"><label class="f inline">${t(it.ti < 0 ? 'pl.offer.free' : 'pl.offer')} ${it.ti < 0 ? pct(it.ask, [50, 60, 70, 80, 90], 'pOfferPct', 80) : pct(marketValue(p), [0, 25, 50, 70, 80, 90, 100, 110, 125, 150, 200], 'pOfferPct', it.ask !== undefined ? Math.max(25, [25, 50, 70, 80, 90, 100, 110, 125].filter((x) => (marketValue(p) * x) / 100 <= it.ask * 0.92).pop() || 25) : 110)}</label><button class="btn" id="pOffer" ${!deal ? raw('disabled') : ''}>${o ? t('pl.offer.update') : t('pl.offer.send')}</button></div>
-      ${o ? html `<p class="muted small">${t('pl.offer.state', { fm: money(o.amount), s: t('offer.' + o.state) })}${o.state === 'counter' ? ` ${money(o.counter || 0)}` : ''}${(o.state === 'rejected' || o.why === 'wantclause') && o.why ? ' · ' + t('why.' + o.why) : ''}</p>${o.state === 'counter' ? html `<div class="row"><button class="btn prim sm" id="pCounter">${t('offer.accept')} · ${money(o.counter || 0)}</button></div>` : ''}` : ''}
-      <p class="muted small">${deal ? t(it.ti < 0 ? 'pl.free.hint' : 'pl.offer.hint') : k.tw.open ? t('tw.closing.desc') : t('tw.closed.desc')} · ${t('home.wallet', { fm: money(k.fm) })}</p>`);
-    if (c.src === 'pool' && it && it.ti >= 0)
-        extra = html `${p.clause ? card(t('cl.title'), html `<p>${t('cl.desc', { fm: money(p.clause) })}</p><div class="row"><button class="btn" id="pClause" ${!deal || full || k.fm < p.clause ? raw('disabled') : ''}>${t('cl.pay', { fm: money(p.clause) })}</button></div>`) : ''}
-      ${card(t('loan.req'), html `${terms('lr', v0)}<div class="row"><button class="btn" id="pLoan" ${!deal ? raw('disabled') : ''}>${t('loan.send')}</button></div>${muted(t('loan.req.hint'))}`)}`;
-    if (c.src === 'squad' && p.loan) {
+      ${it.ask === undefined ? html `<p class="muted small">${t('pl.notlisted.short', { club: it.club })}</p>` : ''}
+      <label class="f">${t('con.years')}<select id="sgY">${Array.from({ length: Math.min(maxYears(p), 5) }, (_, i) => i + 1).map((y) => html `<option value="${y}" ${y === Math.min(3, maxYears(p)) ? raw('selected') : ''}>${t('loan.y', { n: y })}</option>`)}</select></label>
+      <label class="f">${t('cl.title')}<select id="sgC">${CLAUSES.map((x) => html `<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((marketValue(p) * x) / 10) * 10) : t('cl.none')} · ${money(Math.max(1, Math.round((p.wage || 0) * (it.ti < 0 ? FREE_WAGE : 1) * clauseWage(x) * (1 - 0.03 * (k.staff.manager || 0)))))}${t('con.perweek')}</option>`)}</select></label>
+      <label class="f">${t(it.ti < 0 ? 'pl.offer.free' : 'pl.offer')}${it.ti < 0 ? pct(it.ask, [50, 60, 70, 80, 90], 'pOfferPct', 80) : pct(marketValue(p), [0, 25, 50, 70, 80, 90, 100, 110, 125, 150, 200], 'pOfferPct', it.ask !== undefined ? Math.max(25, [25, 50, 70, 80, 90, 100, 110, 125].filter((x) => (marketValue(p) * x) / 100 <= it.ask * 0.92).pop() || 25) : 110)}</label>
+      <button class="btn" id="pOffer" ${!deal ? raw('disabled') : ''}>${o ? t('pl.offer.update') : t('pl.offer.send')}</button>
+      ${o ? html `<p class="muted small">${t('pl.offer.state', { fm: money(o.amount), s: t('offer.' + o.state) })}${o.state === 'counter' ? ` ${money(o.counter || 0)}` : ''}${(o.state === 'rejected' || o.why === 'wantclause') && o.why ? ' · ' + t('why.' + o.why) : ''}</p>${o.state === 'counter' ? html `<button class="btn soft" id="pCounter">${t('offer.accept')} · ${money(o.counter || 0)}</button>` : ''}` : ''}
+      ${closedNote}`, 'grow', t(it.ti < 0 ? 'pl.free.hint' : 'pl.offer.hint'));
+        if (it.ti >= 0)
+            extra = html `${p.clause ? card(t('cl.title'), html `<div class="row nowrap" style="margin:0"><b style="flex:1">${money(p.clause)}</b><button class="btn sm" id="pClause" ${!deal || full || k.fm < p.clause ? raw('disabled') : ''}>${t('cl.pay.short')}</button></div>`, '', t('cl.desc', { fm: money(p.clause) })) : ''}
+      ${card(t('loan.req'), html `${terms('lr', v0)}<div class="row end"><button class="btn sm" id="pLoan" ${!deal ? raw('disabled') : ''}>${t('loan.send')}</button></div>`, '', t('loan.req.hint'))}`;
+    }
+    else if (c.src === 'squad' && p.loan) {
         const own = k.league.teams[p.loan.from];
-        actions = card(t('loan.tag'), html `<p>${t('loan.info', { club: own ? own.short : '', s: p.loan.until, share: p.loan.share })}</p>${p.loan.opt ? html `<div class="row"><button class="btn prim" id="pOpt" ${k.fm < p.loan.opt ? raw('disabled') : ''}>${t('loan.opt.use', { fm: money(p.loan.opt) })}</button></div>${muted(t('loan.opt.hint'))}` : muted(t('loan.noopt'))}`);
+        actions = card(t('loan.tag'), html `<p class="muted small" style="margin-top:0">${t('loan.info', { club: own ? own.short : '', s: p.loan.until, share: p.loan.share })}</p>${p.loan.opt ? '' : html `<p class="muted small">${t('loan.noopt')}</p>`}`, 'grow', p.loan.opt ? t('loan.opt.hint') : '');
+        if (p.loan.opt)
+            foot = big('pOpt', t('loan.opt.use.short'), money(p.loan.opt), k.fm < p.loan.opt);
     }
     else if (c.src === 'squad') {
         const v = sellPrice(p) / 0.9;
         const my = Math.min(maxYears(p), 5);
-        extra = html `${card(t('con.title'), html `<p>${t('con.now', { s: p.end || season, w: money(p.wage || 0) })}${p.clause ? ' · ' + t('cl.short', { fm: money(p.clause) }) : ''}</p>
+        extra = html `${card(t('con.title'), html `<p class="muted small" style="margin-top:0">${t('con.now', { s: p.end || season, w: money(p.wage || 0) })}${p.clause ? ' · ' + t('cl.short', { fm: money(p.clause) }) : ''}</p>
         <div class="filters"><label>${t('con.years')}<select id="cnY">${Array.from({ length: my }, (_, i) => i + 1).map((y) => html `<option value="${y}" ${y === Math.min(2, my) ? raw('selected') : ''}>${t('loan.y', { n: y })}</option>`)}</select></label>
         <label>${t('cl.title')}<select id="cnC">${CLAUSES.map((x) => html `<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((v0 * x) / 10) * 10) : t('cl.none')} · ${money(renewDemand(k, p, x))}${t('con.perweek')}</option>`)}</select></label></div>
-        <div class="row"><button class="btn" id="pRenew">${t('con.renew')}</button></div>${muted(t('con.hint'))}`)}
-      ${card(t('loan.out'), html `${terms('lo', v0)}<div class="row"><button class="btn" id="pLoanList" ${!deal ? raw('disabled') : ''}>${t('loan.list')}</button></div>${muted(t('loan.out.hint'))}`)}`;
+        <div class="row end"><button class="btn sm" id="pRenew">${t('con.renew')}</button></div>`, '', t('con.hint'))}
+      ${card(t('loan.out'), html `${terms('lo', v0)}<div class="row end"><button class="btn sm" id="pLoanList" ${!deal ? raw('disabled') : ''}>${t('loan.list')}</button></div>`, '', t('loan.out.hint'))}`;
         actions = card(t('pl.actions'), html `
-      <div class="row"><button class="btn danger" id="pQuick" ${!deal ? raw('disabled') : ''}>${t('pl.quicksell', { fm: money(sellPrice(p)) })}</button></div>
-      <div class="row"><label class="f inline">${t('list.ask')} ${pct(v, [90, 100, 110, 120, 130], 'pAskPct', 110)}</label><button class="btn" id="pList" ${!deal ? raw('disabled') : ''}>${lst ? t('pl.list.update') : t('pl.list')}</button>${lst ? html `<button class="btn ghost sm" id="pUnlist">${t('list.remove')}</button>` : ''}</div>
-      ${lst ? html `<p class="muted small">${t('list.listed')}: ${money(lst.ask)}${lst.offer ? ' · ' + t('list.bid', { club: lst.offer.club, fm: money(lst.offer.amount) }) : ''}</p>` : ''}
-      <label class="chk row"><input type="checkbox" id="pNfs" ${p.nfs ? raw('checked') : ''}> ${t('bid.auto.player')}</label>
-      <div class="row"><button class="btn ghost sm danger" id="pRelease">${t('pl.release', { fm: money(severance(k, p)) })}</button></div>
-      <p class="muted small">${deal ? t('pl.list.hint') : k.tw.open ? t('tw.closing.desc') : t('tw.closed.desc')}</p>`);
+      <label class="f">${t('list.ask')}${pct(v, [90, 100, 110, 120, 130], 'pAskPct', 110)}</label>
+      <button class="btn" id="pList" ${!deal ? raw('disabled') : ''}>${lst ? t('pl.list.update') : t('pl.list')}</button>
+      ${lst ? html `<p class="muted small">${t('list.listed')}: ${money(lst.ask)}${lst.offer ? ' · ' + t('list.bid', { club: lst.offer.club, fm: money(lst.offer.amount) }) : ''}</p><button class="btn ghost sm" id="pUnlist">${t('list.remove')}</button>` : ''}
+      <button class="btn danger two" id="pQuick" ${!deal ? raw('disabled') : ''}><span>${t('pl.quick')}</span><small>${money(sellPrice(p))}</small></button>
+      ${chk('pNfs', t('bid.nfs'), !!p.nfs)}
+      <button class="btn ghost sm danger two" id="pRelease"><span>${t('pl.release.btn')}</span><small>${money(severance(k, p))}</small></button>
+      ${closedNote}`, 'grow', t('pl.list.hint'));
     }
-    else if (c.src === 'scout')
-        actions = card(t('pl.actions'), html `<div class="row"><button class="btn prim" id="pSign" ${!deal || full ? raw('disabled') : ''}>${t('scout.sign')}</button></div>${deal ? '' : muted(t('scout.wait'))}`);
+    else if (c.src === 'scout') {
+        actions = card(t('pl.actions'), html `${deal ? '' : html `<p class="muted small" style="margin-top:0">${t('scout.wait.short')}</p>`}`, 'grow');
+        foot = big('pSign', t('scout.sign'), '', !deal || full);
+    }
     // kiyaslama: aday ile kendi futbolcum yan yana; iyi olan yesil
     let cmp = html ``;
     if (c.src !== 'squad') {
@@ -231,16 +269,14 @@ register('player', (c) => {
         const q = k.roster.find((x) => x.id === c.cmp) || mineSorted[0];
         const rowc = (lab, a, b, fmt, higherBetter = true) => { const better = a === b ? 0 : (a > b) === higherBetter ? 1 : -1; return html `<tr><td>${lab}</td><td class="n ${better > 0 ? 'pos' : better < 0 ? 'neg' : ''}">${fmt(a)}</td><td class="n ${better < 0 ? 'pos' : better > 0 ? 'neg' : ''}">${fmt(b)}</td><td class="n muted">${a === b ? '=' : (a > b ? '+' : '−') + fmt(Math.abs(a - b))}</td></tr>`; };
         if (q)
-            cmp = card(t('pl.compare'), html `<label class="f">${t('pl.compare.with')}<select id="pCmp">${mineSorted.map((x) => html `<option value="${x.id}" ${x.id === q.id ? raw('selected') : ''}>${x.natPos} · ${x.name} · ${Math.round(x.gg)}</option>`)}</select></label>
-      <table class="grid cmp"><thead><tr><th></th><th class="n">${p.name}</th><th class="n">${q.name}</th><th class="n">${t('pl.diff')}</th></tr></thead><tbody>
+            cmp = card(t('pl.compare'), html `<select id="pCmp" aria-label="${t('pl.compare.with')}">${mineSorted.map((x) => html `<option value="${x.id}" ${x.id === q.id ? raw('selected') : ''}>${x.natPos} · ${x.name} · ${Math.round(x.gg)}</option>`)}</select>
+      <table class="grid cmp" style="margin-top:6px"><thead><tr><th></th><th class="n">${p.name}</th><th class="n">${q.name}</th><th class="n">${t('pl.diff')}</th></tr></thead><tbody>
         ${rowc(t('col.gg'), Math.round(p.gg), Math.round(q.gg), String)}${rowc(t('col.age'), p.age, q.age, String, false)}${rowc(t('col.trait'), p.traits.length, q.traits.length, String)}
-        ${rowc(t('col.wage'), p.wage || 0, q.wage || 0, money, false)}${rowc(t('col.value'), marketValue(p), marketValue(q), money)}</tbody></table>
-      <p class="muted small">${p.natPos} · ${p.traits.join(', ') || '–'} &nbsp;|&nbsp; ${q.natPos} · ${q.traits.join(', ') || '–'}</p>`);
+        ${rowc(t('col.wage'), p.wage || 0, q.wage || 0, money, false)}${rowc(t('col.value'), marketValue(p), marketValue(q), money)}</tbody></table>`);
     }
-    return { title: p.name, tabs: careerTabs('renew'), onTab: onCareerTab, html: html `
-    <section class="card hero"><h3>${p.name} <small>${t('pos.' + p.natPos)}${it && it.club ? ' · ' + it.club : it ? ' · ' + t('pool.free') : ''}</small></h3>
-      <div class="kvs">${info(t('col.gg'), String(Math.round(p.gg)))}${info(t('col.age'), String(p.age))}${info(t('col.value'), money(marketValue(p)))}${info(t('col.wage'), html `${money(p.wage || 0)}${overpaid(p) ? html ` ${tag(t('wage.over'), 'o')}` : ''}`)}${info(t('pl.fairwage'), money(wageFor(p.gg)))}${info(t('col.trait'), p.traits.join(', ') || '–')}${p.end ? info(t('col.end'), t('con.until', { s: p.end })) : ''}${p.clause ? info(t('cl.title'), money(p.clause)) : ''}${c.src === 'squad' ? info(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>
-    <div class="cards two">${actions}${extra}${cmp}</div>`, after: () => {
+    const id = html `<section class="card hero pid grow"><h3>${p.name}<small>${t('pos.' + p.natPos)}${it && it.club ? ' · ' + it.club : it ? ' · ' + t('pool.free') : ''}</small></h3>
+      <div class="kvs">${kv(t('col.gg'), String(Math.round(p.gg)))}${kv(t('col.age'), String(p.age))}${kv(t('col.value'), money(marketValue(p)), 'wide')}${kv(t('col.wage'), html `<span class="${overpaid(p) ? 'neg' : ''}">${money(p.wage || 0)}</span>`)}${kv(t('pl.fairwage'), money(wageFor(p.gg)))}${kv(t('col.trait'), p.traits.join(', ') || '–', 'wide')}${p.end ? kv(t('col.end'), t('con.until', { s: p.end }), 'wide') : ''}${p.clause ? kv(t('cl.title.short'), money(p.clause), 'wide') : ''}${c.src === 'squad' ? kv(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>`;
+    return { title: p.name, tabs: careerTabs('renew'), onTab: onCareerTab, foot, html: html `<div class="lay player">${pane('', id)}${pane('', cmp, extra)}${pane('p-act', actions)}</div>`, after: () => {
             const back = (msg) => { save(); toast(msg, 'ok'); go('career', { tab: 'renew' }); };
             const fail = (r) => toast(t('mng.err.' + r), 'err');
             const sg = () => ({ y: +($('sgY')?.value || 3), c: +($('sgC')?.value || 3) });
