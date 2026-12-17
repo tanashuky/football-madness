@@ -359,3 +359,11 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
 - Derin taktik önerisi yataya uyarlandı: sahadaki oyuncuya dokunulur, görevler sağdaki panoda yan yana seçeneklerle seçilir (alttan açılan pencere yatayda yer bırakmıyor).
 - Üç renk yönü (A, B, C) aynı yatay ekranlarda çizildi; renk kararı açık.
 - Uygulama sırası (onaydan sonra): yön kilidi (iOS paketi ve web bildirimi), yatay kabuk, ekranlar, yazı tiplerinin uygulamaya gömülmesi. Bugünkü istemci yatayda çalışıyor ama dikey düzenin genişlemiş hali.
+
+## A seçildi; yatay kurgu kritikleri (17 Aralık, akşam)
+- **Kararlar (kullanıcı):** renk ve arayüz yönü A · Stat gecesi (tonlar ileride ayarlanabilir); yatay kurgu beğenildi. Onay düğmeleri her ekranda sağ altta olacak. Menülerde açıklama metni azaltılacak. Sekme adı **Transfer** (Kadro yenileme yerine), profilde **Müze** (Kupa dolabı yerine).
+- **İstemci:** iki ad değişti (`tab.renew`, `profile.trophies`; TR ve EN). Başka kod değişmedi.
+- **Çizimler yenilendi (yalnız A):** açıklama metinleri kalktı, pano başlığına bilgi düğmesi geldi; Maç sekmesinde "Maç odası", Takım'da "Antrenmanı başlat", futbolcu sayfasında "İmzala", taktikte "Kaydet" sağ altta.
+- **Ana menü önerisi (onay bekliyor):** modlar solda liste; seçilen modun sahnesi sağda açılır, diğerleri solda küçük kalır. Kartlar yer değiştirmez (ana düğme hep sağ altta kalsın diye).
+- **Maç Modu önerisi (onay bekliyor):** sen ve rakip yan yana; takım güç seviyesiyle (yıldız) ve üç hat gücüyle seçilir, takıma bağlı hazır taktik yok. Dokümandaki "hazır takım şablonları / standart takım-taktik formatları" ifadesini değiştirir. Çizimdeki yıldız bantları (≤59: 2,5 · 60–61: 3 · 62–63: 3,5 · ≥64: 4) ve hat güçleri örnektir; gerçek değerler Metrik sekmesiyle belirlenecek. Açık: Elo kazancının güç farkına göre ölçeklenmesi.
+- **Profil:** bugün yalnızca özet (Kulüp, Müze, Başarımlar; dokununca bir şey açılmıyor, Başarımlar boş). Dokümanda Müze (sezon geçmişi, kupalar, rekorlar, efsaneler duvarı) ve Başarımlar (beş kategori; rozet ve unvan) tanımlı ama istemcide yok.

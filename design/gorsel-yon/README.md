@@ -2,17 +2,23 @@
 
 > **Güncel durum:** oyun yalnızca yatay tutulur (karar, 17 Aralık). Aşağıdaki dikey örnekler geçerliliğini yitirdi; güncel örnekler "Yatay düzen" bölümündeki dosyalarla üretilir.
 
-## Yatay düzen (öneri, onay bekliyor)
+## Yatay düzen (A · Stat gecesi; kurgu beğenildi, oyuna işlenmedi)
+
+Renk ve arayüz yönü olarak **A · Stat gecesi** seçildi (17 Aralık); B ve C dosyaları yalnızca kayıt için duruyor.
 
 Tüm menüler 844×390 (iPhone 14 yatay; çentik payı solda ve sağda 47, altta 21) için yeniden yerleştirildi. İstemci kodu değişmedi: gerçek ekranın içeriği, enjekte edilen CSS ve küçük bir düzen betiğiyle yatay panolara dizilir.
 
-- `land.css` — renkten bağımsız yatay kabuk ve ekran yerleşimleri: solda gezinme şeridi, üstte ince durum şeridi (başlık, kasa), içerik yan yana panolarda, ana düğme sağ altta.
-- `land.js` — düzen betiği (`window.LAYOUT()`): kartları panolara dizer; açılır kutuları yan yana seçeneklere çevirir; Kulüp ve Ayarlar'da bölüm listesi kurar; transfer filtresini yandan açılan panoya taşır; derin taktik önerisini (saha + görev panosu) çizer; örnek görsellere çentik ve alt çizgi ekler.
-- `land-a.css`, `land-b.css`, `land-c.css` — her renk yönünün yatay ince ayarı.
-- `capture-l.cjs` — yatay ekran görüntüleri: `node capture-l.cjs <ad> <css1+css2+...> [ekranlar] land.js`. Örnek: `node capture-l.cjs la fonts-base.css+common.css+a.css+land.css+land-a.css "" land.js`.
+- `land.css` — renkten bağımsız yatay kabuk ve ekran yerleşimleri: solda gezinme şeridi, üstte ince durum şeridi (başlık, kasa), içerik yan yana panolarda.
+- `land.js` — düzen betiği (`window.LAYOUT()`): kartları panolara dizer; açıklama metinlerini gizleyip başlığa bilgi düğmesi koyar; açılır kutuları yan yana seçeneklere çevirir; ana menüyü mod listesi + sahne olarak kurar; Maç Modu takım seçimini (sen / rakip, yıldız seviyesi, hat güçleri) çizer; transfer filtresini yandan açılan panoya taşır; derin taktik önerisini çizer; örnek görsellere çentik ve alt çizgi ekler.
+- `land-a.css` — A renklerinin yatay ince ayarı (`land-b.css`, `land-c.css` eski sürümde kaldı).
+- `capture-l.cjs` — yatay ekran görüntüleri: `node capture-l.cjs la fonts-base.css+common.css+a.css+land.css+land-a.css "" land.js`.
 - `sheet.py` — kontrol için kontak sayfası.
 
-Oyunda bugün olmayan, çizimle önerilenler: kasa göstergesinin üst şeritte durması, ana menüde sıradaki maç satırı, kulüp kurulumunda önizleme, Takım sekmesinde dizilişin küçük sahası, yandan açılan filtre panosu, açılır kutu yerine yan yana seçenekler, Kulüp ve Ayarlar'da bölüm listesi, derin taktikte saha + görev panosu.
+İlkeler (17 Aralık kritikleri):
+- Onay ve ilerleme düğmeleri her ekranda sağ altta (sağ başparmak); sol taraf yalnız gezinme.
+- Menülerde açıklama metni yok; ad, sayı ve durum kalır. Açıklama bilgi düğmesiyle ya da ilk girişteki tek ipucu balonuyla gelir.
+
+Oyunda bugün olmayan, çizimle önerilenler: kasa göstergesinin üst şeritte durması, ana menüde mod listesi ve sahne, sıradaki maç satırı, Maç Modu'nda güç seviyesiyle takım seçimi (yıldız bantları ve hat güçleri örnek), kulüp kurulumunda önizleme, Takım sekmesinde dizilişin küçük sahası, yandan açılan filtre panosu, açılır kutu yerine yan yana seçenekler, Kulüp ve Ayarlar'da bölüm listesi, derin taktikte saha + görev panosu, bilgi düğmeleri.
 
 Uygulanınca yapılacaklar: iOS paketinde yalnız yatay yön (`UISupportedInterfaceOrientations`), web uygulaması bildiriminde `"orientation": "landscape"`, `client/style.css` ve yönlendirici yatay kabuğa göre yeniden yazılır, en küçük ekran (667×375) ayrıca denenir.
 
