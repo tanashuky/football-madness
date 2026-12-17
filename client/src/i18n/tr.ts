@@ -21,7 +21,7 @@ export const tr: Record<string, string> = {
   'home.rewards': 'Ödüller', 'home.missions': 'Görevler', 'home.premium': 'Premium', 'home.premium.desc': 'Reklamsız oyun + haftalık güçlendirme',
   'home.pp': 'PP', 'home.boosts': 'güçlendirme',
 
-  'career.title': 'Kariyer', 'tab.club': 'Kulüp', 'tab.team': 'Takım', 'tab.match': 'Maç', 'tab.renew': 'Kadro yenileme',
+  'career.title': 'Kariyer', 'tab.club': 'Kulüp', 'tab.team': 'Takım', 'tab.match': 'Maç', 'tab.renew': 'Transfer',
   'club.today': 'Bugün', 'club.facilities': 'Tesisler', 'club.finance': 'Finans', 'club.history': 'Kulüp tarihi', 'club.identity': 'Kulüp kimliği',
   'team.squad': 'Kadro', 'team.tactics': 'Taktik tahtası', 'team.training': 'Antrenman',
   'match.fixture': 'Fikstür', 'match.table': 'Puan durumu', 'match.history': 'Maç geçmişi',
@@ -78,7 +78,7 @@ export const tr: Record<string, string> = {
   'settings.on': 'Açık', 'settings.off': 'Kapalı', 'settings.sound.stadium': 'Stadyum', 'settings.sound.game': 'Oyun', 'settings.sound.ui': 'Arayüz', 'settings.soon.sound': 'Sesler bir sonraki sürümde.',
   'cloud.off': 'Bulut yapılandırılmadı; kayıt yalnız bu cihazda.', 'cloud.loading': 'Bağlanıyor…', 'cloud.error': 'Bulut hatası; kayıt yerelde.', 'cloud.guest': 'Giriş yapılmadı; kayıt yalnız bu cihazda.', 'cloud.synced': 'eşitlendi {t}', 'cloud.syncing': 'eşitleniyor…', 'cloud.pulled': 'Bulut kaydı yüklendi', 'cloud.linked': 'Hesap bağlandı: {u}', 'cloud.signedout': 'Çıkış yapıldı; kayıt bu cihazda duruyor',
 
-  'profile.title': 'Profil', 'profile.club': 'Kulüp', 'profile.trophies': 'Kupa dolabı', 'profile.achievements': 'Başarımlar', 'profile.career.tag': 'kariyer', 'profile.empty': 'Henüz kupa yok.', 'profile.mm': 'Maç Modu: {p} maç · Elo {elo}',
+  'profile.title': 'Profil', 'profile.club': 'Kulüp', 'profile.trophies': 'Müze', 'profile.achievements': 'Başarımlar', 'profile.career.tag': 'kariyer', 'profile.empty': 'Henüz kupa yok.', 'profile.mm': 'Maç Modu: {p} maç · Elo {elo}',
   'rewards.title': 'Ödüller', 'rewards.ledger': 'Ödül defteri', 'rewards.source.career': 'Kariyer', 'rewards.source.online': 'Online', 'rewards.pp': 'Prim para (PP)', 'rewards.boost': 'Güçlendirme',
   'rewards.cap': 'Kariyer kaynaklı PP: bugün {d}/{dcap} · sezon {s}/{scap}', 'rewards.empty': 'Henüz ödül yok. Kariyer maçları kazanınca küçük ödüller birikir.', 'rewards.desc': 'Kariyer ve Online ödülleri burada birlikte görünür; kulüp kasası taşınmaz, Kariyer PP\'si tavanla sınırlıdır.',
   'reward.win': 'Galibiyet', 'reward.draw': 'Beraberlik', 'reward.cup': 'Kupa turu', 'reward.title': 'Şampiyonluk',
