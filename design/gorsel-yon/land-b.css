@@ -16,7 +16,8 @@
 .cols.home .p-modes > .card.mode h3 { font-size: 1.3em; } .cols.home .card.link h3 { font-size: 1.05em; }
 .cols.home .cards.small { gap: 8px; }
 .card.tpl { background: var(--stand); border: 1px solid var(--line) !important; border-radius: var(--r); padding: 9px 11px !important; }
-.card.tpl h3 { font-family: var(--font-body); font-stretch: 78%; font-weight: 600; font-size: 1.04em; } .card.tpl .tgg { font-size: 1.5em; font-weight: 500; }
+.cols.pick { grid-template-columns: 188px minmax(0, 1fr); } .card.tpl { padding: 8px 9px !important; }
+.card.tpl h3 { font-family: var(--font-body); font-stretch: 76%; font-weight: 600; font-size: 1em; } .card.tpl h3 .dot { margin-right: 4px; } .card.tpl .tmeta { font-size: .76em; font-stretch: 88%; } .card.tpl .tgg { font-size: 1.5em; font-weight: 500; }
 .p-opt .card, .card.side { border-top: 1px solid var(--line); }
 .card.today { background: transparent; border-top: 1px solid var(--line); padding: 8px 0; } .card.today .tline { font-size: 1.2em; }
 .subnav button { border-radius: 0; } .subnav button b { font-size: 1.08em; font-weight: 500; }
