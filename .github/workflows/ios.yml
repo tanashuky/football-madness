@@ -1,6 +1,7 @@
 # iOS paketi: yayindaki istemciyi (app/) Capacitor ile sarar, GitHub'in Mac makinesinde derler ve TestFlight'a yukler.
 # Gizli degiskenler (depo ayarlarinda): ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (App Store Connect API anahtari).
 # Elle baslatilir (Actions > ios-testflight > Run workflow) ya da bu dosya / client/ios degisince calisir.
+# Web istemcisi degisince kendiliginden calismaz: uygulama, paketlendigi andaki app/ dosyalarini tasir.
 name: ios-testflight
 on:
   workflow_dispatch:
@@ -55,6 +56,10 @@ jobs:
           npx cap sync ios
           cp ../client/ios/icon-1024.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           plutil -replace ITSAppUsesNonExemptEncryption -bool NO ios/App/App/Info.plist
+          # Arayuz yalniz yatay cizildi: iPhone'da ekran yataya kilitlenir (kullanici telefonu cevirmez, donme kilidiyle ugrasmaz).
+          # iPad anahtari (UISupportedInterfaceOrientations~ipad) degismez: App Store, coklu gorev icin dort yonu de ister.
+          plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight","UIInterfaceOrientationLandscapeLeft"]' ios/App/App/Info.plist
+          plutil -extract UISupportedInterfaceOrientations json -o - ios/App/App/Info.plist; echo
       # arsiv imzasiz alinir (gelistirme profili kayitli cihaz ister); dagitim imzasi yukleme adiminda Apple'in bulut sertifikasiyla atilir
       - name: Arsivle
         working-directory: ios-build
