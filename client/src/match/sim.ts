@@ -362,7 +362,8 @@ function drawLayer(st: MatchState, s: number, X: (x: number) => number, Y: (y: n
 // radar (akilli kamerada): sag ustte, dugmelerin altinda kucuk saha, gorunen alan cercevesi
 function drawRadar(st: MatchState, s: number, ox: number, oy: number, Wc: number, Hc: number, pos: (i: number) => number[]) {
   const u = Math.max(0.8, Math.min(1.6, cv.clientWidth / 852)) * (Wc / cv.clientWidth);
-  const rw = 104 * u, rh = (rw * 68) / 105, rx = Wc - rw - 12 * u, ry = 58 * u;
+  const dpr = Wc / cv.clientWidth, sa = ctl.safeArea();
+  const rw = 104 * u, rh = (rw * 68) / 105, rx = Wc - rw - 12 * u - sa.r * dpr, ry = 58 * u + sa.t * dpr;
   ctx.save(); ctx.fillStyle = 'rgba(10,12,16,.55)'; ctx.fillRect(rx - 3 * u, ry - 3 * u, rw + 6 * u, rh + 6 * u);
   ctx.fillStyle = 'rgba(60,120,60,.9)'; ctx.fillRect(rx, ry, rw, rh); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.strokeRect(rx, ry, rw, rh);
   ctx.beginPath(); ctx.moveTo(rx + rw / 2, ry); ctx.lineTo(rx + rw / 2, ry + rh); ctx.stroke();

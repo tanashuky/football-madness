@@ -797,7 +797,8 @@ function drawLayer(st, s, X, Y, pos) {
 // radar (akilli kamerada): sag ustte, dugmelerin altinda kucuk saha, gorunen alan cercevesi
 function drawRadar(st, s, ox, oy, Wc, Hc, pos) {
     const u = Math.max(0.8, Math.min(1.6, cv.clientWidth / 852)) * (Wc / cv.clientWidth);
-    const rw = 104 * u, rh = (rw * 68) / 105, rx = Wc - rw - 12 * u, ry = 58 * u;
+    const dpr = Wc / cv.clientWidth, sa = ctl.safeArea();
+    const rw = 104 * u, rh = (rw * 68) / 105, rx = Wc - rw - 12 * u - sa.r * dpr, ry = 58 * u + sa.t * dpr;
     ctx.save();
     ctx.fillStyle = 'rgba(10,12,16,.55)';
     ctx.fillRect(rx - 3 * u, ry - 3 * u, rw + 6 * u, rh + 6 * u);

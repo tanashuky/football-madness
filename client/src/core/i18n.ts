@@ -27,7 +27,7 @@ export function fmtNum(n: number) { return new Intl.NumberFormat(locale()).forma
 export function money(fm: number): string {
   const v = Math.abs(fm) * 1000, sign = fm < 0 ? '−' : '';
   const f = (n: number, d: number) => new Intl.NumberFormat(locale(), { maximumFractionDigits: d }).format(n);
-  return `${sign}${f(v, 0)} €`; // her zaman tam sayi: 2.500.000 €
+  return `${sign}${f(v, 0)}\u00a0€`; // her zaman tam sayi: 2.500.000 € (bolunmez bosluk: para birimi alt satira dusmez)
 }
 export function fmtDate(d: number | Date) { return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(d); }
 export function fmtTime(d: number | Date) { return new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(d); }

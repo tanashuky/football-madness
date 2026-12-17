@@ -6,6 +6,14 @@ const MIN_H = 360, MAX_H = 460, MIN_W = 640;
 const root = () => document.documentElement.style;
 let lastW = 0;
 
+// guvenli alan degerleri (gercek piksel): CSS degiskenlerinden okunur (--sil, --sir, --sib)
+let probe: HTMLElement | null = null;
+function insets(): [number, number, number] {
+  try {
+    if (!probe) { probe = document.createElement('div'); probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:0 var(--sir) var(--sib) var(--sil)'; document.body.appendChild(probe); }
+    const c = getComputedStyle(probe); return [parseFloat(c.paddingLeft) || 0, parseFloat(c.paddingRight) || 0, parseFloat(c.paddingBottom) || 0];
+  } catch (e) { return [0, 0, 0]; }
+}
 function typing(): HTMLElement | null {
   const a = document.activeElement as HTMLElement | null; if (!a) return null;
   if (a.tagName === 'TEXTAREA') return a;
@@ -21,8 +29,12 @@ export function fit(force = false) {
   let s = 1;
   if (h < MIN_H) s = h / MIN_H; else if (h > MAX_H) s = Math.max(1, Math.min(h / 390, w / 844)); // tablet, masaustu: 844x390 tasarim boyutu ekrana sigdirilir
   if (w / s < MIN_W) s = w / MIN_W; // dar pencere: genislige sigdir
-  document.body.classList.toggle('short', h / s < 380); // alcak ekran (ornegin 800x360): secim kutulari biraz kuculur
-  document.body.classList.toggle('narrow', w / s < 740); // kucuk telefon (ornegin 667x375): sutunlar ve dugme daralir
+  // kullanilabilir alan: centikli telefonda sag ve sol guvenli alan (47-62 px) ile alttaki cizgi (21 px) icerikten duser
+  const [il, ir, ib] = insets();
+  const uw = w / s - Math.max(il / s, 12) - Math.max(ir / s, 12), uh = h / s - Math.max(ib / s, 8);
+  document.body.classList.toggle('short', uh < 372); // alcak ekran (ornegin 800x360 ya da 844x390 + alt cizgi): secim kutulari biraz kuculur
+  document.body.classList.toggle('tight', uw < 700); // ust seritte sezon/hafta yazisi sigmaz (667x375)
+  document.body.classList.toggle('narrow', uw < 760); // dar ekran (667x375 ya da centikli 844-874 px telefon): serit, sutunlar ve dugme daralir
   const r = root(); r.setProperty('--s', s.toFixed(4)); r.setProperty('--vw', (w / s).toFixed(2) + 'px'); r.setProperty('--vh', (h / s).toFixed(2) + 'px');
 }
 function keyboard() {

@@ -19,9 +19,10 @@ const POWER_MS: Record<string, number> = { shoot: 900, pass: 900, through: 900, 
 const TAP_POWER: Record<string, number> = { pass: 0.3, through: 0.4, shoot: 0.55, cross: 0.5 };
 const powerOf = (t0: number, kind: string) => Math.min(1, (performance.now() - t0) / POWER_MS[kind]);
 const SA = { t: 0, r: 0, b: 0, l: 0 };
+export const safeArea = () => SA; // guvenli alan (CSS px): radar ve dugmeler centigin, kose yuvarlaginin ve alt cizginin disinda durur
 export function readSafeArea() {
   let el = document.getElementById('sa');
-  if (!el) { el = document.createElement('div'); el.id = 'sa'; el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'; document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'sa'; el.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:var(--sit, 0px) var(--sir, 0px) var(--sib, 0px) var(--sil, 0px)'; document.body.appendChild(el); }
   const cs = getComputedStyle(el); SA.t = parseFloat(cs.paddingTop) || 0; SA.r = parseFloat(cs.paddingRight) || 0; SA.b = parseFloat(cs.paddingBottom) || 0; SA.l = parseFloat(cs.paddingLeft) || 0;
 }
 export function resetInput() { IN.acts.length = 0; IN.press = false; IN.joyId = null; IN.joyBase = null; IN.mx = 0; IN.my = 0; IN.joyK = 0; IN.kick = null; IN.kbKick = null; IN.ptrBtn.clear(); IN.swDown = null; IN.slideOver = null; }
