@@ -375,7 +375,7 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
 - Neden uyudu: yoklama günde tek okuma isteğiydi ve 5 Aralık'a kadar her gün 200 aldı; proje yine de 6 Aralık'ta uyutuldu. Supabase "haftalık veri tabanı etkinliği çok azsa" uyutuyor; günde birkaç istek çoğu zaman yetiyor ama garanti değil. Yoklama 4 saatte bire ve üç tabloya çıkarıldı (her istek üç kez denenir). Kesin çözüm ücretli plan; yayın öncesi gerekecek.
 - Not: `supabase-deploy` içindeki migrasyon adımı hep atlanıyor (veri tabanı şifresi gizli değişkeni yok); tablolar SQL Editor'den kurulmuştu. Hesap silme özelliği Edge Function ile yapılabilir (deploy çalışıyor).
 
-## Yatay kurgu, ikinci tur kritikler (17 Aralık, gece) — henüz uygulanmadı, "başla" bekleniyor
+## Yatay kurgu, ikinci tur kritikler (17 Aralık, gece) — 18 Aralık gecesi uygulandı (aşağıda)
 - **Kullanıcı:** Maç sekmesinde Fikstür / Puan durumu sekmeleri hizayı bozuyor (yatay ve dikey simetri önemli); seçim kutucukları parlak beyaz olmasın, temaya uysun; Kulübünü kur daha heyecanlı, ayrıntılı ve zarif olsun; ana menüde Görevler, Ödüller, Premium da mod kartları gibi görünsün, liste kaydırmalı ve rulet benzeri vurgulu olabilir; Maç Modu'nda Elo verilmeyecekti (ya da arka planda saklanacaktı) diye hatırlıyor.
 - **Öneriler (onay bekliyor; dokümanda Görsel Stil ve Ses sekmesinde):**
   - Hiza kuralı: sekme satırı ya tüm içerik genişliğinde ya üst şeritte; panolar aynı üst ve alt çizgide; ana düğme her ekranda aynı boyda ve köşede.
@@ -384,3 +384,22 @@ Commit sırası: 8ee1406 hız/pencereler → dd51833 şekiller → 7402036 göre
   - Kulübünü kur: sahne + üç kısa adım + hazır palet + arma biçimi ve forma deseni (yeni içerik) + kuruluş anı; her adım hazır seçimle gelir.
   - Ana menü çarkı: altı giriş aynı kart biçiminde, solda dönen çark, sağda sahne, ana düğme sağ altta; dokunma doğrudan seçer, dönüş kısa, görünüm orta saha çemberi, son oynanan modla açılır.
 - **Uygulama sırası ("başla" gelince):** ortak hiza ve kontroller → ana menü çarkı → Kulübünü kur → kariyer ekranları → Maç Modu (güç seviyesiyle seçim). Web sürümünde telefon dik tutulursa "yan çevir" uyarısı; iOS paketinde yataya kilit.
+
+## Yatay arayüz oyuna işlendi (18 Aralık, gece) — kullanıcı "başla, tüm arayüzü canlıya al" dedi
+- **Kapsam:** üretim istemcisinin (`client/`) bütün ekranları yatay düzene geçti; kurallar ve hesaplar (model, motor, bulut) değişmedi. Çalışma planı, ekran boyutu kuralları ve deneme listesi: `design/uygulama/PLAN.md`.
+- **Uygulanan kararlar:** yalnız yatay; A · Stat gecesi; açıklama metni yerine bilgi düğmesi; ana düğme her ekranda sağ altta ve aynı boyda; ikinci seviye sekmeler üst şeritte (Kulüp, Maç, Transfer, Taktik, Ayarlar), sezon/hafta kasanın yanında; "Havuz", "Transfer", "Müze" adları; Kulüp tarihi Müze'de; açılış ekranında yalnız ad ve iki düğme; ana menüde altı giriş sonsuz çarkta, sağda sahne; Kulübünü kur üç adım + kuruluş anı + profilden düzenleme; Maç Modu'nda güç seviyesiyle takım seçimi, taktik maç odasında; temaya uygun kutucuk ve seçenekler.
+- **Yeni veri:** `club.crest` (biçim, desen), `club.kit` (desen); kayıtta yoksa kulüp adından türetilir, eski kayıtlar aynen açılır. Maç Modu takımlarının yıldız ve hat güçleri `MM_LEVEL` (öneri değerler; onay bekliyor).
+- **Elo:** Maç Modu'nda gösterilmiyor ve bilgisayara karşı değişmiyor; kayıttaki değer duruyor (online eşleşme için). Eski kayıtlardaki "son maç" satırının sonundaki Elo farkı gösterilmiyor.
+- **Sahada forma deseni:** oyuncu disklerinde kulübün forma deseni çiziliyor (çubuklu, yarım, çizgili, kuşaklı). Desenin ikinci rengi rakibin rengine benziyorsa disk düz çizilir. Kaleci düz. Bu, onaylı listede "kararsız" duran bir işti; beğenilmezse tek satırla kapanır (`kitPats`).
+- **Çentikli telefon:** ilk sürümde güvenli alan hesaba katılmadan yalnız 844×390 çıplak ekranda denenmişti; iPhone 13–16'da sağdan ve soldan 47–62 px gidince futbolcu sayfası ve orta taktik sıkışıyordu. Güvenli alan değerleri tek yerden okunur oldu, dar düzen kullanılabilir genişliğe göre seçiliyor, orta sütunlar kendi genişliğine göre diziliyor. Maçtaki radar da güvenli alanın içine alındı (eskiden köşe yuvarlağının altında kalabiliyordu).
+- **Düzeltilen hatalar (bu iş sırasında bulunanlar):** çarkta parmak durduktan sonra bırakınca eski hızla savurma; üst şeritte sekmeler sığmayınca ilk sekmenin soldan kesilmesi (İngilizce + iPhone); seçim kutusunda yazının oka girmesi; para biriminin alt satıra düşmesi; alçak ekranda derin taktikte alt düğmelerin görünmemesi; maç odasında kupa başlığının kesilmesi.
+- **Klavye:** yatay telefonda klavye ekranın yarısını kaplar. Giriş pencerelerinde onay tuşu sıradaki alana geçer, son alanda gönderir; kulüp kurulumunda klavyeyi kapatır. Yazılan alan klavyenin üstünde kalacak biçimde sahne kayar. Taklit klavyeyle denendi; gerçek cihazda denenmedi.
+- **Denemeler:** PLAN.md'deki yedi betik; son koşuda hepsi hatasız. İki tam sezon (sezon sonu, yeni sezon, transfer dönemi, kupa) ve bir Maç Modu maçı baştan sona arayüzden oynatıldı.
+- **Bakılamayanlar:** gerçek iPhone'da yön kilidi ve klavye; gerçek hesapla giriş (kullanıcının e-postası istenmedi); Android cihaz.
+- **Yapılmayanlar:** hesap silme (birlikte, gerçek hesapla denenecek); Başarımlar (yer tutucu); ilk girişte ipucu balonları; ses.
+- **Gözlemler (karar bekleyen küçük konular):**
+  - Ödül defterinde günlük sınır dolunca "+0 PP" satırları yazılıyor (eskiden beri). Gizlenebilir ya da "sınır" diye işaretlenebilir.
+  - Ayarlar'daki "Renk körü modu" eskiden beri hiçbir şeyi değiştirmiyor. Forma desenleri artık varken bu mod iki takıma farklı desen zorlayabilir.
+  - İngilizcede oyun anlayışı, özellik ve durum kuralı adları Türkçe kalıyor (eskiden beri).
+  - Çentikli telefonda sağ ve sol güvenli alan eşit bırakıldı (toplam 94–124 px). Çentiğin olmadığı taraf ileride daraltılabilir.
+  - Tasarım tuvalindeki 38 çizim eski öneri hâlinde; gerçek ekran görüntüleriyle yenilenebilir.

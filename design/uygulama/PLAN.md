@@ -17,20 +17,42 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 
 ## Mimari
 - `index.html`: `#stage` (ölçeklenen kap) > `#app` (ızgara: `#aTabs` sol şerit, `#aTop` üst şerit, `#aBody`, `#aFoot`) + `#sheet`, `#toasts`, `#modal`, `#errBox`, `#turn`. `#match` ölçek dışında.
-- `core/fit.ts`: sanal tuval. Yükseklik 360–430 arası ise ölçek 1; küçükse küçült, büyükse (tablet/masaüstü) büyüt. Dokunmatik + dik = "yan çevir".
+- `core/fit.ts`: sanal tuval. Yükseklik 360–460 arası ise ölçek 1; küçükse küçült, büyükse (tablet/masaüstü) 844×390 tasarım boyutunu ekrana sığdır. Dokunmatik + dik = "yan çevir".
 - `core/router.ts`: View'a `subs/onSub` (üst şerit sekmeleri), `chips` eklendi; kaydırma konumu panolarda korunur.
 - Düzen sınıfları: `.lay` (ızgara) + `.pane` (pano). (`.cols` maç içi panelde kullanılıyor, çakışmasın.)
 - `core/crest.ts`: arma ve forma SVG üreticisi. `core/ui.ts`: lay/pane/card(info)/segc/chk/stepper/stars.
 - Yazı tipleri: `client/static/fonts/*.woff` (Barlow, Barlow Condensed; OFL) → `app/fonts/`.
 
-## Durum
-- [ ] kabuk (index, style, router, fit, ui, crest, yazı tipleri)
-- [ ] açılış + hesap pencereleri
-- [ ] kulübünü kur (sihirbaz) + düzenleme
-- [ ] ana menü çarkı
-- [ ] kariyer: kulüp / takım / maç / transfer / futbolcu
-- [ ] maç odası / kadro / taktik (kolay, orta, derin) / rapor
-- [ ] Maç Modu seçim + Elo kaldırma
-- [ ] görevler / ödüller / profil / müze / ayarlar / premium
-- [ ] maç ekranı renk uyumu
-- [ ] testler (3 boyut ekran görüntüsü + akış) ; main'e al ; ios.yml (yataya kilit) ; doküman + REVIEW
+## Durum (18 Aralık 2026, sabaha karşı): bitti, `main`'e alındı
+- [x] kabuk (index, style, router, fit, ui, crest, yazı tipleri)
+- [x] açılış + hesap pencereleri
+- [x] kulübünü kur (üç adım) + profilden düzenleme
+- [x] ana menü çarkı (sonsuz)
+- [x] kariyer: kulüp / takım / maç / transfer / futbolcu
+- [x] maç odası / kadro / taktik (kolay, orta, derin) / rapor
+- [x] Maç Modu: güç seviyesiyle seçim; Elo gösterilmiyor ve değişmiyor
+- [x] görevler / ödüller / profil / müze / ayarlar / premium
+- [x] maç ekranı: renk uyumu, forma deseni disklerde, radar güvenli alanda
+- [x] denemeler; `main`; `ios.yml` (iPhone yataya kilit)
+
+## Ekran boyutları ve güvenli alan
+- Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
+- Güvenli alan (çentik, köşe yuvarlağı, alt çizgi) `--sil/--sir/--sib` değişkenlerinden okunur; içerik ve ana düğme bu alanın içinde kalır, sol şeridin zemini kenara kadar uzar.
+- `body.narrow` (kullanılabilir genişlik < 760: 667×375 ve çentikli 812–874 px telefonlar): şerit, sütunlar ve ana düğme daralır.
+  `body.tight` (< 700): üst şeritte sezon/hafta yazısı gizlenir, tablolar sıkışır. `body.short` (kullanılabilir yükseklik < 372): seçim kutuları ve taktik sahası küçülür.
+- Orta sütunlar kendi genişliğine göre dizilir (container query): futbolcu sayfasında ikili alanlar ve kıyas tablosu, orta taktikte talimatlar. Desteklemeyen tarayıcıda tek sütun kalır.
+- Üst şeritte sekmeler sığmazsa önce sezon/hafta yazısı gizlenir (`#aTop.crowd`), yine sığmazsa şerit yana kayar.
+
+## Denemeler (`design/uygulama/*.cjs`; yerelde `python3 -m http.server 8765` ile `/football-madness/app/`)
+- `shots2.cjs <ad> <GxY> [ekranlar]`: 54 ekranın görüntüsü. `INSETS=sol,sağ,alt` güvenli alanı taklit eder. Bakılan boyutlar: 844×390, 667×375, 932×430, 800×360;
+  çentikli: 852×393 (59/59/21), 844×390 (47/47/21), 956×440 (62/62/21), 812×375 (50/50/21).
+- `flows.cjs`: yeni kullanıcı → kulüp kurulumu → çark (sürükleme, savurma, klavye, sonsuz dönüş) → kariyer (maç, tesis, antrenman, kadro, taktik, transfer filtresi) → Maç Modu maçı baştan sona.
+- `season.cjs`: iki tam sezon (sezon sonu, yeni sezon, transfer dönemi, kupa maçı, müze).
+- `states.cjs`: transfer dönemi açık, teklifler, sezon sonu, İngilizce, dik telefon, masaüstü, tablet, giriş pencereleri; sahte bulutla kayıt → doğrulama → kurulum → eşitleme → çıkış → başka cihazdan giriş; yazı ölçeği %130 + yüksek kontrast.
+- `matchstates.cjs`: Team play göstergeleri, duraklatma, taktik paneli sekmeleri, çıkış onayı, devre arası, tekrar izleme. `kb.cjs`: ekran klavyesi taklidi. `en15.cjs`: İngilizce + çentikli telefon.
+- Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da yön kilidi, gerçek klavye davranışı, gerçek hesapla giriş.
+
+## Bilerek yapılmayanlar
+- Hesap silme (gerçek hesapla denenmeden yayınlanmaz). Başarımlar (yer tutucu). İlk girişte ipucu balonları. Ses.
+- Maç Modu yıldız ve hat güçleri öneri değerlerdir (`model/templates.ts`, `MM_LEVEL`).
+- İngilizcede oyun anlayışı, özellik ve durum kuralı adları Türkçe kalıyor (eskiden beri; veri adları çevrilmedi).

@@ -90,7 +90,7 @@ body.bare #aBody { grid-column: 1 / -1; grid-row: 1 / -1; padding: 0; }
 .seg button[aria-pressed="true"] { background: #25342c; color: var(--chalk); }
 .seg button:disabled { opacity: .45; cursor: default; }
 .seg.sm button { padding: 5px 10px; font-size: .9rem; }
-.seg.subs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin: 0 4px; } .seg.subs button { padding: 6px 12px; font-size: .95rem; flex: 0 0 auto; }
+.seg.subs { position: relative; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; margin: 0 4px; } #aTop.crowd #aChips .wk { display: none; } .seg.subs button { padding: 6px 12px; font-size: .95rem; flex: 0 0 auto; }
 .seg.opt { display: flex; width: 100%; } .seg.opt button { flex: 1 1 0; padding: 8px 4px; font-size: .92rem; line-height: 1.15; white-space: normal; min-width: 0; }
 .seg.opt.wrap { flex-wrap: wrap; } .seg.opt.wrap button { flex: 1 1 30%; }
 .badge { min-width: 18px; height: 18px; border-radius: 9px; background: var(--flood); color: var(--on-flood); font: 700 11px/18px var(--font-body); text-align: center; padding: 0 5px; box-sizing: border-box; font-style: normal; display: inline-block; }
@@ -163,7 +163,7 @@ label.chk { display: flex; align-items: center; gap: 9px; min-height: 34px; curs
 .li .num { width: 28px; font-family: var(--font-display); font-weight: 700; font-size: 1.3em; color: var(--flood); text-align: center; flex: 0 0 auto; }
 .li .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; } .li .sub { color: var(--muted); font-size: .85em; } .li .gg { margin-left: auto; font-family: var(--font-display); font-weight: 600; font-size: 1.3em; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; }
 .li > div:nth-child(2), .li.static > div:first-child { flex: 1 1 auto; min-width: 0; }
-.li.static { cursor: default; } .li.static > .gg { flex: 0 0 auto; } .li .acts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; } .li .acts b { font-family: var(--font-display); font-size: 1.1em; }
+.li.static { cursor: default; } .li.static > .gg { flex: 0 0 auto; } .li .acts { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; white-space: nowrap; } .li .acts b { font-family: var(--font-display); font-size: 1.1em; }
 .lhead { color: var(--muted); font-size: .84em; padding: 2px 8px; }
 .ev { display: flex; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--hair); align-items: baseline; } .ev .t { width: 40px; color: var(--muted); font-family: var(--font-display); font-weight: 600; flex: 0 0 auto; } .ev .me { font-weight: 700; }
 .wk { margin: 10px 0 2px; display: flex; align-items: center; gap: 8px; } .wk:first-child { margin-top: 0; }
@@ -351,7 +351,7 @@ body.scr-home .lay > .pane:last-child { margin-bottom: 0; }
 /* ---------- küçük telefon (sanal genişlik 740'ın altı; örnek 667×375) ---------- */
 body.narrow { --cta-w: 196px; --rail: 56px; --gap: 8px; }
 body.tight #aChips .wk, body.scr-room #aChips .wk { display: none; } /* maç odasında hafta başlıkta yazar; şeritte karşılaşmaya yer kalır */
-body.tight .grid th button, body.tight .grid td { padding-left: 5px; padding-right: 5px; }
+body.tight .grid th button, body.tight .grid td { padding-left: 5px; padding-right: 5px; } body.tight .kv { padding-left: 7px; padding-right: 6px; } body.tight .kv b { font-size: 1.02em; letter-spacing: 0; } body.tight .kv span { overflow: hidden; text-overflow: ellipsis; }
 body.narrow .lay.home { grid-template-columns: 226px minmax(0, 1fr); }
 body.narrow .lay.player { grid-template-columns: 168px minmax(0, 1fr) var(--cta-w); }
 body.narrow .lay.tac { grid-template-columns: minmax(240px, 286px) minmax(0, 1fr); }

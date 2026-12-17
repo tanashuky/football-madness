@@ -116,15 +116,23 @@ export function render() {
         subs.innerHTML = String(html `${v.subs.map((tb) => html `<button role="tab" data-sub="${tb.id}" aria-pressed="${tb.on ? 'true' : 'false'}">${tb.label}${tb.badge ? html `<i class="badge">${tb.badge}</i>` : ''}</button>`)}`);
         subs.onclick = (e) => { const b = e.target.closest('button'); if (b && v.onSub)
             v.onSub(b.dataset.sub); };
-        const on = subs.querySelector('[aria-pressed="true"]');
-        if (on && subs.scrollWidth > subs.clientWidth)
-            subs.scrollLeft = Math.max(0, on.offsetLeft - 24);
     }
     else {
         subs.hidden = true;
         subs.innerHTML = '';
     }
     $('aChips').innerHTML = String(v.chips !== undefined ? v.chips : R.chips ? R.chips(R.screen, hasTabs) : '');
+    // sekmeler serite sigmiyorsa once sezon/hafta yazisi gizlenir; yine sigmazsa serit kayar ve secili sekme gorunur kalir
+    const top = $('aTop');
+    top.classList.remove('crowd');
+    subs.scrollLeft = 0;
+    if (!subs.hidden) {
+        if (subs.scrollWidth > subs.clientWidth + 1)
+            top.classList.add('crowd');
+        const on = subs.querySelector('[aria-pressed="true"]');
+        if (on && subs.scrollWidth > subs.clientWidth + 1)
+            subs.scrollLeft = Math.max(0, on.offsetLeft - 24); // .seg.subs konumlu: offsetLeft seride gore
+    }
     // govde: ayni ekran (ve ayni sekme) yeniden cizilirken panolarin kaydirma konumu korunur; ekran degisince basa doner
     const key = R.screen + '|' + (R.ctx && R.ctx.tab || '') + '|' + (R.ctx && R.ctx.sub || '') + '|' + (R.ctx && R.ctx.level || '') + '|' + (R.ctx && R.ctx.id || '');
     const body = $('aBody');
