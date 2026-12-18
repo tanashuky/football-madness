@@ -1,5 +1,6 @@
-// Ana menu: solda sonsuz donen cark (Kariyer, Mac Modu, Online, Gorevler, Oduller, Premium), sagda secili girisin sahnesi,
+// Ana menu: solda sonsuz donen cark (Kariyer, Mac Modu, Online, Premium, Cikis, Oduller, Gorevler), sagda secili girisin sahnesi,
 // ana dugme sag altta. Sol basparmak cevirir, sag basparmak onaylar. Karta dokunmak dogrudan secer; cark son oynanan modla acilir.
+// "Cikis" (oyundan cikis) carkin bir girisidir: kirmizi yazilir, sahnesi onay sorar, sag alttaki dugme cikar.
 import { $, html, raw } from '../core/html.js';
 import { t, fmtNum } from '../core/i18n.js';
 import { go, register, R } from '../core/router.js';
@@ -10,15 +11,16 @@ import { crestSvg } from '../core/crest.js';
 import { nextFixture, rank, seasonDone } from '../model/career.js';
 import { CAP, rollCaps } from '../model/rewards.js';
 import { claimable, roll } from '../model/missions.js';
-// carkta komsuluk: Kariyer'in ustunde Gorevler ve Oduller, altinda Mac Modu ve Online
-const ORDER = ['career', 'mm', 'online', 'premium', 'rewards', 'missions'];
+// carkta komsuluk: Kariyer'in ustunde Gorevler ve Oduller, altinda Mac Modu ve Online.
+// Cikis, Kariyer'in tam karsisindadir (Premium'dan sonra, Oduller'den once): acilista gorunmez, asagi cevirdikce kayarak gelir.
+const ORDER = ['career', 'mm', 'online', 'premium', 'exit', 'rewards', 'missions'];
 const MODE_KEY = 'fm.home.mode';
 let cur = null; // bu oturumda carkin durdugu giris
 export function playedMode(id) { cur = id; try {
     localStorage.setItem(MODE_KEY, id);
 }
 catch (e) { } }
-function startId() { if (cur)
+function startId() { if (cur && cur !== 'exit')
     return cur; let m = null; try {
     m = localStorage.getItem(MODE_KEY);
 }
@@ -31,6 +33,7 @@ const MOTIF = {
     missions: '<polyline points="156,40 170,54 198,24"/><rect x="214" y="32" width="88" height="12" rx="6"/><polyline points="156,88 170,102 198,72"/><rect x="214" y="80" width="62" height="12" rx="6"/><rect x="158" y="126" width="34" height="28" rx="6"/><rect x="214" y="134" width="76" height="12" rx="6"/>',
     rewards: '<path d="M198 22h76v30c0 24-16 40-38 40s-38-16-38-40z"/><path d="M198 32h-22c0 22 10 34 26 36"/><path d="M274 32h22c0 22-10 34-26 36"/><path d="M236 92v28"/><path d="M208 130h56"/>',
     premium: '<path d="M236 14l19 39 43 6-31 30 7 43-38-20-38 20 7-43-31-30 43-6z"/>',
+    exit: '<path d="M236 16h-44a10 10 0 0 0-10 10v118a10 10 0 0 0 10 10h44"/><path d="M222 85h84"/><path d="M280 59l26 26-26 26"/>',
 };
 const motif = (id) => raw(`<svg class="motif" viewBox="0 0 320 220" preserveAspectRatio="xMaxYMin meet" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MOTIF[id]}</svg>`);
 function lineOf(id) {
@@ -52,11 +55,13 @@ function lineOf(id) {
     }
     if (id === 'rewards')
         return `${fmtNum(db.rewards.pp)} ${t('home.pp')} · ${db.rewards.boosts} ${t('home.boosts')}`;
+    if (id === 'exit')
+        return t('quit.line');
     return t('sys.soon');
 }
 // eski kayitlarda son sonucun sonunda Elo farki yazar; gosterilmez
 const lastMm = () => String(store.db.mm.last || '').replace(/\s*\([+\-−]?\d+\)\s*$/, '');
-const NAME = { career: 'home.career', mm: 'home.mm', online: 'home.online', missions: 'home.missions', rewards: 'home.rewards', premium: 'home.premium' };
+const NAME = { career: 'home.career', mm: 'home.mm', online: 'home.online', missions: 'home.missions', rewards: 'home.rewards', premium: 'home.premium', exit: 'quit.title' };
 function stageOf(id) {
     const db = store.db;
     const k = db.career;
@@ -89,6 +94,8 @@ function stageOf(id) {
         const r = db.rewards;
         inner = html `<h3>${t('home.rewards')}</h3><p class="big">${fmtNum(r.pp)}<small>${t('home.pp')}</small> &nbsp;${r.boosts}<small>${t('home.boosts')}</small></p><p class="sline">${t('rewards.cap.short', { d: r.day.pp, dcap: CAP.day, s: r.season.pp, scap: CAP.season })}</p><div class="srow"></div>`;
     }
+    else if (id === 'exit')
+        inner = html `<h3>${t('quit.title')}</h3><p class="sline">${t('quit.confirm')}</p><div class="srow"></div>`;
     else
         inner = html `<h3>${t('home.premium')}</h3><p class="sline">${t('home.premium.desc')}</p><div class="srow"></div>`;
     return html `<i class="beam"></i>${motif(id)}${inner}`;
@@ -104,6 +111,8 @@ function footOf(id) {
         return b(t('home.missions.open'));
     if (id === 'rewards')
         return b(t('rewards.ledger'));
+    if (id === 'exit')
+        return html `<button class="btn prim bad" id="hGo">${t('quit.ok')}</button>`;
     return b(t('sys.soon'), true);
 }
 function enter(id) {
@@ -135,26 +144,37 @@ register('home', () => {
     const start = startId();
     const n = claimable(db);
     return { title: html `${crestSvg(c, 26)}<span>${c.name}</span>`, back: false,
-        html: lay('home', pane('wheelwrap fix', html `<div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${t('nav.home')}">
+        html: lay('home', pane('wheelwrap', html `<div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${t('nav.home')}">
         <svg class="arc" aria-hidden="true"><g id="wArc"></g><path id="wPtr" fill="var(--flood)"/></svg>
-        ${ORDER.map((id, i) => html `<button class="wcard ${id === 'online' || id === 'premium' ? 'locked' : ''}" data-i="${i}" data-id="${id}" role="option" tabindex="-1"><b>${t(NAME[id])}${id === 'online' || id === 'premium' ? html `<i class="lock"></i>` : ''}${id === 'missions' && n ? html `<i class="badge">${n}</i>` : ''}</b><span>${lineOf(id)}</span></button>`)}
-      </div><button class="quit" id="hQuit" type="button">${t('quit.title')}</button>`), pane('p-stage', html `<section class="card stage grow" id="hStage">${stageOf(start)}</section>`)),
+        ${ORDER.map((id, i) => html `<button class="wcard ${id === 'online' || id === 'premium' ? 'locked' : id === 'exit' ? 'exit' : ''}" data-i="${i}" data-id="${id}" role="option" tabindex="-1"><b>${id === 'exit' ? html `<i class="xi"></i>` : ''}${t(NAME[id])}${id === 'online' || id === 'premium' ? html `<i class="lock"></i>` : ''}${id === 'missions' && n ? html `<i class="badge">${n}</i>` : ''}</b><span>${lineOf(id)}</span></button>`)}
+      </div>`), pane('p-stage', html `<section class="card stage grow" id="hStage">${stageOf(start)}</section>`)),
         foot: footOf(start),
-        after: () => { wheel(start); const q = $('hQuit'); if (q)
-            q.onclick = () => { quitGame(); }; } };
+        after: () => wheel(start) };
 });
-// Oyundan cikis (carkin altindaki kirmizi dugme). Hesaptan cikis degildir: oturum acik kalir, oyun kapanir.
+// Oyundan cikis: carkin "Cikis" girisi secilince sahne onay sorar, sag alttaki "Evet, cik" dugmesi cikar (ayri pencere yok).
+// Hesaptan cikis degildir: oturum acik kalir, oyun kapanir. Karta ikinci kez dokunmak ya da Enter tusu cikmaz; yalniz dugme cikar.
 // iPhone paketinde yerel kopru uygulamayi ana ekrana gonderir (iOS'ta uygulama kendini sonlandiramaz; arka planda kalir).
 // Android paketinde (ileride) Capacitor App eklentisi uygulamayi kapatir. Tarayicida pencere kapatilmaya calisilir; tarayici izin vermezse bilgi verilir.
+let quitting = false;
 async function quitGame() {
-    if (!(await confirmBox(t('quit.confirm'), t('quit.ok'), true)))
+    if (quitting)
         return;
+    quitting = true;
+    const g = $('hGo');
+    if (g)
+        g.disabled = true;
     // bekleyen kayit varsa hesaba simdi yazilir (en cok 1,2 sn beklenir; cihazdaki kayit zaten gunceldir)
     try {
         if (CLOUD.user && store.db.account)
             await Promise.race([CLOUD.push(), new Promise((r) => setTimeout(r, 1200))]);
     }
     catch (e) { }
+    // cark baslangic girisine doner: oyuna geri donen kisi cikis sorusuyla degil, kaldigi modla karsilasir
+    cur = null;
+    if (R.screen === 'home')
+        go('home', {});
+    await new Promise((r) => setTimeout(r, 90)); // yeni ekran cizilsin: iOS arka plana gecerken ekranin goruntusunu alir
+    quitting = false;
     const w = window;
     try {
         const h = w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.fmNative;
@@ -245,6 +265,7 @@ function wheel(start) {
         const st = $('hStage');
         if (st) {
             st.innerHTML = String(stageOf(id));
+            st.classList.toggle('exit', id === 'exit');
             st.classList.remove('swap');
             void st.offsetWidth;
             st.classList.add('swap');
@@ -262,7 +283,10 @@ function wheel(start) {
     function bindStage() {
         const g = $('hGo');
         if (g)
-            g.onclick = () => enter(ORDER[sel]);
+            g.onclick = () => { if (ORDER[sel] === 'exit')
+                quitGame();
+            else
+                enter(ORDER[sel]); };
         const nw = $('careerNew');
         if (nw)
             nw.onclick = async () => { if (await confirmBox(t('career.endleague.confirm'), t('home.career.new'), true))

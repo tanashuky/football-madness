@@ -36,7 +36,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] denemeler; `main` (56fbc4d); `ios.yml` (iPhone yataya kilit, e8aa4a7) → TestFlight 1.0 (7) yüklendi
 
 ## 18 Aralık sabahı: ilk deneme kritikleri (bitti; `main` 2d8bf81, TestFlight 1.0 (8))
-- [x] Ana menüde çarkın altında kırmızı "Çıkış" (oyundan çıkış; onay sorar). iPhone paketinde uygulamayı ana ekrana gönderir, tarayıcıda sekmeyi kapatmayı dener, kapanmazsa kısa not gösterir.
+- [x] Ana menü çarkında kırmızı "Çıkış" girişi (oyundan çıkış): çarkla kayarak gelir (sıra: Kariyer, Maç Modu, Online, Premium, Çıkış, Ödüller, Görevler). Seçilince sahne "emin misin?" diye sorar, sağ alttaki "Evet, çık" çıkar; ayrı onay penceresi yok. iPhone paketinde uygulamayı ana ekrana gönderir, tarayıcıda sekmeyi kapatmayı dener, kapanmazsa kısa not gösterir. (İlk sürümde çarkın altında sabit düğmeydi; kullanıcı çarkın girişi olmasını istedi.)
 - [x] "Hesaptan çık": Profil'de ve Ayarlar > Hesap'ta; ilk kurulum sihirbazında üst şeritte (yanlış hesapla giren için). Çıkmadan önce kayıt hesaba yazılır, yazılamazsa çıkılmaz; çıkınca cihazdaki kayıt silinir (ayarlar kalır).
 - [x] Maç Modu maç odasında "Kadro" ve "Detaylı taktik": kariyerdeki kadro ve taktik tahtası (Kolay, Orta, Derin) aynen açılır. Maç Modu'nun taktik kurulumu kayıtta `mm.setup` olarak durur.
 - [x] iPhone: telefon hangi yana çevrilirse ekran o yatay yöne döner; dönme kilidi açıkken de (`client/ios/AppDelegate.swift`, ivmeölçerden okur).
@@ -50,14 +50,14 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - Üst şeritte sekmeler sığmazsa önce sezon/hafta yazısı gizlenir (`#aTop.crowd`), yine sığmazsa şerit yana kayar.
 
 ## Denemeler (`design/uygulama/*.cjs`; yerelde `python3 -m http.server 8765` ile `/football-madness/app/`)
-- `shots2.cjs <ad> <GxY> [ekranlar]`: 54 ekranın görüntüsü. `INSETS=sol,sağ,alt` güvenli alanı taklit eder. Bakılan boyutlar: 844×390, 667×375, 932×430, 800×360;
+- `shots2.cjs <ad> <GxY> [ekranlar]`: 55 ekranın görüntüsü. `INSETS=sol,sağ,alt` güvenli alanı taklit eder. Bakılan boyutlar: 844×390, 667×375, 932×430, 800×360;
   çentikli: 852×393 (59/59/21), 844×390 (47/47/21), 956×440 (62/62/21), 812×375 (50/50/21).
 - `flows.cjs`: yeni kullanıcı → kulüp kurulumu → çark (sürükleme, savurma, klavye, sonsuz dönüş) → kariyer (maç, tesis, antrenman, kadro, taktik, transfer filtresi) → Maç Modu maçı baştan sona.
 - `season.cjs`: iki tam sezon (sezon sonu, yeni sezon, transfer dönemi, kupa maçı, müze).
 - `states.cjs`: transfer dönemi açık, teklifler, sezon sonu, İngilizce, dik telefon, masaüstü, tablet, giriş pencereleri; sahte bulutla kayıt → doğrulama → kurulum → eşitleme → çıkış → başka cihazdan giriş; yazı ölçeği %130 + yüksek kontrast.
 - `matchstates.cjs`: Team play göstergeleri, duraklatma, taktik paneli sekmeleri, çıkış onayı, devre arası, tekrar izleme. `kb.cjs`: ekran klavyesi taklidi. `en15.cjs`: İngilizce + çentikli telefon.
 - `mmtac.cjs`: Maç Modu odası → hızlı seçimler → taktik tahtası (talimat, görev, durum kuralı, rotasyon) → kadro takası → maç → rapor.
-  `exit.cjs`: oyundan çıkış (onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
+  `exit.cjs`: oyundan çıkış (çark girişi, sahnedeki onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
 - Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar

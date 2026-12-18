@@ -38,7 +38,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const sub = async (id) => { await pg.click(`#aSubs [data-sub="${id}"]`); await sleep(200); };
   await pg.evaluate(() => { const db = window.FM.store.db; db.rewards.pp = 180; db.rewards.boosts = 2; });
   await step('home', async () => { await go('home'); await snap(pg, 'home'); });
-  for (const [i, id] of [[1, 'home-mm'], [2, 'home-online'], [3, 'home-missions'], [4, 'home-rewards'], [5, 'home-premium']]) await step(id, async () => { await go('home'); await pg.evaluate((i) => { const c = document.querySelector(`.wcard[data-i="${i}"]`); const r = c.getBoundingClientRect(); const o = { bubbles: true, clientX: r.left + 20, clientY: r.top + r.height / 2, pointerId: 1, button: 0 }; const w = document.getElementById('wheel'); w.dispatchEvent(new PointerEvent('pointerdown', o)); w.dispatchEvent(new PointerEvent('pointerup', o)); }, i); await sleep(600); await snap(pg, id); });
+  // çark: ok tuşuyla istenen girişe çevrilir (sıra: career, mm, online, premium, exit, rewards, missions)
+  for (const id of ['mm', 'online', 'premium', 'exit', 'rewards', 'missions']) await step('home-' + id, async () => { await go('home'); await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 8 && (await pg.evaluate(() => document.querySelector('.wcard.on').dataset.id)) !== id; i++) { await pg.keyboard.press('ArrowDown'); await sleep(430); } await sleep(250); await snap(pg, 'home-' + id); });
   await pg.evaluate(() => { try { localStorage.removeItem('fm.home.mode'); } catch (e) {} });
   await step('mm', async () => { await go('mm'); await snap(pg, 'mm'); });
   await step('mmroom', async () => { await go('mm'); await pg.click('#mmGo'); await pg.waitForSelector('#rStart', { state: 'attached' }); await sleep(200); await snap(pg, 'mmroom'); });
@@ -68,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const id of ['game', 'access', 'account', 'about']) await step('settings-' + id, async () => { await go('home'); await go('settings', { sub: id }); await snap(pg, 'settings-' + id); });
   await step('premium', async () => { await go('home'); await go('premium'); await snap(pg, 'premium'); });
   await step('report', async () => { await go('career', { tab: 'match', sub: 'fixture' }); await pg.click('#aFoot [data-go="room"]'); await pg.waitForSelector('#rSim', { state: 'attached' }); await pg.click('#rSim', { force: true }); await pg.waitForSelector('.scorec'); await sleep(200); await snap(pg, 'report'); });
-  await step('modal', async () => { await go('home'); await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 6 && (await pg.evaluate(() => document.querySelector('.wcard.on').dataset.id)) !== 'career'; i++) { await pg.keyboard.press('ArrowDown'); await sleep(420); } await pg.click('#careerNew'); await sleep(250); await snap(pg, 'modal'); await pg.click('#mNo'); });
+  await step('modal', async () => { await go('home'); await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 8 && (await pg.evaluate(() => document.querySelector('.wcard.on').dataset.id)) !== 'career'; i++) { await pg.keyboard.press('ArrowDown'); await sleep(420); } await pg.click('#careerNew'); await sleep(250); await snap(pg, 'modal'); await pg.click('#mNo'); });
   await ctx.close();
   if (want('pitch') || want('panel') || want('mmreport')) {
     ({ ctx, pg } = await open(true)); if (await pg.$('#guest')) await pg.click('#guest');

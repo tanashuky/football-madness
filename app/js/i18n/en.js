@@ -195,5 +195,5 @@ export const en = {
     // Match Mode: detailed tactics (18 Dec)
     'room.tactics.full': 'Detailed tactics', 'room.custom.duties': '{n} custom duties', 'room.custom.rules': '{n} situation rules', 'room.custom.rot': '{n} rotations', 'room.custom.shape': 'custom shape',
     // quit the game (main menu)
-    'quit.title': 'Quit', 'quit.confirm': 'Quit the game?', 'quit.ok': 'Quit', 'quit.web': 'In a browser, close the tab to quit.',
+    'quit.title': 'Quit', 'quit.line': 'Close the game', 'quit.confirm': 'Are you sure you want to quit?', 'quit.ok': 'Yes, quit', 'quit.web': 'In a browser, close the tab to quit.',
 };

@@ -1,4 +1,4 @@
-// Çıkışlar: ana menüde "Çıkış" (oyundan çıkış) ve Profil / Ayarlar / kurulumda "Hesaptan çık" (sahte bulutla)
+// Çıkışlar: ana menü çarkında "Çıkış" girişi (oyundan çıkış; sahnesi onay sorar) ve Profil / Ayarlar / kurulumda "Hesaptan çık" (sahte bulutla)
 const { chromium } = require('playwright'); const BASE = 'http://127.0.0.1:8765/football-madness/app/'; const OUT = '/home/claude/design/shots2';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
@@ -32,14 +32,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('kurulumda "Hesaptan çık" düğmesi var', await pg.evaluate(() => { const b = document.getElementById('aExit'); return b && !b.hidden && /Hesaptan çık/.test(b.textContent); }));
   await mkClub('A Spor'); ok('ana menü', (await scr()) === 'home'); await sleep(1900); await snap('home');
   ok('ana menüde üst şeritte hesap çıkışı yok', await pg.evaluate(() => document.getElementById('aExit').hidden));
-  ok('çarkın altında kırmızı "Çıkış"', await pg.evaluate(() => { const q = document.getElementById('hQuit'), w = document.getElementById('wheel'); if (!q || !w) return false; const a = q.getBoundingClientRect(), b = w.getBoundingClientRect(); const col = getComputedStyle(q).color; return q.textContent.trim() === 'Çıkış' && a.top >= b.bottom - 1 && a.bottom <= innerHeight - 21 + 1 && /234, 93, 82/.test(col); }), await pg.evaluate(() => JSON.stringify(document.getElementById('hQuit').getBoundingClientRect())));
-  console.log('B) oyundan çıkış');
-  await pg.click('#hQuit'); await sleep(250); await snap('quit-confirm'); ok('onay penceresi', /Oyundan çıkılsın mı/.test(await pg.evaluate(() => document.getElementById('modal').innerText)));
-  await pg.click('#mNo'); await sleep(200); ok('vazgeçince menüde kalır', (await scr()) === 'home');
-  await pg.click('#hQuit'); await sleep(200); await pg.click('#mOk'); await sleep(1900); ok('tarayıcıda: bilgi verilir, oturum açık kalır', (await scr()) === 'home' && /sekme/.test(await pg.evaluate(() => document.getElementById('toasts').innerText)) && (await pg.evaluate(() => !!window.FM.CLOUD.user))); await snap('quit-web'); await sleep(2500);
+  ok('sabit çıkış düğmesi yok', !(await pg.$('#hQuit')));
+  ok('açılışta çark Kariyer\'de, "Çıkış" görünmüyor', await pg.evaluate(() => { const c = document.querySelector('.wcard[data-id="exit"]'); return document.querySelector('.wcard.on').dataset.id === 'career' && !!c && +getComputedStyle(c).opacity < 0.05; }));
+  console.log('B) oyundan çıkış: çarkın girişi');
+  const sel = () => pg.evaluate(() => document.querySelector('.wcard.on').dataset.id);
+  const spin = async (id, key = 'ArrowDown') => { await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 8 && (await sel()) !== id; i++) { await pg.keyboard.press(key); await sleep(430); } };
+  const order = []; await pg.evaluate(() => document.getElementById('wheel').focus()); for (let i = 0; i < 7; i++) { order.push(await sel()); await pg.keyboard.press('ArrowDown'); await sleep(430); }
+  ok('çark sırası: Kariyer, Maç Modu, Online, Premium, Çıkış, Ödüller, Görevler', order.join(',') === 'career,mm,online,premium,exit,rewards,missions' && (await sel()) === 'career', order.join(','));
+  // sürükleyerek: Premium'dan bir adım aşağı çevirince Çıkış kayarak gelir
+  await spin('premium'); const box = await (await pg.$('#wheel')).boundingBox(); const PITCH = 250 * Math.sin(0.288); const cy = box.y + box.height / 2;
+  await pg.mouse.move(box.x + 120, cy + PITCH / 2); await pg.mouse.down(); await pg.mouse.move(box.x + 120, cy - PITCH / 2, { steps: 8 }); await sleep(140); await pg.mouse.up(); await sleep(450);
+  ok('sürükleyince "Çıkış" seçilir', (await sel()) === 'exit', await sel());
+  ok('kart kırmızı yazılı ve çarkın içinde', await pg.evaluate(() => { const c = document.querySelector('.wcard.exit'), w = document.getElementById('wheel'); const b = c.querySelector('b'); const a = c.getBoundingClientRect(), r = w.getBoundingClientRect(); return /234, 93, 82/.test(getComputedStyle(b).color) && b.textContent.trim() === 'Çıkış' && a.top >= r.top && a.bottom <= r.bottom && c.parentElement === w; }));
+  ok('sahne onay sorar, sağ altta "Evet, çık"', /emin misin/.test(await pg.evaluate(() => document.getElementById('hStage').innerText)) && (await pg.evaluate(() => document.getElementById('hGo').textContent.trim())) === 'Evet, çık' && await pg.evaluate(() => { const g = document.getElementById('hGo').getBoundingClientRect(); return g.right <= innerWidth - 59 + 1 && g.bottom <= innerHeight - 21 + 1 && g.left > innerWidth / 2; }), await pg.evaluate(() => document.getElementById('hStage').innerText.replace(/\n/g, ' | ')));
+  await snap('quit-scene');
+  // seçili karta yeniden dokunmak ya da Enter çıkmaz; yalnız düğme çıkar
   await pg.evaluate(() => { window.__native = []; window.webkit = { messageHandlers: { fmNative: { postMessage: (m) => window.__native.push(m) } } }; });
-  await pg.click('#hQuit'); await sleep(200); await pg.click('#mOk'); await sleep(1700); ok('iPhone paketinde: köprüye "exit" gider', await pg.evaluate(() => window.__native.length === 1 && window.__native[0].cmd === 'exit'), await pg.evaluate(() => JSON.stringify(window.__native)));
+  await pg.evaluate(() => { const c = document.querySelector('.wcard.exit'); const r = c.getBoundingClientRect(); const o = { bubbles: true, clientX: r.left + 30, clientY: r.top + r.height / 2, pointerId: 1, button: 0 }; const w = document.getElementById('wheel'); w.dispatchEvent(new PointerEvent('pointerdown', o)); w.dispatchEvent(new PointerEvent('pointerup', o)); });
+  await pg.evaluate(() => document.getElementById('wheel').focus()); await pg.keyboard.press('Enter'); await sleep(1600);
+  ok('karta dokunmak ve Enter çıkmaz', await pg.evaluate(() => window.__native.length === 0) && (await sel()) === 'exit' && (await scr()) === 'home');
+  await pg.evaluate(() => { delete window.webkit; });
+  // başka girişe dönünce sahne ve düğme eski hâline gelir
+  await spin('rewards'); ok('çark dönünce soru kalkar', !/emin misin/.test(await pg.evaluate(() => document.getElementById('hStage').innerText)) && !(await pg.evaluate(() => document.getElementById('hGo').classList.contains('bad'))));
+  // tarayıcı: düğme sekmeyi kapatmayı dener, kapanmazsa bilgi verir; çark başa döner, oturum açık kalır
+  await spin('exit', 'ArrowUp'); await pg.click('#hGo'); await sleep(1900);
+  ok('tarayıcıda: bilgi verilir, oturum açık kalır, çark başa döner', (await scr()) === 'home' && /sekme/.test(await pg.evaluate(() => document.getElementById('toasts').innerText)) && (await pg.evaluate(() => !!window.FM.CLOUD.user)) && (await sel()) === 'career', await sel()); await snap('quit-web'); await sleep(2500);
+  // iPhone paketi: köprüye "exit" gider; önce kayıt hesaba yazılır, çark başa dönmüş olur
+  await pg.evaluate(() => { window.__native = []; window.__selAtExit = null; window.webkit = { messageHandlers: { fmNative: { postMessage: (m) => { window.__native.push(m); window.__selAtExit = document.querySelector('.wcard.on').dataset.id; } } } }; });
+  await spin('exit'); await pg.click('#hGo'); await sleep(1700);
+  ok('iPhone paketinde: köprüye "exit" gider', await pg.evaluate(() => window.__native.length === 1 && window.__native[0].cmd === 'exit'), await pg.evaluate(() => JSON.stringify(window.__native)));
+  ok('köprü çağrılırken çark başa dönmüş', (await pg.evaluate(() => window.__selAtExit)) === 'career');
   ok('çıkıştan önce kayıt hesaba yazıldı', (await rowsNow())['u-a'].data.account.club.name === 'A Spor'); await pg.evaluate(() => { delete window.webkit; });
+  // başka ekrandan dönünce çark "Çıkış"ta açılmaz
+  await spin('exit'); await pg.evaluate(() => window.FM.go('profile')); await sleep(250); await pg.evaluate(() => window.FM.go('home')); await sleep(350);
+  ok('menüye dönünce çark "Çıkış"ta açılmaz', (await sel()) === 'career', await sel());
   console.log('C) hesaptan çıkış: Profil');
   await pg.evaluate(() => window.FM.go('profile')); await sleep(300); await snap('profile'); ok('Profil\'de "Hesaptan çık"', !!(await pg.$('#pOut')));
   // yazma hatası: çıkış yapılmaz

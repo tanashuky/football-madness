@@ -252,17 +252,16 @@ input.code { font-size: 1.5em; letter-spacing: 8px; text-align: center; width: 1
 
 /* ---------- ana menü: solda sonsuz çark, sağda seçili girişin sahnesi ---------- */
 .lay.home { grid-template-columns: 246px minmax(0, 1fr); }
-.wheel { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; touch-action: none; outline: none; cursor: grab;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%); }
-/* Oyundan çıkış: çarkın altında, kırmızı yazı (hesaptan çıkış Profil ve Ayarlar > Hesap'ta) */
-.pane.wheelwrap { gap: 2px; }
-.quit { all: unset; box-sizing: border-box; align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; height: 34px; margin-left: 22px; padding: 0 12px 0 8px; border-radius: 10px; color: var(--bad); font: 600 .95rem/1 var(--font-body); cursor: pointer; }
-.quit::before { content: ''; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--i-exit) center / contain no-repeat; mask: var(--i-exit) center / contain no-repeat; }
-.quit:active { background: rgba(234, 93, 82, .14); } .quit:focus-visible { outline: 2px solid var(--bad); outline-offset: 2px; }
+.wheel { position: relative; height: 100%; overflow: hidden; touch-action: none; outline: none; cursor: grab; }
 .wheel svg.arc { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .wcard { all: unset; box-sizing: border-box; position: absolute; left: 0; top: 50%; width: 204px; height: 62px; margin-top: -31px; padding: 0 14px 0 16px; border-radius: 14px; background: var(--stand); display: flex; flex-direction: column; justify-content: center; cursor: pointer; will-change: transform, opacity; transform-origin: 0 50%; }
 .wcard b { font: 700 1.5em/1.1 var(--font-display); letter-spacing: .005em; display: flex; align-items: center; gap: 8px; } .wcard span { color: var(--muted); font-size: .84em; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wcard.on { background: var(--raised); box-shadow: inset 3px 0 0 var(--flood), 0 6px 20px rgba(0, 0, 0, .35); }
+/* Oyundan çıkış: çarkın bir girişi, kırmızı yazı (hesaptan çıkış Profil ve Ayarlar > Hesap'ta) */
+.wcard.exit b { color: var(--bad); } .wcard.exit .xi { width: 17px; height: 17px; flex: 0 0 auto; background: currentColor; -webkit-mask: var(--i-exit) center / contain no-repeat; mask: var(--i-exit) center / contain no-repeat; }
+.wcard.exit.on { box-shadow: inset 3px 0 0 var(--bad), 0 6px 20px rgba(0, 0, 0, .35); }
+.stage.exit svg.motif { color: rgba(234, 93, 82, .5); }
+.btn.prim.bad { background: var(--bad); border-color: var(--bad); color: #1d0b09; }
 .wcard.locked b { color: var(--muted); } .wcard .lock { width: 15px; height: 15px; background: currentColor; -webkit-mask: var(--i-lock) center / contain no-repeat; mask: var(--i-lock) center / contain no-repeat; }
 .stage { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 16px 18px; background: radial-gradient(80% 70% at 90% 0%, rgba(255, 244, 170, .26), rgba(255, 244, 170, 0) 62%), linear-gradient(180deg, rgba(8, 12, 10, 0) 14%, rgba(8, 12, 10, .74) 54%, rgba(8, 12, 10, .96) 100%), repeating-linear-gradient(90deg, #1f5231 0 46px, #1b4a2b 46px 92px); box-shadow: inset 0 0 0 1px rgba(232, 238, 232, .06); }
 .stage > * { position: relative; z-index: 1; }

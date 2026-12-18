@@ -424,3 +424,12 @@ Kullanıcı TestFlight 1.0 (7) ile denedi ve üç şey söyledi: çıkış tuşu
   - **Denenemeyen:** Swift kodu bu ortamda derlenemiyor, yalnız GitHub'da derleniyor; dönme ve "Çıkış" gerçek telefonda denenmedi. İlk gerçek deneme kullanıcının telefonunda olacak.
 - **Yayın:** `main` 18 Aralık 09:24'te (TSİ) güncellendi (2d8bf81); `client-build` aynı çıktıyı üretti, Pages yayını başarılı. `ios-testflight` 8. çalışma başarılı: Swift dosyası ilk denemede derlendi, paket TestFlight'a 1.0 (8) olarak yüklendi.
 - **Denemeler:** `mmtac.cjs` (19 kontrol) ve `exit.cjs` (23 kontrol) eklendi; eski yedi betikle birlikte hepsi hatasız. Ekran görüntüleri 844×390, 667×375, 800×360, 932×430 ve çentikli 852×393'te alındı.
+
+### Düzeltme: "Çıkış" çarkın girişi oldu (18 Aralık, öğleden önce)
+Kullanıcı 1.0 (8)'i görünce sordu: "çıkış butonu da ruletle mi geliyor, yoksa sol altta sabit mi? ben ruletle kayarak gelmesini istemiştim. sağdaki görselde de emin misiniz yazar, evet derse çıkar". İlk sürümde düğmeyi çarkın altına sabit koymuştum; istenen, çarkın içinde bir girişti.
+- **Çark:** yedinci giriş "Çıkış" (kırmızı yazı, çıkış simgesi, seçiliyken kırmızı kenar). Sıra: Kariyer, Maç Modu, Online, Premium, **Çıkış**, Ödüller, Görevler. Kariyer'in tam karşısında durur: açılışta görünmez, aşağı çevirdikçe Premium'dan sonra kayarak gelir. Kariyer'in komşuları (üstte Görevler ve Ödüller, altta Maç Modu ve Online) değişmedi. Yer bir satırla değişir (`ORDER`, `home.ts`).
+- **Sahne:** "Çıkış" başlığı, altında "Oyundan çıkmak istediğine emin misin?", sağ altta kırmızı "Evet, çık". Ayrı onay penceresi kalktı; sahne onayın kendisi.
+- **Yanlışlıkla çıkmamak için:** seçili "Çıkış" kartına yeniden dokunmak ya da Enter tuşu çıkmaz (öteki girişlerde bunlar girer); yalnız "Evet, çık" düğmesi çıkar.
+- **Çıkarken:** kayıt hesaba yazılır (en çok 1,2 sn), çark başlangıç girişine döner, sonra uygulama ana ekrana gönderilir. Geri dönen kişi çıkış sorusuyla değil, kaldığı modla karşılaşır. Başka ekrandan menüye dönünce de çark "Çıkış"ta açılmaz.
+- Sabit düğme ve çarktaki alt-üst solma maskesi kaldırıldı; çark eski boyuna döndü.
+- **Denemeler:** `exit.cjs` 30 kontrol (çark sırası, sürükleyerek gelme, kırmızı kart, sahne ve düğme, karta dokunma/Enter çıkmaz, tarayıcı, iPhone köprüsü, çarkın başa dönmesi); `flows.cjs` yedi girişe göre güncellendi; `shots2.cjs` 55 ekran (çark konumları artık ok tuşuyla seçiliyor, adlar içerikle tutuyor). Dokuz betik ve beş boyutta ekran görüntüleri hatasız; İngilizce metinler 812 ve 667 px'te sığıyor.

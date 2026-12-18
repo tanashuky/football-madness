@@ -195,5 +195,5 @@ export const tr = {
     // Mac Modu: detayli taktik (18 Aralik)
     'room.tactics.full': 'Detaylı taktik', 'room.custom.duties': '{n} özel görev', 'room.custom.rules': '{n} durum kuralı', 'room.custom.rot': '{n} rotasyon', 'room.custom.shape': 'özel şekil',
     // oyundan cikis (ana menu)
-    'quit.title': 'Çıkış', 'quit.confirm': 'Oyundan çıkılsın mı?', 'quit.ok': 'Çık', 'quit.web': 'Tarayıcıda oyun, sekme kapatılınca kapanır.',
+    'quit.title': 'Çıkış', 'quit.line': 'Oyunu kapat', 'quit.confirm': 'Oyundan çıkmak istediğine emin misin?', 'quit.ok': 'Evet, çık', 'quit.web': 'Tarayıcıda oyun, sekme kapatılınca kapanır.',
 };
