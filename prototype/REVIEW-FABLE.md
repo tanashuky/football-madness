@@ -434,3 +434,43 @@ Kullanıcı 1.0 (8)'i görünce sordu: "çıkış butonu da ruletle mi geliyor, 
 - Sabit düğme ve çarktaki alt-üst solma maskesi kaldırıldı; çark eski boyuna döndü.
 - **Yayın:** `main` 18 Aralık 11:14'te (TSİ) güncellendi (6574c5e); `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `ios-testflight` 9. çalışma (elle başlatıldı) başarılı, paket TestFlight'a 1.0 (9) olarak yüklendi.
 - **Denemeler:** `exit.cjs` 30 kontrol (çark sırası, sürükleyerek gelme, kırmızı kart, sahne ve düğme, karta dokunma/Enter çıkmaz, tarayıcı, iPhone köprüsü, çarkın başa dönmesi); `flows.cjs` yedi girişe göre güncellendi; `shots2.cjs` 55 ekran (çark konumları artık ok tuşuyla seçiliyor, adlar içerikle tutuyor). Dokuz betik ve beş boyutta ekran görüntüleri hatasız; İngilizce metinler 812 ve 667 px'te sığıyor.
+
+## Kullanıcının maç ve kulüp istekleri (18 Aralık, öğle): tartışılıyor, henüz işlenmedi
+Kullanıcı bir deneme kritiği (ses kaydı) ve kendi isteklerini iletti; "önceki taleplerimle çeliştiğim yerleri belirt, sonra işleme alırız" dedi. Kod ve tasarım belgesiyle karşılaştırma aşağıda; hiçbir şey değiştirilmedi.
+
+| İstek | Bugünkü durum / önceki karar | Durum |
+|---|---|---|
+| Top kontrolüne yardım (topu alırken; topsuz koşuda boş topu almak) | Yardım yalnız pas ve şutta var. İlk dokunuşta hata olasılığı (hızlı top, düşük güç; en çok %45), ilk dokunuş joystick yönüne 1,2 m açar (29 Ekim). Boş topta joystick itiliyken futbolcu topa değil joystick yönüne koşar; alma mesafesi 0,9 m. Joystick bırakılırsa en yakın futbolcu topa kendisi koşar. | Yeni iş |
+| Mükerrer hareket: bloklama değil, tuş zamanlaması ve topa mesafeyle karar | 29 Ekim kararı: top gelmeden basılan Pas/Ara/Şut/Orta "gelişine" niyeti olarak 4 sn saklanır (⚡ etiketi). Vuruştan önce basılan atılır, sonrası saklanır. | 29 Ekim kararını daraltır |
+| Tek dokunuşta pası oyun seçsin (kaleciye geri pas, yakındaki arkadaş) | 28 Ekim kararı: kısa dokunuş koşu yönündeki ±25° konide en uygun arkadaşa gider; konide kimse yoksa 8 m düz pas (boşa). Pas yardımı varsayılanı Kapalı (yanal tolerans 1,2 m). | Kararı genişletir |
+| Kaleci çıkışı pres ile karışıyor | 29 Ekim kararı: Değiştir kısa = oyuncu değiştir, 0,3 sn'den uzun = kaleci çıkar (kendi üçte birimizde düğme "Değiştir/Kaleci"). | Kararı yeniden açar |
+| Ver-kaç | Yok. "Çift dokunuş yoktur" (28 Ekim). Düğmede sürükleme nişan jestidir. | Yeni iş |
+| 4 dakikalık maç | 6 / 10 / 15 dk. Ölçüm aşağıda. | Yeni seçenek |
+| Tesislere ekleme (otopark, kafe; alt sekmeler) | Oyunda Stadyum ve Altyapı (+5 ekip). Metrik: tek inşaat kuralı, ana tesisler ~7 sezonda biter, tesisleşme maç kazandırmaz. | Ekonomi dengesi yeniden kurulur |
+| Durdurunca asıl taktik menüsü; hazır aksiyonlar durdur düğmesinin solunda | Üst şerit: Taktik, katman, kamera, duraklat, çıkış. Duraklat yalnız "Devam / Maçtan çık" kutusu açar. Online'da duraklatma yok (29 Ekim). Belgede "Hamle yuvaları" ve "Hazır mesaj" karar düğmeleri tanımlı. | Online için istisna gerekir |
+| Analog: sol yarıda nereye dokunursa orada | Zaten böyle (29 Ekim): sol yarının her yerinde, dokununca görünür. İlk 8 sn ipucu sol altta sabit bir daire çiziyor; sabit sanılabilir. | Zaten var |
+| Solak düzeni | Ayarlar > "Sol el modu": joystick sağ yarıda, düğmeler solda. Motor etkilenmez (yalnız ekran yerleşimi). | Zaten var |
+| Güç barı; ok yalnız yön ve falso | 28–29 Ekim kararı: "ayrı güç barı yoktur", basılı tutma süresi = okun uzunluğu, önizleme topun gerçek yoludur. | Kararla çelişir |
+| Hava durumu (yalnız tekli maç modları) | Motorda ve belgede yok. | Yeni iş |
+
+**Maç süresi ölçümü** (bot-bot, eşit takımlar, süre başına 80 maç; `P.clockRate = 90 / dakika`, adım 0,1 sn):
+
+| Süre | Maç başı gol | 0-0 | Beraberlik | Maç başı şut |
+|---|---|---|---|---|
+| 15 dk | 2,41 | %9 | %30 | 17,0 |
+| 10 dk | 1,76 | %19 | %44 | 11,4 |
+| 6 dk | 0,90 | %39 | %53 | 6,6 |
+| 4 dk | 0,46 | %60 | %64 | 4,1 |
+
+Sonuç: gol sayısı oynanan gerçek süreyle orantılı; motor kısa maçta tempoyu artırmıyor. 4 dakikalık mod bu hâliyle çoğu maçı golsüz bitirir; 6 dakika da düşük. Kısa maç için ayrı bir çözüm gerekir (beraberlikte penaltılar, altın gol ya da kısa maçta daha direkt oyun).
+
+**Öneriler (kullanıcıya iletildi, onay bekliyor):**
+- Top kontrolü yardımı: pas ve şut yardımının yanına üçüncü ayar (Kapalı / Kısmi / Tam). İlk dokunuş hatası azalır; top yalnız joystick belirgin itiliyse açılır; boş topta joystick kabaca topa bakıyorsa futbolcu topun varacağı noktaya kendisi koşar.
+- Gelişine vuruş: 4 sn'lik saklama yerine zamanlama penceresi (top alıcıya ~0,8 sn ya da ~8 m kala basılan sayılır); vuruştan hemen sonraki aynı tuş (0,35 sn) çift basış sayılıp atılır.
+- Tek dokunuş pas: konide kimse yoksa ya da joystick boşsa en güvenli yakın arkadaş (geri ve kaleci dahil).
+- Ver-kaç: "Pas, top yoldayken Ara": ikinci basışta pası veren ileri koşar, alan ilk dokunuşta onun önüne bırakır. Ek düğme ve çift dokunuş yok.
+- Kaleci çıkışı: Değiştir'den ayrılır (yalnız gerektiğinde beliren ayrı küçük düğme ya da Değiştir'i aşağı kaydırma).
+- Duraklat = taktik paneli (içinde Devam ve Maçtan çık); panel en sade sekmede açılır; online'da aynı düğme oyunu durdurmadan açar.
+- Güç: gerçek yol önizlemesi kalır, yanına küçük güç göstergesi eklenir (ok yalnız yön olursa düşüş noktası önizlemesi kaybolur).
+- Tesis: yeni sekme yerine Stadyum kartının içinde "eklentiler" (otopark, kafe): maç günü gelirini artırır, maç gücüne dokunmaz.
+- Hava: yalnız Maç Modu'nda seçilir; önce görsel + hafif etki (ıslak zeminde top hızlı, ilk dokunuş zor).
