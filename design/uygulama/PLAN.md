@@ -41,7 +41,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] Maç Modu maç odasında "Kadro" ve "Detaylı taktik": kariyerdeki kadro ve taktik tahtası (Kolay, Orta, Derin) aynen açılır. Maç Modu'nun taktik kurulumu kayıtta `mm.setup` olarak durur.
 - [x] iPhone: telefon hangi yana çevrilirse ekran o yatay yöne döner; dönme kilidi açıkken de (`client/ios/AppDelegate.swift`, ivmeölçerden okur).
 
-## 18 Aralık akşamı: maç içi paket (1. paket; bitti)
+## 18 Aralık akşamı: maç içi paket (1. paket; bitti; `main` aaf9454, TestFlight 1.0 (10))
 - [x] Mükerrer hareket: çift basış süzgeci (0,35 sn) ve aynı tuşun tekrarı için zamanlama penceresi (8 m / 0,8 sn).
 - [x] Tek dokunuş pas: konide kimse yoksa en güvenli yakın arkadaşa (geri pas ve kaleci dahil).
 - [x] Ver-kaç: Pas, top yoldayken Ara.

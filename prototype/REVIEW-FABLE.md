@@ -501,6 +501,8 @@ Kullanıcı öğlenki listeye akşam yanıt verdi ve soru kutusunda dört şeyi 
 - `prototype/tests/tie.ts`: 3 tür × 40 maç hatasız; tekrar doğrulaması geçti.
 - Tarayıcı: `matchstates.cjs` (maç menüsü, 3 ekran boyutu), `mmtie.cjs` (süre ve beraberlik seçenekleri, penaltılı rapor), `teamplay.cjs` (gerçek tuş basışlarıyla pas, çift basış, ver-kaç) eklendi/güncellendi; eski betikler ve 5 boyutta 55 ekran hatasız.
 
+**Yayın:** `main` aaf9454; `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `supabase-deploy` doğrulama fonksiyonunu yeni motorla yayınladı; `ios-testflight` 10. çalışma başarılı, paket TestFlight'a 1.0 (10) olarak yüklendi (18 Aralık 21:26 TSİ).
+
 **Bilinen sınırlar:**
 - Ver-kaçta koşu ikinci basışla başlar; kısa pasta koşan, dönüş pasına kadar ancak 1–2 m yol alır (top önüne bırakıldığı için tamamlanıyor). Koşunun pas anında başlaması istenirse ayrı tetik gerekir.
 - 4 dakikalık maçta uzatma da nadiren gol getirir; "Altın gol" çoğu kez penaltılara gider.
