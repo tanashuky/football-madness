@@ -549,6 +549,10 @@ Kullanıcı "devam" dedi (21:31). İstek (20:11): "maç motoruna ekleyelim… ka
 
 **Tarayıcı denemeleri:** `weather.cjs` (seçim, sığma, maç odası, dört havada maç, üst şerit, karda kırmızı top pikseli, rapor, tekrar doğrulaması ve izleme, kariyerde açık hava; 852×393, 800×360, 667×375 ve İngilizce), `wxplay.cjs` (Team play: yan rüzgârda orta önizlemesi sürükleniyor, kar ve yağmurda düz).
 
+**Yayın:** `main` 936aeea; `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `supabase-deploy` doğrulama fonksiyonunu havalı motorla yayınladı; `ios-testflight` 11. çalışma başarılı, paket TestFlight'a 1.0 (11) olarak yüklendi (18 Aralık 23:17 TSİ).
+
+**Deneme sırasında düzeltilen kendi hatam:** `weather.cjs` İngilizce koşusunda dili değiştirmeden (kayıt edilmeyen ayarla) çalışıyordu ve sonsuz döngüde kalıyordu; ilk koşunun "geçti" çıktısını yanlış okumuştum. Dil ayar ekranından değiştirilir oldu, döngüler sınırlandı; İngilizce koşu ondan sonra gerçekten geçti. `matchstates.cjs` 667×375 ve 800×360'ta çentik payı (59 px) verilirse maç menüsü sığmıyor; bu iki boyut çentiksiz telefon olduğu için `INSETS=0,0,0` ile koşulur.
+
 **Bilinen sınırlar:**
 - Değerler bot-bot ölçümle ayarlandı; elde nasıl hissettirdiği (özellikle karda ağırlık ve rüzgârda ortalar) kullanıcı denemesiyle netleşecek. Hepsi tek tabloda (`WEATHER`).
 - 4 dakikalık maçta gol zaten az (açık havada 0,46); karda daha da azalır.
@@ -590,3 +594,6 @@ Kullanıcı hava paketi sürerken yazdı (22:33): "beni bekleme, 3. çalışmay�
 - İngilizcede süre kısaltmaları Türkçe kalıyor ("25g 4s"; eskiden beri).
 - Bilet ekranı otoparkın talep etkisini ayrıca göstermiyor; etki seyirci sayısında görülür.
 
+**Yayın:** `main` 75e345a; `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `ios-testflight` 12. çalışma başarılı, paket TestFlight'a 1.0 (12) olarak yüklendi (18 Aralık 23:54 TSİ). 1.0 (12) hava durumunu da içerir. Bu paketten önce 13 betik ve 5 boyutta ekran görüntüleri hatasız geçti.
+
+**Sırada (kullanıcı kararı bekleyenler):** tesis ve hava değerlerinin onayı; yeni tesislerin TS'ye girmesi; gelişine penceresinin bütün tuşlara yayılması; online duraklatma hakkı; App Store sürümünde iPhone'da "Çıkış"; 1. madde (vuruş kontrolü, güç barı) için yeni geri bildirim.

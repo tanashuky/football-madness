@@ -74,7 +74,8 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - `weather.cjs` (`SIZE`, `LANG2=en`): Maç Modu'nda hava seçimi, dört havada maç görünümü, karda kırmızı top, rapor ve tekrar; `wxplay.cjs`: Team play'de rüzgârlı orta önizlemesi.
 - `facilities.cjs` (`SIZE`, `LANG2=en`): altı tesis kalemi (stadyum, altyapı, antrenman tesisi, otopark, kafe, taraftar mağazası): kilit, tek inşaat, gelir ve antrenman etkileri, finans satırları, botlar.
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
-- Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
+- `matchstates.cjs` 667×375 ve 800×360'ta `INSETS=0,0,0` ile koşulur (çentiksiz telefonlar).
+- Son koşuda (18 Aralık gecesi, hava ve tesis paketleri) hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar
 - "Çıkış" App Store sürümünde iPhone'da gizlenebilir (Apple, uygulamanın kendini kapatmasını istemiyor; karar kullanıcıda).
