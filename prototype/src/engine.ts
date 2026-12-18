@@ -291,6 +291,7 @@ export interface MatchState {
   lastThird: [boolean, boolean]; // top sahibi takim su an hucum ucuncu bolgede mi
   playerXg: [Record<number, number>, Record<number, number>];
   knockout: boolean; // kupa: esitlikte uzatma ve penaltilar
+  weather: Weather; wx: Wx; // hava durumu ve carpanlari (ruzgar yonu dahil)
   tie: TieMode; // knockout iken esitlik nasil bozulur: 'extra' uzatma + penaltilar (kupa), 'golden' uzatmada altin gol (gol olmazsa penaltilar), 'pens' dogrudan penaltilar
   shootout: [number, number] | null;
   ruleSt: { last: Record<string, number>; active: { id: string; until: number; revert: Partial<TacticIn>; set: Partial<TacticIn> }[]; lastTurnoverSeen: number; gkLongT: number; reds: [number, number] }[];
@@ -826,13 +827,13 @@ export function validateTeam(t: TeamIn, label: string) {
 export type RecOp = 'in' | 'tac' | 'ment' | 'duty' | 'duties' | 'gorev' | 'rules' | 'rot' | 'sub' | 'auto' | 'ctl' | 'asw';
 export interface RecCmd { k: number; op: RecOp; s: 0 | 1; a: any[] }
 export type TieMode = 'extra' | 'golden' | 'pens';
-export interface Recorder { v: 1; seed: number; knockout: boolean; tie?: TieMode; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; last: [string, string] }
-export interface Replay { v: 1; seed: number; knockout: boolean; tie?: TieMode; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; steps: number; hash: number; score: [number, number] }
+export interface Recorder { v: 1; seed: number; knockout: boolean; tie?: TieMode; weather?: Weather; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; last: [string, string] }
+export interface Replay { v: 1; seed: number; knockout: boolean; tie?: TieMode; weather?: Weather; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; steps: number; hash: number; score: [number, number] }
 function rec(st: MatchState, op: RecOp, side: 0 | 1, a: any[]) { if (st.rec) st.rec.cmds.push({ k: st.stepN, op, s: side, a }); }
 export function replayOf(st: MatchState): Replay | null {
   if (!st.rec) return null;
-  const { v, seed, knockout, tie, teams, P: pp, cmds } = st.rec;
-  return { v, seed, knockout, tie, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
+  const { v, seed, knockout, tie, weather, teams, P: pp, cmds } = st.rec;
+  return { v, seed, knockout, tie, weather, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
 }
 // durum ozeti: top, oyuncular (konum, kondisyon), skor, saat; FNV-1a 32 bit (yuvarlanmis degerler: platformlar arasi ayni)
 export function stateHash(st: MatchState): number {
@@ -865,7 +866,7 @@ export function replayMatch(r: Replay, onStep?: (st: MatchState, k: number) => v
   const savedP = JSON.parse(JSON.stringify(P));
   Object.assign(P, JSON.parse(JSON.stringify(r.P)));
   const teams = JSON.parse(JSON.stringify(r.teams)) as [TeamIn, TeamIn];
-  const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout, tie: r.tie });
+  const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout, tie: r.tie, weather: r.weather });
   st.rec = null;
   const n = Math.min(r.steps, maxSteps ?? r.steps);
   let ci = 0;
@@ -882,7 +883,9 @@ export function verifyReplay(r: Replay): { ok: boolean; hash: number; score: [nu
   const hash = stateHash(st);
   return { ok: hash === r.hash && st.stats[0].goals === r.score[0] && st.stats[1].goals === r.score[1], hash, score: [st.stats[0].goals, st.stats[1].goals] };
 }
-export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode }): MatchState {
+export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode; weather?: Weather }): MatchState {
+  const wx0 = weatherOf(opts?.weather, seed);
+  WX = wx0;
   validateTeam(a0, a0.name ?? 'A'); validateTeam(b0, b0.name ?? 'B');
   FLIP = false;
   // taktik kopyalanir (mac icinde degisebilir), doktrin bedeli T'ye uygulanir
@@ -920,7 +923,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
         egBase: eg,
         k: 100 - 0.5 * (p.fatigue ?? 20),
         kDrop: kDropPerMin,
-        speedBase: 6.2 + 1.6 * egN + fast,
+        speedBase: (6.2 + 1.6 * egN + fast) * wx0.speed,
         x: wx,
         y: wy,
         ax,
@@ -945,7 +948,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
       return {
         side: s, idx: 11 + i, num: p.num, name: p.name, pos: p.pos, traits: p.traits ?? [], egBase: eg, k: 100 - 0.5 * (p.fatigue ?? 20),
         kDrop: 0.45 * (1.3 - (0.6 * t.F) / 100) * (p.traits?.includes('Dayanıklı') ? 0.8 : 1) * P.pressFat[t.tactic.press],
-        speedBase: 6.2 + 1.6 * egN + fast, x: -10, y: -10, ax: 0, ay: 34, ox: 0, oy: 34, yellow: 0, off: true, hx: 1, hy: 0,
+        speedBase: (6.2 + 1.6 * egN + fast) * wx0.speed, x: -10, y: -10, ax: 0, ay: 34, ox: 0, oy: 34, yellow: 0, off: true, hx: 1, hy: 0,
       };
     });
   };
@@ -985,7 +988,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
     rot: [[], []],
     rotHome: new Map(),
     stepN: 0,
-    rec: { v: 1, seed, knockout: !!opts?.knockout, tie: opts?.tie, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
+    rec: { v: 1, seed, knockout: !!opts?.knockout, tie: opts?.tie, weather: wx0.kind === 'clear' ? undefined : wx0.kind, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
     reads: [null, null],
     zoneShots: [[0, 0, 0], [0, 0, 0]],
     zoneEntries: [[0, 0, 0], [0, 0, 0]],
@@ -1002,6 +1005,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
     playerXg: [{}, {}],
     knockout: !!opts?.knockout,
     tie: opts?.tie ?? 'extra',
+    weather: wx0.kind, wx: wx0,
     shootout: null,
     ruleSt: [{ last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }, { last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }],
     ruleLog: [],
@@ -1046,7 +1050,7 @@ function moveToward(p: PState, tx: number, ty: number, sp: number, dt: number, a
   const vdx = d > 0.01 ? (dx / d) * vd : 0, vdy = d > 0.01 ? (dy / d) * vd : 0;
   const vx0 = p.vx ?? 0, vy0 = p.vy ?? 0;
   const ax = vdx - vx0, ay = vdy - vy0, an = hyp(ax, ay);
-  const amax = accel * dt;
+  const amax = accel * WX.accel * dt;
   const k = an > amax ? amax / an : 1;
   const vx = vx0 + ax * k, vy = vy0 + ay * k;
   return [p.x + vx * dt, p.y + vy * dt, vx, vy];
@@ -1410,6 +1414,34 @@ function pressureOn(st: MatchState, p: PState, x: number, y: number, radius = 6)
   return Math.min(s, 2);
 }
 
+// ---------- Hava durumu (karar 18 Aralik 2026; degerler oneri) ----------
+// Hava, macin bir secenegidir (createMatch opts.weather) ve kayda yazilir. Etkiler carpanlardir; 'clear' her seyi 1 birakir (sonuclar degismez).
+//  fric: yerde surtunme · rest: sekmede dikey hiz · skid: sekmede yatay hiz · wind: ruzgar hizi (m/s; yon tohumdan) · ctrl: ilk dokunus hatasi
+//  ctrlV: ilk dokunus hatasinin basladigi top hizini bu kadar (m/s) asagi ceker (islak zeminde orta hizdaki top da kacabilir)
+//  sigma: vurus aci hatasi · speed: kosu hizi · accel: ivme ve donus · drain: kondisyon dususu · injury: dakikalik sakatlik riski
+export type Weather = 'clear' | 'rain' | 'snow' | 'wind' | 'heat';
+export interface Wx { kind: Weather; fric: number; rest: number; skid: number; wind: [number, number]; ctrl: number; ctrlV: number; sigma: number; speed: number; accel: number; drain: number; injury: number }
+export const WEATHER: Record<Weather, { fric: number; rest: number; skid: number; wind: number; ctrl: number; ctrlV: number; sigma: number; speed: number; accel: number; drain: number; injury: number }> = {
+  clear: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1, injury: 1 },
+  rain: { fric: 0.88, rest: 0.9, skid: 1.05, wind: 0, ctrl: 1.3, ctrlV: 3, sigma: 1.06, speed: 0.98, accel: 0.92, drain: 1.05, injury: 1.25 }, // islak zemin: top kayar, kontrol zor
+  snow: { fric: 1.3, rest: 0.6, skid: 0.85, wind: 0, ctrl: 1.2, ctrlV: 1, sigma: 1.06, speed: 0.95, accel: 0.9, drain: 1.1, injury: 1.1 }, // agir zemin: top tutar, kosu yavas
+  wind: { fric: 1, rest: 1, skid: 1, wind: 8, ctrl: 1, ctrlV: 0, sigma: 1.03, speed: 1, accel: 1, drain: 1, injury: 1 }, // havadaki top suruklenir (falsoya eklenir ya da onu keser)
+  heat: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1.25, injury: 0.85 }, // sicak: kondisyon hizli duser
+};
+export const WEATHER_LIST: Weather[] = ['clear', 'rain', 'snow', 'wind', 'heat'];
+export function weatherOf(kind: Weather | undefined, seed: number): Wx {
+  const k: Weather = kind && WEATHER[kind] ? kind : 'clear';
+  const w = WEATHER[k];
+  // ruzgar yonu tohumdan turetilir (macin rastgele sayi dizisine dokunmaz); dunya koordinatinda sabittir, takimlar yari degistirince yon degismez
+  let h = (seed | 0) ^ 0x9e3779b9; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h ^= h >>> 16; // tam karistirma: yakin tohumlar benzer yon vermesin
+  const a = ((h >>> 0) / 4294967296) * Math.PI * 2;
+  return { kind: k, fric: w.fric, rest: w.rest, skid: w.skid, wind: w.wind ? [Math.cos(a) * w.wind, Math.sin(a) * w.wind] : [0, 0], ctrl: w.ctrl, ctrlV: w.ctrlV, sigma: w.sigma, speed: w.speed, accel: w.accel, drain: w.drain, injury: w.injury };
+}
+let WX: Wx = weatherOf('clear', 0); // gecerli macin havasi: her adimin basinda (ve disaridan cagrilan top tahminlerinde) st.wx'ten alinir
+const WIND_K = 0.18; // ruzgarin havadaki topa ivmesi: hiz (m/s) x bu (8 m/s ruzgar ~1,4 m/s2; guclu bir falso kadar: 2 s havada kalan top ~3 m suruklenir)
+// oyuncular zemine kismen uyum saglar: pas siddetini hesaplarken surtunme farkinin yarisini hesaba katarlar
+const planFric = () => P.ballFric * (1 + (WX.fric - 1) * 0.5);
+
 // ---------- Top fizigi ----------
 const G = 9.81;
 interface BallSim { x: number; y: number; z: number; vx: number; vy: number; vz: number; sw: number; dip: number }
@@ -1419,20 +1451,24 @@ function integrateBall(b: BallSim, dt: number) {
     b.vz -= (G + b.dip) * dt;
     const k = Math.exp(-P.ballAir * dt);
     b.vx *= k; b.vy *= k;
+    // ruzgar: havadaki topu surukler; yere yakin topta zayif (1,5 m'de tam)
+    if (WX.wind[0] !== 0 || WX.wind[1] !== 0) { const f = WIND_K * clamp(b.z / 1.5, 0.25, 1) * dt; b.vx += WX.wind[0] * f; b.vy += WX.wind[1] * f; }
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.z <= 0) {
       b.z = 0;
-      b.vz = -b.vz * P.ballRest;
-      b.vx *= P.ballBounceFric; b.vy *= P.ballBounceFric;
+      b.vz = -b.vz * P.ballRest * WX.rest;
+      const bf = Math.min(0.95, P.ballBounceFric * WX.skid);
+      b.vx *= bf; b.vy *= bf;
       if (b.vz < 1.2) b.vz = 0;
     }
   } else {
-    const k = Math.exp(-P.ballFric * dt);
+    const mu = P.ballFric * WX.fric;
+    const k = Math.exp(-mu * dt);
     const s = hyp(b.vx, b.vy);
     if (s < 0.25) { b.vx = 0; b.vy = 0; }
     else {
       // konum: hizin adim boyunca integrali (ustel azalma icin kapali form)
-      const f = (1 - k) / P.ballFric;
+      const f = (1 - k) / mu;
       b.x += b.vx * f; b.y += b.vy * f;
       b.vx *= k; b.vy *= k;
     }
@@ -1467,6 +1503,7 @@ function ballPath(st: MatchState, maxT = 5): PathPt[] {
 // havadaki topun ilk yere degecegi nokta: motorun kendi adim suresiyle (st.dt) ve ayni denklemlerle - gercek inisle ayni.
 // Yalniz belirgin havalanan topta (tepe >= 1,5 m) ve top henuz havadayken; yoksa null.
 export function predictLanding(st: MatchState): { x: number; y: number; t: number; apex: number } | null {
+  WX = st.wx;
   const b = st.ball;
   if (st.owner || (b.z <= 0.02 && b.vz <= 0)) return null;
   const s: BallSim = { x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, sw: b.sw, dip: b.dip };
@@ -1888,7 +1925,7 @@ function updateAnchorsAndMove(st: MatchState) {
         if (inp.press && carrier && carrier.side !== s) {
           // baski: tasiyiciya kosar; sprintle tam hiz (kondisyon yakar), sprintsiz kosu hizi
           tx = carrier.x; ty = carrier.y; urg = inp.sprint ? 1 : 0.8;
-          if (inp.sprint) p.k = Math.max(0, p.k - P.sprintDrain * st.dt);
+          if (inp.sprint) p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
         }
         else if (mag > 0.15) {
           const k = Math.min(1, mag);
@@ -1912,7 +1949,7 @@ function updateAnchorsAndMove(st: MatchState) {
             tx = p.x + (inp.mx / mag) * 6 * k; ty = p.y + (inp.my / mag) * 6 * k;
             urg = (inp.sprint ? 1.0 : 0.72) * k;
           }
-          if (inp.sprint) p.k = Math.max(0, p.k - P.sprintDrain * st.dt);
+          if (inp.sprint) p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
         }
       }
       // ver-kac (karar 18 Aralik): kullanici kendi pasi yoldayken Ara'ya bastiysa pasi veren ileri kosar; ofsayt cizgisini gecmez,
@@ -1949,7 +1986,7 @@ function updateAnchorsAndMove(st: MatchState) {
       }
       { const [kx, ky, inside] = keepAway(guard, p, tx, ty); tx = kx; ty = ky; if (inside) urg = Math.max(urg, 1); }
       const sp = p.speedBase * kf(p.k) * urg * (p.injured ? 0.5 : 1);
-      if (urg >= 0.98 && p.pos !== 'GK' && !(ctl && ctl.player === p)) p.k = Math.max(0, p.k - P.sprintDrain * dt); // botun tam hiz kosusu da kondisyon yakar
+      if (urg >= 0.98 && p.pos !== 'GK' && !(ctl && ctl.player === p)) p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * dt); // botun tam hiz kosusu da kondisyon yakar
       moves.set(p, moveToward(p, tx, ty, sp, dt, p.pos === 'GK' ? P.accel * 2.5 : nearGuard(guard, p) ? P.accel * 4 : P.accel)); // kaleci patlayici; duran top cemberinde sert fren
       face(p, st.ball.x - p.x, st.ball.y - p.y, 0.3);
     }
@@ -2330,7 +2367,7 @@ function injuryRoll(st: MatchState) {
   if (minute > 0 && minute % P.readEvery === 0 && minute < 90) readOpponent(st);
   for (const p of st.players) {
     if (p.off || p.injured) continue;
-    const r = p.k >= 60 ? P.injuryRisk[0] : p.k >= 40 ? P.injuryRisk[1] : p.k >= 20 ? P.injuryRisk[2] : P.injuryRisk[3];
+    const r = (p.k >= 60 ? P.injuryRisk[0] : p.k >= 40 ? P.injuryRisk[1] : p.k >= 20 ? P.injuryRisk[2] : P.injuryRisk[3]) * WX.injury;
     if (st.rng() < r) {
       p.injured = true;
       p.speedBase *= 0.55;
@@ -2365,6 +2402,7 @@ export function step(st: MatchState) {
   if (st.done) return;
   st.stepN++;
   FLIP = st.half % 2 === 0;
+  WX = st.wx;
   const dt = st.dt;
   FACE_DT = dt;
   st.t += dt;
@@ -2380,7 +2418,7 @@ export function step(st: MatchState) {
   const rest = inPlay ? 1 : 0.3;
   // doktrine aliskinlik: ana taktigin doktrininden farkli doktrinle oynayan takim 50. dakikadan sonra daha hizli yorulur
   const famK: [number, number] = [0, 1].map((i) => { const t = st.teams[i]; return st.clock > 50 * 60 && t.mainTactic?.doctrine && t.tactic.doctrine && t.mainTactic.doctrine !== t.tactic.doctrine ? P.unfamiliarFat : 1; }) as [number, number];
-  for (const p of st.players) if (!p.off) p.k = Math.max(0, p.k - (p.kDrop * famK[p.side] * dt * P.clockRate * rest) / 60);
+  for (const p of st.players) if (!p.off) p.k = Math.max(0, p.k - (p.kDrop * famK[p.side] * dt * P.clockRate * rest * WX.drain) / 60);
   rulesStep(st);
   if (Math.round(st.t / st.dt) % Math.max(1, Math.round(0.5 / st.dt)) === 0) rotStep(st);
   thinkStep(st);
@@ -3057,7 +3095,7 @@ function userCarrier(st: MatchState, c: PState, ctl: ControlState) {
   if (!hasDir) { c.vx = 0; c.vy = 0; ballAt(st, c); st.holdUntil = st.t + 0.5; return; }
   // top surme: joystick yonunde; sprint (dis halka) belirgin hizli ama top one acilir ve kondisyon yakar
   const sp = c.speedBase * kf(c.k) * (inp.sprint ? 1.0 : 0.66) * Math.min(1, mag);
-  if (inp.sprint) c.k = Math.max(0, c.k - P.sprintDrain * st.dt);
+  if (inp.sprint) c.k = Math.max(0, c.k - P.sprintDrain * WX.drain * st.dt);
   const [nx, ny, vx, vy] = moveToward(c, c.x + dx * 4, c.y + dy * 4, sp, st.dt);
   c.x = clamp(nx, 0.5, L - 0.5); c.y = clamp(ny, 0.5, W - 0.5); c.vx = vx; c.vy = vy;
   face(c, dx, dy, 0.6);
@@ -3345,6 +3383,7 @@ function markShotOT(st: MatchState, side: 0 | 1) {
 export function previewKick(st: MatchState, side: 0 | 1, act: UserAct, power: number, ax: number, ay: number, curve: number, tap = false): { pts: PathPt[]; plan: KickPlan } | null {
   const ctl = st.control[side];
   if (!ctl || !st.owner || st.owner !== ctl.player) return null;
+  WX = st.wx;
   const c = st.owner;
   let ax0 = ax, ay0 = ay;
   const an = hyp(ax0, ay0);
@@ -3625,7 +3664,7 @@ function isAirPass(c: PState, tx: number, ty: number, d: number): boolean {
 }
 // pasin baslangic hizi: aliciya vEnd hizla varir (yerde ustel surtunme)
 function passV0(d: number, vEnd = P.passEnd): number {
-  return clamp(vEnd + P.ballFric * d, 5, P.kickMax);
+  return clamp(vEnd + planFric() * d, 5, P.kickMax);
 }
 // havadan vurus: d metre ileriye dusmesi icin yatay ve dikey hiz (firlatma acisi theta)
 function lobV(d: number, theta: number): [number, number] {
@@ -3638,7 +3677,7 @@ function kickSigma(p: PState, kind: BallKind, speed: number, press: number): num
   const base = kind === 'shot' ? P.shotErr : P.kickErr * (kind === 'through' ? 1.2 : kind === 'cross' ? 1.4 : kind === 'clear' || kind === 'header' ? 2.2 : 1);
   const trait = kind === 'shot' ? (p.traits.includes('Bitirici') ? 0.85 : 1) : p.traits.includes('Oyun Kurucu') ? 0.8 : 1;
   const gkK = p.pos === 'GK' && kind !== 'shot' ? 1.3 : 1;
-  return base * skill * trait * gkK * (1 + P.kickErrPress * press) * (0.6 + (0.4 * speed) / 20);
+  return base * skill * trait * gkK * (1 + P.kickErrPress * press) * (0.6 + (0.4 * speed) / 20) * WX.sigma;
 }
 interface KickOpts { tx?: number; ty?: number; intended?: PState | null; shot?: Ball['shot']; sigma?: number; noOff?: boolean; dip?: number }
 // topa vurus: yon + aci hatasi, hiz, yukselme, falso; top sahipsiz kalir, ofsayt konumlari o anda kaydedilir
@@ -3730,7 +3769,7 @@ function passTo(st: MatchState, c: PState, m: PState, opt: { air?: boolean; kind
 }
 // ara pasin hizi: kosucunun varis zamanina gore, ama hedefe en fazla rahat kontrol hiziyla varacak kadar (top gerekirse bekler)
 function throughV0(d: number, tRun: number): number {
-  const mu = P.ballFric;
+  const mu = planFric();
   const vByTime = (mu * d) / Math.max(0.05, 1 - Math.exp(-mu * Math.max(0.4, tRun)));
   return clamp(Math.min(vByTime, passV0(d, 8)), Math.min(passV0(d, 2.5), P.kickMax), P.kickMax);
 }
@@ -4319,7 +4358,7 @@ function resolveContact(st: MatchState, p: PState, z: number, speed: number, dis
   }
   // kontrol: ilk dokunus; hizli topta ve dusuk gucte kontrol hatasi (top birkaç metre acilir)
   const prepared = awareP;
-  const bad = clamp(((speed - 11) / 30 + (z > P.headZ[0] ? 0.12 : 0)) * (60 / Math.max(25, eg(p))) * (p.traits.includes('Çalımcı') ? 0.7 : 1) * (prepared ? 0.5 : 1), 0, 0.45);
+  const bad = clamp(((speed - 11 + WX.ctrlV) / 30 + (z > P.headZ[0] ? 0.12 : 0)) * (60 / Math.max(25, eg(p))) * (p.traits.includes('Çalımcı') ? 0.7 : 1) * (prepared ? 0.5 : 1) * WX.ctrl, 0, WX.ctrl > 1 ? 0.55 : 0.45);
   if (st.rng() < bad) {
     dbg('kontrol_hatasi');
     const ang = Math.atan2(b.vy, b.vx) + gauss(st.rng) * 1.2;
@@ -4943,7 +4982,7 @@ function sendOff(st: MatchState, p: PState, _k: string) {
 }
 
 // ---------- Tam mac ----------
-export function simulate(a: TeamIn, b: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode }): MatchState {
+export function simulate(a: TeamIn, b: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode; weather?: Weather }): MatchState {
   const st = createMatch(a, b, seed, opts);
   let guard = 0;
   while (!st.done && guard++ < 40000) step(st);

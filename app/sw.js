@@ -1,6 +1,6 @@
 // Football Madness uygulamasi - cevrimdisi destek (Kariyer cihazda oynanir). Sayfa ve js icin once ag, yoksa onbellek;
 // stil, ikon ve manifest icin once onbellek. CACHE adi yayin numarasiyla degisir (build.sh yazar): eski onbellek silinir.
-const CACHE = 'fm-app-f17e75641b';
+const CACHE = 'fm-app-8d1049e4fe';
 const FONTS = ['Barlow-Regular', 'Barlow-Medium', 'Barlow-SemiBold', 'Barlow-Bold', 'BarlowCondensed-Medium', 'BarlowCondensed-SemiBold', 'BarlowCondensed-Bold'].map((f) => `./fonts/${f}.woff`);
 const SHELL = ['./', './index.html', './style.css', './manifest.webmanifest', './js/main.js', '../icons/icon-192.png', '../icons/icon-512.png', ...FONTS];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => null)).then(() => self.skipWaiting())); });

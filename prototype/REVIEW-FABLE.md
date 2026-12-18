@@ -510,3 +510,47 @@ Kullanıcı öğlenki listeye akşam yanıt verdi ve soru kutusunda dört şeyi 
 - Online için duraklatma hakkı (öneri: maç başına 3 hak, 30 sn) belgeye "onay bekliyor" yazıldı; online maç henüz yok.
 
 **Sırada:** 2. paket hava durumu (motor + Maç Modu seçimi), 3. paket tesisler (önce rakamlı öneri). 1. madde (vuruş kontrolü, güç barı) kullanıcının yeni geri bildirimini bekliyor.
+
+## Hava durumu (2. paket): motor, Maç Modu seçimi, saha görünümü (18 Aralık, gece)
+
+Kullanıcı "devam" dedi (21:31). İstek (20:11): "maç motoruna ekleyelim… karlı havada top da kırmızı olsun defaultta. kondisyon detayları, hava durumu rüzgarlıysa falsonun yön değiştirmesi vs önemli fiziki detaylar. karlı ve yağmurlu havada sakatlık riskinin artması". Varsayımlar önceden yazılmıştı, itiraz gelmedi: beş tür (Açık, Yağmurlu, Karlı, Rüzgârlı, Sıcak), yalnız Maç Modu'nda seçilir, kariyer açık hava.
+
+**Motor (`prototype/src/engine.ts`):**
+- `Weather`, `WEATHER` (çarpan tablosu), `weatherOf(kind, seed)`, `st.weather` / `st.wx`; `createMatch(..., { weather })`, `simulate`, kayıt ve tekrar (`weather?`; açık havada alan yazılmaz, eski kayıtlar aynen geçerli).
+- Geçerli maçın havası modül değişkeni `WX`'tir (`FLIP` gibi): `step`, `previewKick` ve `predictLanding` başında `st.wx`'ten alınır. Başka bir maç araya girse de bir sonraki adım doğru havayı kurar.
+- Etki yerleri: `integrateBall` (yerde sürtünme, sekme, havadaki topa rüzgâr ivmesi), ilk dokunuş hatası (`ctrl`, `ctrlV`), `kickSigma`, `moveToward` (ivme), `speedBase` (koşu hızı; as ve yedek), kondisyon düşüşü ve sprint yakımı (dört yer), `injuryRoll`, pas şiddeti (`planFric`: sürtünme farkının yarısı).
+- Rüzgâr yönü tohumdan karıştırma fonksiyonuyla türetilir (maçın rastgele sayı dizisine dokunmaz); dünya koordinatında sabit, takımlar yer değiştirince adil. İlk sürümdeki tek çarpmalı karıştırma yakın tohumlara benzer yön veriyordu (iki denemede de ~3°); tam karıştırmaya (fmix32) geçildi, 100 000 tohumda dağılım düzgün.
+- Rüzgâr için yapay zekâ ve yardımlı vuruş düzeltme yapmıyor (falsoda da yapmıyor); rüzgâr ivmesi güçlü bir falso kadar (8 m/s × 0,18 = 1,44 m/s²).
+
+**Değerler (öneri; belgede "onay bekliyor"):** yağmur sürtünme 0,88, sekme 0,90/1,05, ilk dokunuş 1,30 (+3 m/s), vuruş hatası 1,06, hız 0,98, ivme 0,92, kondisyon 1,05, sakatlık 1,25 · kar 1,30, 0,60/0,85, 1,20 (+1 m/s), 1,06, 0,95, 0,90, 1,10, 1,10 · rüzgâr 8 m/s, vuruş hatası 1,03 · sıcak kondisyon 1,25, sakatlık 0,85 (yorgunluk riski zaten artırdığı için).
+
+**Ayar turları:** ilk değerlerle yağmurda gol artıyordu (2,80; top fazla kayıyordu) → sürtünme 0,80'den 0,88'e, ilk dokunuş eşiği eklendi. Sakatlık kar ve sıcakta iki katına çıkıyordu (kondisyon eşikleri yüzünden) → çarpanlar düşürüldü. Karda gol %30 azalıyordu → sürtünme 1,40'tan 1,30'a, hız ve ivme biraz yükseltildi (şimdi −%22). Rüzgâr katsayısı 0,22'den 0,18'e.
+
+**Ölçüm (`prototype/tests/weather.ts`, 150 bot-bot maç, eşit takımlar, 15 dk ölçek):**
+
+| Hava | Gol | 0-0 | Şut (isabet) | Pas isabeti | Sakatlık | Maç sonu kondisyon |
+| --- | --- | --- | --- | --- | --- | --- |
+| Açık | 2,36 | %9 | 17,5 (7,4) | %78,5 | 0,28 | 47,3 |
+| Yağmurlu | 2,11 | %12 | 15,6 (6,3) | %77,6 | 0,38 | 46,5 |
+| Karlı | 1,85 | %13 | 14,9 (6,2) | %79,7 | 0,37 | 45,8 |
+| Rüzgârlı | 2,23 | %11 | 16,7 (6,9) | %78,4 | 0,33 | 47,2 |
+| Sıcak | 2,34 | %7 | 17,4 (7,6) | %78,6 | 0,43 | 44,5 |
+
+150 maçta gol ortalamasının hatası ±0,25 kadar (rüzgârın iki ölçümü 1,95 ve 2,23 çıktı); küçük farklar yorumlanmamalı. Karda pas isabetinin artması beklenmedik: top erken durduğu için taca ve rakibe daha az gidiyor.
+
+`prototype/tests/wxphys.ts` (kullanıcının gördüğü vuruş önizlemesi üzerinden): tam güçte yerden pas açık 44,2 m, yağmur 45,6 m, kar 41,1 m; 2,2 sn havada kalan orta yan rüzgârda ilk düşüşte 3,2 m, yol sonunda 6,9 m sürükleniyor; şutta 0,4 m; sıcakta top fiziği açık havayla aynı. `same.ts`: açık havada 24 bot-bot maç eski motorla birebir aynı.
+
+**İstemci:**
+- Maç Modu girişinde dördüncü seçenek "Hava" (döner; cihazda saklanır, "Tekrar oyna" korur). Dört seçenek alçak ekrana sığsın diye seçenek kutuları sıkıştırıldı: etiket kutunun içinde, değerin üstünde (`.vopt`). 800×360 ve 667×375'te en uzun zorluk adıyla da sığıyor.
+- Maç odasında rakip kartında "Hava" satırı; raporda (açık değilse) "Hava: …".
+- Saha (`match/sim.ts`): yağmurda koyu ıslak zemin, su birikintileri, eğik yağmur çizgileri; karda soluk zemin, kar öbekleri, saha dışı daha beyaz, yağan kar, **kırmızı top** (mini haritada da); rüzgârda rüzgâr yönünde akan çizgiler; sıcakta sarımsı ton ve köşede güneş parlaması. "Hareketi azalt" açıksa parçacıklar yerinde durur.
+- Üst şeritte saatin yanında hava simgesi; rüzgârda ok rüzgârın estiği yönü gösterir ve "Rüzgâr" yazar (dar ekranda yalnız ok).
+- Kariyerde hava seçilmez, maç açık havada oynanır.
+
+**Tarayıcı denemeleri:** `weather.cjs` (seçim, sığma, maç odası, dört havada maç, üst şerit, karda kırmızı top pikseli, rapor, tekrar doğrulaması ve izleme, kariyerde açık hava; 852×393, 800×360, 667×375 ve İngilizce), `wxplay.cjs` (Team play: yan rüzgârda orta önizlemesi sürükleniyor, kar ve yağmurda düz).
+
+**Bilinen sınırlar:**
+- Değerler bot-bot ölçümle ayarlandı; elde nasıl hissettirdiği (özellikle karda ağırlık ve rüzgârda ortalar) kullanıcı denemesiyle netleşecek. Hepsi tek tabloda (`WEATHER`).
+- 4 dakikalık maçta gol zaten az (açık havada 0,46); karda daha da azalır.
+- Rüzgâr şiddeti tek (8 m/s). Hafif/sert seçeneği yok.
+- Kariyer ve online için hava kararı yok.

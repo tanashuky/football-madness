@@ -45,6 +45,8 @@ export function startMatchFlow(c, me, opp, home, instant) {
     const minutes = c.minutes || s.minutes;
     // esitlik: kupada uzatma + penaltilar; Mac Modu'nda maca giriste secilir (beraberlik / altin gol / penaltilar)
     const ko = c.cup ? { knockout: true } : c.kind === 'mm' && (c.tie === 'golden' || c.tie === 'pens') ? { knockout: true, tie: c.tie } : { knockout: false };
+    if (c.kind === 'mm' && c.weather && c.weather !== 'clear')
+        ko.weather = c.weather; // hava yalniz Mac Modu'nda secilir; kariyerde acik hava
     const finish = (st, inst) => { const rep = buildReport(st, side, c.kind, inst, minutes); afterMatch(c, rep); go('report', { rep, c }, false); };
     if (instant) {
         P.clockRate = 90 / minutes;
@@ -68,7 +70,7 @@ export function startMatchFlow(c, me, opp, home, instant) {
     try {
         const myKit = c.kind === 'career' ? store.db.account?.club.kit?.pat : undefined;
         const kitPats = teams.map((tm, i) => (i === side && myKit !== undefined ? myKit : kitOf(tm).pat));
-        sim.startMatch({ teams, side, minutes, seed, knockout: ko.knockout, tie: ko.tie, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
+        sim.startMatch({ teams, side, minutes, seed, knockout: ko.knockout, tie: ko.tie, weather: ko.weather, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
             onEnd: (st) => { saveReplay(st); finish(st, false); },
             onExit: (st) => { if (st && !st.done) {
                 setControl(st, side, 'none');

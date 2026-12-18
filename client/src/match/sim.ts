@@ -1,7 +1,7 @@
 // Mac ekrani (Total simulation): motor adim adim kosar, tuval cizer; kullanici kaydirici (zihniyet), talimat ve degisiklik verir.
 // Team play (joystick, vurus jesti) bu surumde demoda kalir; sonraki adimda buraya tasinir. Tekrar izleme de bu ekrandan (watchReplay).
 import { kitOf } from '../core/crest.js';
-import { P, applyCmd, autoSubsFor, ballMoving, controlledPlayer, createMatch, pendingSubs, replayOf, setControl, setMentality, step, fromFrame, type MatchState, type Replay, type TacticIn, type TeamIn, type TieMode } from '../engine.js';
+import { P, applyCmd, autoSubsFor, ballMoving, controlledPlayer, createMatch, pendingSubs, replayOf, setControl, setMentality, step, fromFrame, type MatchState, type Replay, type TacticIn, type TeamIn, type TieMode, type Weather } from '../engine.js';
 import { $, html, raw } from '../core/html.js';
 import { t, opts as iopts } from '../core/i18n.js';
 import { confirmBox, toast } from '../core/ui.js';
@@ -11,7 +11,7 @@ import { renderPanel, resetPanel } from './panel.js';
 
 export interface MatchOpts {
   kitPats?: [number, number]; // forma deseni (0 duz, 1 cubuklu, 2 yarim, 3 yatay cizgili, 4 kusakli); verilmezse takim adindan turetilir
-  teams: [TeamIn, TeamIn]; side: 0 | 1; minutes: number; mode?: 'team' | 'sim'; keys?: 'arrows' | 'wasd'; assistP?: 0 | 1 | 2; assistS?: 0 | 1 | 2; autoSwitch?: boolean; vibration?: boolean; layer?: boolean; left?: boolean; seed: number; cam: 'full' | 'length' | 'near'; names: 'auto' | 'mine' | 'off'; ball: number; knockout?: boolean; tie?: TieMode; reduceMotion?: boolean;
+  teams: [TeamIn, TeamIn]; side: 0 | 1; minutes: number; mode?: 'team' | 'sim'; keys?: 'arrows' | 'wasd'; assistP?: 0 | 1 | 2; assistS?: 0 | 1 | 2; autoSwitch?: boolean; vibration?: boolean; layer?: boolean; left?: boolean; seed: number; cam: 'full' | 'length' | 'near'; names: 'auto' | 'mine' | 'off'; ball: number; knockout?: boolean; tie?: TieMode; weather?: Weather; reduceMotion?: boolean;
   onEnd: (st: MatchState) => void; onExit: (st: MatchState | null) => void;
 }
 const SIM_DT = 0.1, PLAY_DT = 0.05, SPEED = 1.3; // fizik adimi ve oynama hizi (mac ~ minutes dakika surer)
@@ -46,7 +46,7 @@ function bar(): string {
   return String(html`
   <div class="mTop">
     <div class="sc"><span class="tm"><i style="background:${M.kit[0]}"></i>${st.teams[0].short}</span><b id="mScore">${st.stats[0].goals} : ${st.stats[1].goals}</b><span class="tm b">${st.teams[1].short}<i style="background:${M.kit[1]}"></i></span></div>
-    <div class="clk" id="mClock">0:00</div>
+    <div class="clk" id="mClock">0:00</div>${raw(wxChip(st))}
     <div class="right">${rep ? '' : html`<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button><button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html`<button class="ib" id="mExit">✕</button>` : ''}</div>
   </div>
   <div class="mStats" id="mStats" ${M.layer ? '' : raw('hidden')}></div>
@@ -55,6 +55,18 @@ function bar(): string {
     ${rep ? html`<span class="tag">${t('report.replay')}</span>` : ''}
     <div class="seg sm" id="mSpeed"><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button><button data-v="4" aria-pressed="false">4×</button></div>
   </div>`}`);
+}
+// hava simgesi: yagmur, kar, ruzgar (ok ruzgarin estigi yone doner; dunya yonu sabit oldugu icin devre arasinda degismez), sicak
+const WX_ICON: Record<string, string> = {
+  rain: '<path d="M7 15.5a4 4 0 0 1 .4-7.98 5.4 5.4 0 0 1 10.4 1.3 3.4 3.4 0 0 1-.3 6.68z"/><path d="M8.6 18.4l-.7 2M12.6 18.4l-.7 2M16.6 18.4l-.7 2"/>',
+  snow: '<path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"/><path d="M9.8 4.6L12 6.6l2.2-2M9.8 19.4l2.2-2 2.2 2"/>',
+  wind: '<path d="M4 12h15M13.5 6.5L19 12l-5.5 5.5"/>',
+  heat: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+};
+function wxChip(st: MatchState): string {
+  const k = st.weather; if (k === 'clear' || !WX_ICON[k]) return '';
+  const rot = k === 'wind' ? Math.round((Math.atan2(st.wx.wind[1], st.wx.wind[0]) * 180) / Math.PI) : 0;
+  return String(html`<div class="wxc ${k}" id="mWx" role="img" aria-label="${t('mm.weather')}: ${t('wx.' + k)}" title="${t('mm.weather')}: ${t('wx.' + k)}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${rot}deg)">${raw(WX_ICON[k])}</svg>${k === 'wind' ? html`<span>${t('wx.wind.short')}</span>` : ''}</div>`);
 }
 function hud(): string {
   return String(html`<div id="mBar">${raw(bar())}</div>
@@ -126,14 +138,14 @@ function fit() {
 export function startMatch(o: MatchOpts) {
   cv = $('pitch') as HTMLCanvasElement; ctx = cv.getContext('2d')!;
   P.clockRate = 90 / (o.minutes * SPEED); P.dt = o.mode === 'team' ? PLAY_DT : SIM_DT; P.playSpeed = SPEED;
-  const st = createMatch(o.teams[0], o.teams[1], o.seed, { knockout: !!o.knockout, tie: o.tie });
+  const st = createMatch(o.teams[0], o.teams[1], o.seed, { knockout: !!o.knockout, tie: o.tie, weather: o.weather });
   begin(st, o, null);
 }
 export function watchReplay(rep: Replay, o: Pick<MatchOpts, 'side' | 'cam' | 'names' | 'ball' | 'reduceMotion' | 'onEnd' | 'onExit'>) {
   cv = $('pitch') as HTMLCanvasElement; ctx = cv.getContext('2d')!;
   Object.assign(P, JSON.parse(JSON.stringify(rep.P)));
   const teams = JSON.parse(JSON.stringify(rep.teams)) as [TeamIn, TeamIn];
-  const st = createMatch(teams[0], teams[1], rep.seed, { knockout: rep.knockout, tie: rep.tie }); st.rec = null;
+  const st = createMatch(teams[0], teams[1], rep.seed, { knockout: rep.knockout, tie: rep.tie, weather: rep.weather }); st.rec = null;
   begin(st, { ...o, teams, minutes: 90 / (rep.P.clockRate * rep.P.playSpeed), seed: rep.seed }, { rep, ci: 0, done: false });
 }
 function begin(st: MatchState, o: MatchOpts, replay: typeof M.replay) {
@@ -247,7 +259,9 @@ function draw(st: MatchState, alpha: number, now: number) {
   const g1 = css('--grass'), g2 = css('--grass2');
   ctx.fillStyle = g2; ctx.fillRect(0, 0, Wc, Hc); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, 0, Wc, Hc);
   for (let i = 0; i < 14; i++) { ctx.fillStyle = i % 2 ? g1 : g2; ctx.fillRect(X((i * 105) / 14), Y(0), (105 / 14) * s + 1, 68 * s); }
-  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1, s * 0.15);
+  const wk = st.weather;
+  drawGround(wk, s, X, Y, Wc, Hc);
+  ctx.strokeStyle = wk === 'snow' ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.8)'; ctx.lineWidth = Math.max(1, s * 0.15);
   const R = (x: number, y: number, w: number, h: number) => ctx.strokeRect(X(x), Y(y), w * s, h * s);
   R(0, 0, 105, 68);
   ctx.beginPath(); ctx.moveTo(X(52.5), Y(0)); ctx.lineTo(X(52.5), Y(68)); ctx.stroke();
@@ -324,7 +338,8 @@ function draw(st: MatchState, alpha: number, now: number) {
   const br = Math.max(3.5, s * 0.55) * M.ball;
   ctx.beginPath(); ctx.ellipse(X(bx), Y(by), br * (1 + bz * 0.05), br * 0.6 * (1 + bz * 0.05), 0, 0, Math.PI * 2); ctx.fillStyle = `rgba(0,0,0,${Math.max(0.12, 0.35 - bz * 0.03)})`; ctx.fill();
   const lift = bz * s * 0.45;
-  ctx.beginPath(); ctx.arc(X(bx), Y(by) - lift, br * (1 + bz * 0.13), 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = Math.max(1, s * 0.12); ctx.strokeStyle = '#111'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(X(bx), Y(by) - lift, br * (1 + bz * 0.13), 0, Math.PI * 2); ctx.fillStyle = wk === 'snow' ? SNOW_BALL : '#fff'; ctx.fill(); ctx.lineWidth = Math.max(1, s * 0.12); ctx.strokeStyle = '#111'; ctx.stroke();
+  drawWeather(st, now, Wc, Hc, dprN);
   drawBanners(st, now, Wc, Hc, s);
   if (C.mode === 'smart') drawRadar(st, s, ox, oy, Wc, Hc, pos);
   if (M.team && !st.done) ctl.drawControls(ctx, st, M.side, s, X, Y, pos, Wc, Hc, css('--flood'), css('--font-body'), M.kit[M.side], C.mode === 'smart');
@@ -368,11 +383,45 @@ function drawRadar(st: MatchState, s: number, ox: number, oy: number, Wc: number
   const dpr = Wc / cv.clientWidth, sa = ctl.safeArea();
   const rw = 104 * u, rh = (rw * 68) / 105, rx = Wc - rw - 12 * u - sa.r * dpr, ry = 58 * u + sa.t * dpr;
   ctx.save(); ctx.fillStyle = 'rgba(10,12,16,.55)'; ctx.fillRect(rx - 3 * u, ry - 3 * u, rw + 6 * u, rh + 6 * u);
-  ctx.fillStyle = 'rgba(60,120,60,.9)'; ctx.fillRect(rx, ry, rw, rh); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.strokeRect(rx, ry, rw, rh);
+  ctx.fillStyle = st.weather === 'snow' ? 'rgba(112,150,136,.92)' : 'rgba(60,120,60,.9)'; ctx.fillRect(rx, ry, rw, rh); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.strokeRect(rx, ry, rw, rh);
   ctx.beginPath(); ctx.moveTo(rx + rw / 2, ry); ctx.lineTo(rx + rw / 2, ry + rh); ctx.stroke();
   ctx.strokeStyle = '#fff'; ctx.strokeRect(rx + (Math.max(0, ox) / 105) * rw, ry + (Math.max(0, oy) / 68) * rh, (Math.min(105, M.cam.w) / 105) * rw, (Math.min(68, Hc / s) / 68) * rh);
   st.players.forEach((p, i) => { if (p.off) return; const [x, y] = pos(i); ctx.fillStyle = M.kit[p.side]; ctx.beginPath(); ctx.arc(rx + (x / 105) * rw, ry + (y / 68) * rh, 2.2 * u, 0, Math.PI * 2); ctx.fill(); });
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(rx + (st.ball.x / 105) * rw, ry + (st.ball.y / 68) * rh, 2 * u, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  ctx.fillStyle = st.weather === 'snow' ? SNOW_BALL : '#fff'; ctx.beginPath(); ctx.arc(rx + (st.ball.x / 105) * rw, ry + (st.ball.y / 68) * rh, 2 * u, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+// ---- hava: zemin tonu (dunya uzayinda) ve parcaciklar (ekran uzayinda) ----
+const SNOW_BALL = '#ee3a2d'; // karli havada top kirmizi (karar 18 Aralik 2026)
+const hash = (i: number, j: number) => { const x = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return x - Math.floor(x); };
+function drawGround(wk: Weather, s: number, X: (x: number) => number, Y: (y: number) => number, Wc: number, Hc: number) {
+  if (wk === 'rain') { ctx.fillStyle = 'rgba(6,16,36,.3)'; ctx.fillRect(0, 0, Wc, Hc); // islak, koyu zemin + su birikintisi parlamalari
+    ctx.fillStyle = 'rgba(170,200,230,.09)'; for (let i = 0; i < 26; i++) { ctx.beginPath(); ctx.ellipse(X(4 + hash(i, 1) * 97), Y(3 + hash(i, 2) * 62), (1.6 + hash(i, 3) * 3.2) * s, (0.5 + hash(i, 4) * 0.9) * s, 0, 0, Math.PI * 2); ctx.fill(); } }
+  else if (wk === 'snow') { ctx.fillStyle = 'rgba(214,226,236,.42)'; ctx.fillRect(0, 0, Wc, Hc); // karla ortulu zemin: soluk ton + kar obekleri; saha disi daha beyaz
+    ctx.fillStyle = 'rgba(240,246,250,.34)'; ctx.fillRect(0, 0, Wc, Math.max(0, Y(0))); ctx.fillRect(0, Y(68), Wc, Math.max(0, Hc - Y(68))); ctx.fillRect(0, Y(0), Math.max(0, X(0)), 68 * s); ctx.fillRect(X(105), Y(0), Math.max(0, Wc - X(105)), 68 * s);
+    for (let i = 0; i < 120; i++) { ctx.fillStyle = `rgba(255,255,255,${(0.05 + hash(i, 5) * 0.09).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(X(hash(i, 1) * 105), Y(hash(i, 2) * 68), (0.7 + hash(i, 3) * 1.5) * s, (0.5 + hash(i, 4) * 0.9) * s, 0, 0, Math.PI * 2); ctx.fill(); } }
+  else if (wk === 'heat') { ctx.fillStyle = 'rgba(255,170,60,.09)'; ctx.fillRect(0, 0, Wc, Hc); } // sicak: sarimsi ton
+}
+function drawWeather(st: MatchState, now: number, Wc: number, Hc: number, dpr: number) {
+  const wk = st.weather; if (wk === 'clear') return;
+  const tt = M.reduce ? 0 : now / 1000; // hareket azaltma aciksa parcaciklar yerinde durur
+  ctx.save();
+  if (wk === 'rain') {
+    ctx.strokeStyle = 'rgba(196,218,240,.36)'; ctx.lineWidth = Math.max(1, dpr); ctx.lineCap = 'round'; ctx.beginPath();
+    const len = 17 * dpr, dx = -0.3, sp = 880 * dpr;
+    for (let i = 0; i < 90; i++) { const y = ((hash(i, 3) * Hc + tt * sp * (0.8 + 0.4 * hash(i, 2))) % (Hc + len)) - len; const x = hash(i, 1) * (Wc + 0.3 * Hc) + dx * y; ctx.moveTo(x, y); ctx.lineTo(x + dx * len, y + len); }
+    ctx.stroke();
+  } else if (wk === 'snow') {
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 84; i++) { const y = ((hash(i, 3) * Hc + tt * (26 + 34 * hash(i, 2)) * dpr) % (Hc + 12 * dpr)) - 6 * dpr; const x = (hash(i, 1) * Wc + Math.sin(tt * (0.6 + hash(i, 5)) + i) * 9 * dpr + tt * 7 * dpr) % Wc;
+      ctx.globalAlpha = 0.4 + 0.5 * hash(i, 6); ctx.beginPath(); ctx.arc(x, y, (1 + 1.7 * hash(i, 4)) * dpr, 0, Math.PI * 2); ctx.fill(); }
+  } else if (wk === 'wind') {
+    const [wx, wy] = st.wx.wind; const wn = Math.hypot(wx, wy) || 1, ux = wx / wn, uy = wy / wn, D = Math.hypot(Wc, Hc);
+    ctx.strokeStyle = 'rgba(255,255,255,.26)'; ctx.lineWidth = Math.max(1, 1.3 * dpr); ctx.lineCap = 'round';
+    for (let i = 0; i < 30; i++) { const len = (44 + 70 * hash(i, 2)) * dpr, off = (hash(i, 1) - 0.5) * D; const pr = ((hash(i, 3) * D + tt * 430 * dpr * (0.7 + 0.6 * hash(i, 4))) % (D + len)) - (D + len) / 2;
+      const cx = Wc / 2 + ux * pr - uy * off, cy = Hc / 2 + uy * pr + ux * off; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - ux * len, cy - uy * len); ctx.stroke(); }
+  } else if (wk === 'heat') {
+    const g = ctx.createRadialGradient(Wc, 0, 0, Wc, 0, Hc * 1.15); g.addColorStop(0, 'rgba(255,220,150,.22)'); g.addColorStop(1, 'rgba(255,220,150,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, Wc, Hc);
+  }
+  ctx.restore();
 }
 function drawBanners(st: MatchState, now: number, Wc: number, Hc: number, s: number) {
   for (const b of M.banners) {

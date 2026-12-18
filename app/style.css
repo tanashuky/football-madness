@@ -293,7 +293,10 @@ body.scr-home .lay > .pane:last-child { margin-bottom: 0; }
 .pager { display: flex; gap: 5px; margin-top: auto; padding-top: 4px; } .pager i { width: 6px; height: 6px; border-radius: 50%; background: rgba(232, 238, 232, .2); } .pager i.on { background: var(--flood); }
 .vsb { position: absolute; left: calc(var(--gap) / -2 - 22px); top: 44px; width: 44px; height: 44px; margin-top: 0; border-radius: 50%; background: var(--night); display: flex; align-items: center; justify-content: center; font: 700 1.05em var(--font-display); color: var(--muted); z-index: 2; }
 .lay.vs .pane { overflow: visible; }
-.vopt { display: flex; flex-direction: column; gap: 12px; }
+.vopt { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+/* dort secenek alcak ekrana (800x360) sigsin: etiket kutunun icinde, degerin ustunde durur */
+.vopt .f { position: relative; gap: 0; } .vopt .f > span { position: absolute; top: 6px; left: 40px; right: 40px; text-align: center; font-size: .82em; line-height: 1; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vopt .stp { min-height: 46px; } .vopt .stp b { padding: 17px 0 3px; line-height: 1.12; font-size: 1rem; min-width: 0; }
 
 /* ---------- kariyer ---------- */
 .today .tline { font: 600 1.5em/1.1 var(--font-display); display: flex; align-items: center; gap: 8px; margin: 0 0 2px; }
@@ -383,6 +386,8 @@ body.short .picks button { height: 40px; } body.short .wz { gap: 7px; } body.sho
 .mTop { position: absolute; top: calc(6px + var(--sit)); left: calc(8px + var(--sil)); right: calc(8px + var(--sir)); display: flex; align-items: center; gap: 10px; }
 .mTop .sc { display: flex; align-items: center; gap: 10px; background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; padding: 4px 12px; font-family: var(--font-display); font-weight: 700; font-size: 1.3em; }
 .mTop .sc i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 6px; } .mTop .sc .tm { display: flex; align-items: center; gap: 0; } .mTop .sc b { color: var(--flood); font-size: 1.25em; }
+.mTop .wxc { display: flex; align-items: center; gap: 5px; background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; padding: 5px 8px; color: var(--chalk); font-family: var(--font-display); font-weight: 700; font-size: .95em; } .mTop .wxc svg { display: block; } .mTop .wxc.snow { color: #dfe9f2; } .mTop .wxc.rain { color: #a9c8ea; } .mTop .wxc.heat { color: #ffc266; } .mTop .wxc.wind svg { color: var(--flood); }
+body.narrow .mTop .wxc span { display: none; }
 .mTop .clk { background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; padding: 4px 10px; font-family: var(--font-display); font-weight: 700; font-size: 1.2em; }
 .mTop .right { margin-left: auto; display: flex; gap: 4px; } .mTop .ib, .mTop .btn { background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); color: var(--chalk); }
 .mTicker { position: absolute; top: calc(54px + var(--sit)); left: calc(8px + var(--sil)); background: rgba(14, 21, 18, .8); border-radius: 8px; padding: 3px 10px; font-size: .9em; opacity: 0; transition: opacity .4s; }

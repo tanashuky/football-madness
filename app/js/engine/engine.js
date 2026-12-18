@@ -549,8 +549,8 @@ function rec(st, op, side, a) { if (st.rec)
 export function replayOf(st) {
     if (!st.rec)
         return null;
-    const { v, seed, knockout, tie, teams, P: pp, cmds } = st.rec;
-    return { v, seed, knockout, tie, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
+    const { v, seed, knockout, tie, weather, teams, P: pp, cmds } = st.rec;
+    return { v, seed, knockout, tie, weather, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
 }
 // durum ozeti: top, oyuncular (konum, kondisyon), skor, saat; FNV-1a 32 bit (yuvarlanmis degerler: platformlar arasi ayni)
 export function stateHash(st) {
@@ -625,7 +625,7 @@ export function replayMatch(r, onStep, maxSteps) {
     const savedP = JSON.parse(JSON.stringify(P));
     Object.assign(P, JSON.parse(JSON.stringify(r.P)));
     const teams = JSON.parse(JSON.stringify(r.teams));
-    const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout, tie: r.tie });
+    const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout, tie: r.tie, weather: r.weather });
     st.rec = null;
     const n = Math.min(r.steps, maxSteps ?? r.steps);
     let ci = 0;
@@ -647,6 +647,8 @@ export function verifyReplay(r) {
     return { ok: hash === r.hash && st.stats[0].goals === r.score[0] && st.stats[1].goals === r.score[1], hash, score: [st.stats[0].goals, st.stats[1].goals] };
 }
 export function createMatch(a0, b0, seed, opts) {
+    const wx0 = weatherOf(opts?.weather, seed);
+    WX = wx0;
     validateTeam(a0, a0.name ?? 'A');
     validateTeam(b0, b0.name ?? 'B');
     FLIP = false;
@@ -685,7 +687,7 @@ export function createMatch(a0, b0, seed, opts) {
                 egBase: eg,
                 k: 100 - 0.5 * (p.fatigue ?? 20),
                 kDrop: kDropPerMin,
-                speedBase: 6.2 + 1.6 * egN + fast,
+                speedBase: (6.2 + 1.6 * egN + fast) * wx0.speed,
                 x: wx,
                 y: wy,
                 ax,
@@ -711,7 +713,7 @@ export function createMatch(a0, b0, seed, opts) {
             return {
                 side: s, idx: 11 + i, num: p.num, name: p.name, pos: p.pos, traits: p.traits ?? [], egBase: eg, k: 100 - 0.5 * (p.fatigue ?? 20),
                 kDrop: 0.45 * (1.3 - (0.6 * t.F) / 100) * (p.traits?.includes('Dayanıklı') ? 0.8 : 1) * P.pressFat[t.tactic.press],
-                speedBase: 6.2 + 1.6 * egN + fast, x: -10, y: -10, ax: 0, ay: 34, ox: 0, oy: 34, yellow: 0, off: true, hx: 1, hy: 0,
+                speedBase: (6.2 + 1.6 * egN + fast) * wx0.speed, x: -10, y: -10, ax: 0, ay: 34, ox: 0, oy: 34, yellow: 0, off: true, hx: 1, hy: 0,
             };
         });
     };
@@ -751,7 +753,7 @@ export function createMatch(a0, b0, seed, opts) {
         rot: [[], []],
         rotHome: new Map(),
         stepN: 0,
-        rec: { v: 1, seed, knockout: !!opts?.knockout, tie: opts?.tie, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
+        rec: { v: 1, seed, knockout: !!opts?.knockout, tie: opts?.tie, weather: wx0.kind === 'clear' ? undefined : wx0.kind, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
         reads: [null, null],
         zoneShots: [[0, 0, 0], [0, 0, 0]],
         zoneEntries: [[0, 0, 0], [0, 0, 0]],
@@ -768,6 +770,7 @@ export function createMatch(a0, b0, seed, opts) {
         playerXg: [{}, {}],
         knockout: !!opts?.knockout,
         tie: opts?.tie ?? 'extra',
+        weather: wx0.kind, wx: wx0,
         shootout: null,
         ruleSt: [{ last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }, { last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }],
         ruleLog: [],
@@ -816,7 +819,7 @@ function moveToward(p, tx, ty, sp, dt, accel = P.accel) {
     const vdx = d > 0.01 ? (dx / d) * vd : 0, vdy = d > 0.01 ? (dy / d) * vd : 0;
     const vx0 = p.vx ?? 0, vy0 = p.vy ?? 0;
     const ax = vdx - vx0, ay = vdy - vy0, an = hyp(ax, ay);
-    const amax = accel * dt;
+    const amax = accel * WX.accel * dt;
     const k = an > amax ? amax / an : 1;
     const vx = vx0 + ax * k, vy = vy0 + ay * k;
     return [p.x + vx * dt, p.y + vy * dt, vx, vy];
@@ -1328,6 +1331,29 @@ function pressureOn(st, p, x, y, radius = 6) {
     }
     return Math.min(s, 2);
 }
+export const WEATHER = {
+    clear: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1, injury: 1 },
+    rain: { fric: 0.88, rest: 0.9, skid: 1.05, wind: 0, ctrl: 1.3, ctrlV: 3, sigma: 1.06, speed: 0.98, accel: 0.92, drain: 1.05, injury: 1.25 }, // islak zemin: top kayar, kontrol zor
+    snow: { fric: 1.3, rest: 0.6, skid: 0.85, wind: 0, ctrl: 1.2, ctrlV: 1, sigma: 1.06, speed: 0.95, accel: 0.9, drain: 1.1, injury: 1.1 }, // agir zemin: top tutar, kosu yavas
+    wind: { fric: 1, rest: 1, skid: 1, wind: 8, ctrl: 1, ctrlV: 0, sigma: 1.03, speed: 1, accel: 1, drain: 1, injury: 1 }, // havadaki top suruklenir (falsoya eklenir ya da onu keser)
+    heat: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1.25, injury: 0.85 }, // sicak: kondisyon hizli duser
+};
+export const WEATHER_LIST = ['clear', 'rain', 'snow', 'wind', 'heat'];
+export function weatherOf(kind, seed) {
+    const k = kind && WEATHER[kind] ? kind : 'clear';
+    const w = WEATHER[k];
+    // ruzgar yonu tohumdan turetilir (macin rastgele sayi dizisine dokunmaz); dunya koordinatinda sabittir, takimlar yari degistirince yon degismez
+    let h = (seed | 0) ^ 0x9e3779b9;
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    h ^= h >>> 16; // tam karistirma: yakin tohumlar benzer yon vermesin
+    const a = ((h >>> 0) / 4294967296) * Math.PI * 2;
+    return { kind: k, fric: w.fric, rest: w.rest, skid: w.skid, wind: w.wind ? [Math.cos(a) * w.wind, Math.sin(a) * w.wind] : [0, 0], ctrl: w.ctrl, ctrlV: w.ctrlV, sigma: w.sigma, speed: w.speed, accel: w.accel, drain: w.drain, injury: w.injury };
+}
+let WX = weatherOf('clear', 0); // gecerli macin havasi: her adimin basinda (ve disaridan cagrilan top tahminlerinde) st.wx'ten alinir
+const WIND_K = 0.18; // ruzgarin havadaki topa ivmesi: hiz (m/s) x bu (8 m/s ruzgar ~1,4 m/s2; guclu bir falso kadar: 2 s havada kalan top ~3 m suruklenir)
+// oyuncular zemine kismen uyum saglar: pas siddetini hesaplarken surtunme farkinin yarisini hesaba katarlar
+const planFric = () => P.ballFric * (1 + (WX.fric - 1) * 0.5);
 // ---------- Top fizigi ----------
 const G = 9.81;
 // bir adim ileri: havada yercekimi ve hafif direnc, yerde ustel surtunme, inişte sekme, falso yana ivme
@@ -1337,20 +1363,28 @@ function integrateBall(b, dt) {
         const k = Math.exp(-P.ballAir * dt);
         b.vx *= k;
         b.vy *= k;
+        // ruzgar: havadaki topu surukler; yere yakin topta zayif (1,5 m'de tam)
+        if (WX.wind[0] !== 0 || WX.wind[1] !== 0) {
+            const f = WIND_K * clamp(b.z / 1.5, 0.25, 1) * dt;
+            b.vx += WX.wind[0] * f;
+            b.vy += WX.wind[1] * f;
+        }
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         b.z += b.vz * dt;
         if (b.z <= 0) {
             b.z = 0;
-            b.vz = -b.vz * P.ballRest;
-            b.vx *= P.ballBounceFric;
-            b.vy *= P.ballBounceFric;
+            b.vz = -b.vz * P.ballRest * WX.rest;
+            const bf = Math.min(0.95, P.ballBounceFric * WX.skid);
+            b.vx *= bf;
+            b.vy *= bf;
             if (b.vz < 1.2)
                 b.vz = 0;
         }
     }
     else {
-        const k = Math.exp(-P.ballFric * dt);
+        const mu = P.ballFric * WX.fric;
+        const k = Math.exp(-mu * dt);
         const s = hyp(b.vx, b.vy);
         if (s < 0.25) {
             b.vx = 0;
@@ -1358,7 +1392,7 @@ function integrateBall(b, dt) {
         }
         else {
             // konum: hizin adim boyunca integrali (ustel azalma icin kapali form)
-            const f = (1 - k) / P.ballFric;
+            const f = (1 - k) / mu;
             b.x += b.vx * f;
             b.y += b.vy * f;
             b.vx *= k;
@@ -1400,6 +1434,7 @@ function ballPath(st, maxT = 5) {
 // havadaki topun ilk yere degecegi nokta: motorun kendi adim suresiyle (st.dt) ve ayni denklemlerle - gercek inisle ayni.
 // Yalniz belirgin havalanan topta (tepe >= 1,5 m) ve top henuz havadayken; yoksa null.
 export function predictLanding(st) {
+    WX = st.wx;
     const b = st.ball;
     if (st.owner || (b.z <= 0.02 && b.vz <= 0))
         return null;
@@ -1967,7 +2002,7 @@ function updateAnchorsAndMove(st) {
                     ty = carrier.y;
                     urg = inp.sprint ? 1 : 0.8;
                     if (inp.sprint)
-                        p.k = Math.max(0, p.k - P.sprintDrain * st.dt);
+                        p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
                 }
                 else if (mag > 0.15) {
                     const k = Math.min(1, mag);
@@ -2003,7 +2038,7 @@ function updateAnchorsAndMove(st) {
                         urg = (inp.sprint ? 1.0 : 0.72) * k;
                     }
                     if (inp.sprint)
-                        p.k = Math.max(0, p.k - P.sprintDrain * st.dt);
+                        p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
                 }
             }
             // ver-kac (karar 18 Aralik): kullanici kendi pasi yoldayken Ara'ya bastiysa pasi veren ileri kosar; ofsayt cizgisini gecmez,
@@ -2057,7 +2092,7 @@ function updateAnchorsAndMove(st) {
             }
             const sp = p.speedBase * kf(p.k) * urg * (p.injured ? 0.5 : 1);
             if (urg >= 0.98 && p.pos !== 'GK' && !(ctl && ctl.player === p))
-                p.k = Math.max(0, p.k - P.sprintDrain * dt); // botun tam hiz kosusu da kondisyon yakar
+                p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * dt); // botun tam hiz kosusu da kondisyon yakar
             moves.set(p, moveToward(p, tx, ty, sp, dt, p.pos === 'GK' ? P.accel * 2.5 : nearGuard(guard, p) ? P.accel * 4 : P.accel)); // kaleci patlayici; duran top cemberinde sert fren
             face(p, st.ball.x - p.x, st.ball.y - p.y, 0.3);
         }
@@ -2565,7 +2600,7 @@ function injuryRoll(st) {
     for (const p of st.players) {
         if (p.off || p.injured)
             continue;
-        const r = p.k >= 60 ? P.injuryRisk[0] : p.k >= 40 ? P.injuryRisk[1] : p.k >= 20 ? P.injuryRisk[2] : P.injuryRisk[3];
+        const r = (p.k >= 60 ? P.injuryRisk[0] : p.k >= 40 ? P.injuryRisk[1] : p.k >= 20 ? P.injuryRisk[2] : P.injuryRisk[3]) * WX.injury;
         if (st.rng() < r) {
             p.injured = true;
             p.speedBase *= 0.55;
@@ -2603,6 +2638,7 @@ export function step(st) {
         return;
     st.stepN++;
     FLIP = st.half % 2 === 0;
+    WX = st.wx;
     const dt = st.dt;
     FACE_DT = dt;
     st.t += dt;
@@ -2620,7 +2656,7 @@ export function step(st) {
     const famK = [0, 1].map((i) => { const t = st.teams[i]; return st.clock > 50 * 60 && t.mainTactic?.doctrine && t.tactic.doctrine && t.mainTactic.doctrine !== t.tactic.doctrine ? P.unfamiliarFat : 1; });
     for (const p of st.players)
         if (!p.off)
-            p.k = Math.max(0, p.k - (p.kDrop * famK[p.side] * dt * P.clockRate * rest) / 60);
+            p.k = Math.max(0, p.k - (p.kDrop * famK[p.side] * dt * P.clockRate * rest * WX.drain) / 60);
     rulesStep(st);
     if (Math.round(st.t / st.dt) % Math.max(1, Math.round(0.5 / st.dt)) === 0)
         rotStep(st);
@@ -3561,7 +3597,7 @@ function userCarrier(st, c, ctl) {
     // top surme: joystick yonunde; sprint (dis halka) belirgin hizli ama top one acilir ve kondisyon yakar
     const sp = c.speedBase * kf(c.k) * (inp.sprint ? 1.0 : 0.66) * Math.min(1, mag);
     if (inp.sprint)
-        c.k = Math.max(0, c.k - P.sprintDrain * st.dt);
+        c.k = Math.max(0, c.k - P.sprintDrain * WX.drain * st.dt);
     const [nx, ny, vx, vy] = moveToward(c, c.x + dx * 4, c.y + dy * 4, sp, st.dt);
     c.x = clamp(nx, 0.5, L - 0.5);
     c.y = clamp(ny, 0.5, W - 0.5);
@@ -3936,6 +3972,7 @@ export function previewKick(st, side, act, power, ax, ay, curve, tap = false) {
     const ctl = st.control[side];
     if (!ctl || !st.owner || st.owner !== ctl.player)
         return null;
+    WX = st.wx;
     const c = st.owner;
     let ax0 = ax, ay0 = ay;
     const an = hyp(ax0, ay0);
@@ -4264,7 +4301,7 @@ function isAirPass(c, tx, ty, d) {
 }
 // pasin baslangic hizi: aliciya vEnd hizla varir (yerde ustel surtunme)
 function passV0(d, vEnd = P.passEnd) {
-    return clamp(vEnd + P.ballFric * d, 5, P.kickMax);
+    return clamp(vEnd + planFric() * d, 5, P.kickMax);
 }
 // havadan vurus: d metre ileriye dusmesi icin yatay ve dikey hiz (firlatma acisi theta)
 function lobV(d, theta) {
@@ -4277,7 +4314,7 @@ function kickSigma(p, kind, speed, press) {
     const base = kind === 'shot' ? P.shotErr : P.kickErr * (kind === 'through' ? 1.2 : kind === 'cross' ? 1.4 : kind === 'clear' || kind === 'header' ? 2.2 : 1);
     const trait = kind === 'shot' ? (p.traits.includes('Bitirici') ? 0.85 : 1) : p.traits.includes('Oyun Kurucu') ? 0.8 : 1;
     const gkK = p.pos === 'GK' && kind !== 'shot' ? 1.3 : 1;
-    return base * skill * trait * gkK * (1 + P.kickErrPress * press) * (0.6 + (0.4 * speed) / 20);
+    return base * skill * trait * gkK * (1 + P.kickErrPress * press) * (0.6 + (0.4 * speed) / 20) * WX.sigma;
 }
 // topa vurus: yon + aci hatasi, hiz, yukselme, falso; top sahipsiz kalir, ofsayt konumlari o anda kaydedilir
 function kickBall(st, p, dx, dy, speed, vz, sw, kind, o = {}) {
@@ -4381,7 +4418,7 @@ function passTo(st, c, m, opt = {}) {
 }
 // ara pasin hizi: kosucunun varis zamanina gore, ama hedefe en fazla rahat kontrol hiziyla varacak kadar (top gerekirse bekler)
 function throughV0(d, tRun) {
-    const mu = P.ballFric;
+    const mu = planFric();
     const vByTime = (mu * d) / Math.max(0.05, 1 - Math.exp(-mu * Math.max(0.4, tRun)));
     return clamp(Math.min(vByTime, passV0(d, 8)), Math.min(passV0(d, 2.5), P.kickMax), P.kickMax);
 }
@@ -5174,7 +5211,7 @@ function resolveContact(st, p, z, speed, dist) {
     }
     // kontrol: ilk dokunus; hizli topta ve dusuk gucte kontrol hatasi (top birkaç metre acilir)
     const prepared = awareP;
-    const bad = clamp(((speed - 11) / 30 + (z > P.headZ[0] ? 0.12 : 0)) * (60 / Math.max(25, eg(p))) * (p.traits.includes('Çalımcı') ? 0.7 : 1) * (prepared ? 0.5 : 1), 0, 0.45);
+    const bad = clamp(((speed - 11 + WX.ctrlV) / 30 + (z > P.headZ[0] ? 0.12 : 0)) * (60 / Math.max(25, eg(p))) * (p.traits.includes('Çalımcı') ? 0.7 : 1) * (prepared ? 0.5 : 1) * WX.ctrl, 0, WX.ctrl > 1 ? 0.55 : 0.45);
     if (st.rng() < bad) {
         dbg('kontrol_hatasi');
         const ang = Math.atan2(b.vy, b.vx) + gauss(st.rng) * 1.2;

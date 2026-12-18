@@ -1,5 +1,5 @@
 // Mac akisi: oda -> (anlik simulasyon | mac ekrani) -> sonuc isleme (lig / kupa / odul) -> rapor. Tekrar kaydi localStorage'da.
-import { P, replayOf, setControl, simulate, step, validateTeam, verifyReplay, type MatchState, type Replay, type TeamIn, type TieMode } from '../engine.js';
+import { P, replayOf, setControl, simulate, step, validateTeam, verifyReplay, type MatchState, type Replay, type TeamIn, type TieMode, type Weather } from '../engine.js';
 import { store, save } from '../core/store.js';
 import { go, render } from '../core/router.js';
 import { toast } from '../core/ui.js';
@@ -13,7 +13,7 @@ import { track } from '../model/missions.js';
 import { grantCareer } from '../model/rewards.js';
 import { kitOf } from '../core/crest.js';
 
-export interface RoomCtx { kind: 'mm' | 'career'; mine?: string; tpl?: string; diff: number; minutes: number; tie?: 'draw' | 'golden' | 'pens'; oppIdx?: number; home?: boolean; week?: number; seed?: number; cup?: boolean }
+export interface RoomCtx { kind: 'mm' | 'career'; mine?: string; tpl?: string; diff: number; minutes: number; tie?: 'draw' | 'golden' | 'pens'; weather?: Weather; oppIdx?: number; home?: boolean; week?: number; seed?: number; cup?: boolean }
 const REPLAY_KEY = 'fm.lastReplay';
 export function saveReplay(st: MatchState) { try { const r = replayOf(st); if (r) localStorage.setItem(REPLAY_KEY, JSON.stringify(r)); } catch (e) { console.error('replay', e); } }
 export function loadReplay(): Replay | null { try { return JSON.parse(localStorage.getItem(REPLAY_KEY) || 'null'); } catch (e) { return null; } }
@@ -28,14 +28,15 @@ export function startMatchFlow(c: RoomCtx, me: TeamIn, opp: TeamIn, home: boolea
   const seed = (c.seed ?? (Date.now() % 1000000)) | 0;
   const minutes = c.minutes || s.minutes;
   // esitlik: kupada uzatma + penaltilar; Mac Modu'nda maca giriste secilir (beraberlik / altin gol / penaltilar)
-  const ko: { knockout: boolean; tie?: TieMode } = c.cup ? { knockout: true } : c.kind === 'mm' && (c.tie === 'golden' || c.tie === 'pens') ? { knockout: true, tie: c.tie } : { knockout: false };
+  const ko: { knockout: boolean; tie?: TieMode; weather?: Weather } = c.cup ? { knockout: true } : c.kind === 'mm' && (c.tie === 'golden' || c.tie === 'pens') ? { knockout: true, tie: c.tie } : { knockout: false };
+  if (c.kind === 'mm' && c.weather && c.weather !== 'clear') ko.weather = c.weather; // hava yalniz Mac Modu'nda secilir; kariyerde acik hava
   const finish = (st: MatchState, inst: boolean) => { const rep = buildReport(st, side, c.kind, inst, minutes); afterMatch(c, rep); go('report', { rep, c }, false); };
   if (instant) { P.clockRate = 90 / minutes; P.dt = 0.1; P.playSpeed = 1; const st = simulate(teams[0], teams[1], seed, ko); P.clockRate = 6; clearReplay(); finish(st, true); return; }
   try { validateTeam(teams[0], teams[0].name); validateTeam(teams[1], teams[1].name); } catch (e: any) { console.error(e); toast(t('match.startFail') + ': ' + (e && e.message ? e.message : e), 'err'); return; }
   try {
     const myKit = c.kind === 'career' ? store.db.account?.club.kit?.pat : undefined;
     const kitPats = teams.map((tm, i) => (i === side && myKit !== undefined ? myKit : kitOf(tm).pat)) as [number, number];
-    sim.startMatch({ teams, side, minutes, seed, knockout: ko.knockout, tie: ko.tie, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
+    sim.startMatch({ teams, side, minutes, seed, knockout: ko.knockout, tie: ko.tie, weather: ko.weather, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
       onEnd: (st) => { saveReplay(st); finish(st, false); },
       onExit: (st) => { if (st && !st.done) { setControl(st, side, 'none'); let g = 0; while (!st.done && g++ < 40000) step(st); toast(t('match.abandoned')); } if (st) { saveReplay(st); finish(st, false); } else render(); } });
   } catch (e: any) { console.error(e); try { sim.exit(); } catch (e2) {} render(); toast(t('match.startFail') + ': ' + (e && e.message ? e.message : e), 'err'); }

@@ -8,7 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await pg.goto(BASE); await pg.evaluate(() => document.fonts.ready); await sleep(400);
   const scr = () => pg.evaluate(() => window.FM.R.screen); const val = (k) => pg.evaluate((k) => document.querySelector(`.stp[data-k="${k}"] b`).textContent.trim(), k);
   await pg.evaluate(() => { window.FM.store.db.settings.mode = 'sim'; window.FM.go('mm', {}); }); await sleep(300);
-  ok('seçenek kartında üç ayar: Zorluk, Maç süresi, Beraberlikte', await pg.evaluate(() => [...document.querySelectorAll('.vopt .stp')].map((e) => e.dataset.k).join(',') === 'diff,minutes,tie'), await val('tie'));
+  ok('seçenek kartında dört ayar: Zorluk, Maç süresi, Beraberlikte, Hava', await pg.evaluate(() => [...document.querySelectorAll('.vopt .stp')].map((e) => e.dataset.k).join(',') === 'diff,minutes,tie,weather'), await val('tie'));
   // süre: en kısaya in (4 dakika)
   for (let i = 0; i < 4; i++) { await pg.click('.stp[data-k="minutes"] .arr:not(.r)'); await sleep(120); }
   ok('en kısa süre 4 dakika', (await val('minutes')) === '4 dakika', await val('minutes'));
