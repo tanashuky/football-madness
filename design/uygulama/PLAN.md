@@ -35,7 +35,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] maç ekranı: renk uyumu, forma deseni disklerde, radar güvenli alanda
 - [x] denemeler; `main` (56fbc4d); `ios.yml` (iPhone yataya kilit, e8aa4a7) → TestFlight 1.0 (7) yüklendi
 
-## 18 Aralık sabahı: ilk deneme kritikleri (bitti; `main` 2d8bf81, TestFlight 1.0 (8))
+## 18 Aralık sabahı: ilk deneme kritikleri (bitti; `main` 6574c5e, TestFlight 1.0 (9))
 - [x] Ana menü çarkında kırmızı "Çıkış" girişi (oyundan çıkış): çarkla kayarak gelir (sıra: Kariyer, Maç Modu, Online, Premium, Çıkış, Ödüller, Görevler). Seçilince sahne "emin misin?" diye sorar, sağ alttaki "Evet, çık" çıkar; ayrı onay penceresi yok. iPhone paketinde uygulamayı ana ekrana gönderir, tarayıcıda sekmeyi kapatmayı dener, kapanmazsa kısa not gösterir. (İlk sürümde çarkın altında sabit düğmeydi; kullanıcı çarkın girişi olmasını istedi.)
 - [x] "Hesaptan çık": Profil'de ve Ayarlar > Hesap'ta; ilk kurulum sihirbazında üst şeritte (yanlış hesapla giren için). Çıkmadan önce kayıt hesaba yazılır, yazılamazsa çıkılmaz; çıkınca cihazdaki kayıt silinir (ayarlar kalır).
 - [x] Maç Modu maç odasında "Kadro" ve "Detaylı taktik": kariyerdeki kadro ve taktik tahtası (Kolay, Orta, Derin) aynen açılır. Maç Modu'nun taktik kurulumu kayıtta `mm.setup` olarak durur.
