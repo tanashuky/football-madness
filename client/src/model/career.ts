@@ -41,20 +41,38 @@ export function newCareer(club: Club, o: { size: number; diff: number; minutes: 
   openWindow(c, 'pre'); paySponsor(c); // kariyer sezon basi transfer donemiyle baslar
   return c;
 }
-export function order(l: League): number[] { return l.teams.map((_, i) => i).sort((a, b) => l.table[b].pts - l.table[a].pts || (l.table[b].gf - l.table[b].ga) - (l.table[a].gf - l.table[a].ga) || l.table[b].gf - l.table[a].gf); }
+// Siralama: puan, sonra esit puanlilarin kendi aralarindaki maclar (puan, averaj), sonra genel averaj ve atilan gol.
+// Ikili maclar averajdan once gelir (karar 18 Aralik): kullanicinin maclari kendi sectigi surede, diger maclar 10 dakikalik olcekte
+// oynandigi icin gol sayilari ayni olcekte degildir.
+export function order(l: League): number[] {
+  const ix = l.teams.map((_, i) => i);
+  const gd = (i: number) => l.table[i].gf - l.table[i].ga;
+  const groups = new Map<number, number[]>(); for (const i of ix) { const k = l.table[i].pts; groups.set(k, [...(groups.get(k) || []), i]); }
+  const mini = new Map<number, { pts: number; gd: number }>();
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    for (const i of g) mini.set(i, { pts: 0, gd: 0 });
+    for (const r of l.results) { if (!g.includes(r.a) || !g.includes(r.b)) continue; const A = mini.get(r.a)!, B = mini.get(r.b)!; A.gd += r.ga_ - r.gb_; B.gd += r.gb_ - r.ga_; if (r.ga_ > r.gb_) A.pts += 3; else if (r.ga_ < r.gb_) B.pts += 3; else { A.pts++; B.pts++; } }
+  }
+  const m = (i: number) => mini.get(i) || { pts: 0, gd: 0 };
+  return ix.sort((a, b) => l.table[b].pts - l.table[a].pts || m(b).pts - m(a).pts || m(b).gd - m(a).gd || gd(b) - gd(a) || l.table[b].gf - l.table[a].gf);
+}
 export function rank(l: League): number { return order(l).indexOf(0) + 1; }
 export function form(l: League, i: number): ('W' | 'D' | 'L')[] { return l.results.filter((m) => m.a === i || m.b === i).slice(-5).map((m) => { const gf = m.a === i ? m.ga_ : m.gb_, ga = m.a === i ? m.gb_ : m.ga_; return gf > ga ? 'W' : gf < ga ? 'L' : 'D'; }); }
 export const seasonDone = (l: League) => l.week >= l.fixtures.length;
 export function nextFixture(l: League): { oppIdx: number; home: boolean } | null { if (seasonDone(l)) return null; const f = l.fixtures[l.week].find(([a, b]) => a === 0 || b === 0); if (!f) return null; return f[0] === 0 ? { oppIdx: f[1], home: true } : { oppIdx: f[0], home: false }; }
 export const weekSeed = (l: League, x = 0) => (l.season * 1000 + l.week * 10 + x) | 0;
 function record(l: League, a: number, b: number, ga_: number, gb_: number) { l.results.push({ week: l.week, a, b, ga_, gb_ }); const A = l.table[a], B = l.table[b]; A.p++; B.p++; A.gf += ga_; A.ga += gb_; B.gf += gb_; B.ga += ga_; if (ga_ > gb_) { A.w++; B.l++; A.pts += 3; } else if (ga_ < gb_) { B.w++; A.l++; B.pts += 3; } else { A.d++; B.d++; A.pts++; B.pts++; } }
+export const BOT_MINUTES = 10;
 // haftanin diger maclari aninda simule edilir (deterministik tohum)
 function simOthers(c: Career, skipMine: boolean) {
   const l = c.league;
   for (const [x, y] of l.fixtures[l.week]) {
     if (skipMine && (x === 0 || y === 0)) continue;
     const A = botLeagueTeamIn(c, x), B = botLeagueTeamIn(c, y);
-    P.clockRate = 90 / c.minutes; P.dt = 0.1; const st = simulate(A, B, weekSeed(l, x)); P.clockRate = 6;
+    // botlarin kendi aralarindaki maclar hep 10 dakikalik olcekte (karar 18 Aralik): kullanici kisa mac secse de lig skorlari futbol skoru gibi kalir;
+    // kullanicinin kendi maci simule edilirse (hafta atlama) kariyerin suresiyle
+    P.clockRate = 90 / (x === 0 || y === 0 ? c.minutes : BOT_MINUTES); P.dt = 0.1; const st = simulate(A, B, weekSeed(l, x)); P.clockRate = 6;
     record(l, x, y, st.stats[0].goals, st.stats[1].goals);
   }
 }

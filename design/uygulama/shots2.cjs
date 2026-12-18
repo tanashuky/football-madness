@@ -74,7 +74,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (want('pitch') || want('panel') || want('mmreport')) {
     ({ ctx, pg } = await open(true)); if (await pg.$('#guest')) await pg.click('#guest');
     await step('pitch', async () => { await pg.evaluate(() => { window.FM.store.db.settings.mode = 'sim'; window.FM.go('mm', {}); }); await sleep(200); await pg.click('#mmGo'); await pg.waitForSelector('#rStart'); await pg.click('#rStart'); await pg.waitForSelector('#mPause'); await sleep(5200); await snap(pg, 'pitch'); });
-    await step('panel', async () => { await pg.click('#mTac'); await sleep(300); await snap(pg, 'panel'); });
+    await step('panel', async () => { await pg.click('#mPause'); await sleep(300); await snap(pg, 'pausemenu'); await pg.click('.pmi[data-tab="approach"]'); await sleep(300); await snap(pg, 'panel'); });
     await ctx.close();
   }
   await br.close(); console.log(name, `${W}x${H}`, 'bitti; errors:', errs.length ? [...new Set(errs)].slice(0, 6) : 'none');

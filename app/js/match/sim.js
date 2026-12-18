@@ -44,12 +44,12 @@ function bar() {
   <div class="mTop">
     <div class="sc"><span class="tm"><i style="background:${M.kit[0]}"></i>${st.teams[0].short}</span><b id="mScore">${st.stats[0].goals} : ${st.stats[1].goals}</b><span class="tm b">${st.teams[1].short}<i style="background:${M.kit[1]}"></i></span></div>
     <div class="clk" id="mClock">0:00</div>
-    <div class="right">${M.team ? html `<button class="btn sm" id="mTac">${t('match.tactic')}</button>` : ''}<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button><button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause">${M.paused ? '▶' : '❚❚'}</button><button class="ib" id="mExit">✕</button></div>
+    <div class="right">${rep ? '' : html `<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button><button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html `<button class="ib" id="mExit">✕</button>` : ''}</div>
   </div>
   <div class="mStats" id="mStats" ${M.layer ? '' : raw('hidden')}></div>
   <div class="mTicker" id="mTicker"></div>
   ${M.team ? '' : html `<div class="mBottom">
-    ${rep ? html `<span class="tag">${t('report.replay')}</span>` : html `<div class="ment"><button class="ib" id="mentDn">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp">▶</button></div><button class="btn sm" id="mTac">${t('match.tactic')}</button>`}
+    ${rep ? html `<span class="tag">${t('report.replay')}</span>` : ''}
     <div class="seg sm" id="mSpeed"><button data-v="1" aria-pressed="true">1×</button><button data-v="2" aria-pressed="false">2×</button><button data-v="4" aria-pressed="false">4×</button></div>
   </div>`}`);
 }
@@ -61,9 +61,12 @@ function hud() {
 }
 function bind() {
     const root = $('match');
-    $('mPause').onclick = () => togglePause();
+    // duraklat = mac menusu (taktik, degisiklik, cikis orada); tekrar izlemede menu yok, yalniz duraklatma kutusu
+    $('mPause').onclick = () => userPause();
     $('mResume').onclick = () => togglePause();
-    $('mExit').onclick = () => askExit();
+    const ex = $('mExit');
+    if (ex)
+        ex.onclick = () => askExit();
     $('mQuit').onclick = () => askExit();
     $('mRotExit').onclick = () => askExit();
     $('mCam').onclick = () => { const ks = Object.keys(CAMS); applyCam(ks[(ks.indexOf(M.camKey) + 1) % ks.length]); };
@@ -73,9 +76,6 @@ function bind() {
         dn.onclick = () => setMent(M.ment - 1);
     if (up)
         up.onclick = () => setMent(M.ment + 1);
-    const tb = $('mTac');
-    if (tb)
-        tb.onclick = () => openTac();
     const sp = $('mSpeed');
     if (sp)
         sp.onclick = (e) => { const b = e.target.closest('button'); if (!b)
@@ -83,18 +83,24 @@ function bind() {
             x.setAttribute('aria-pressed', String(x === b)); };
     root.onkeydown = null;
 }
-function openTac(decide = null, half = false) {
+function userPause() { if (M.replay)
+    togglePause();
+else if (M.tacOpen)
+    closeTac();
+else
+    openTac(null, false, 'menu'); }
+function openTac(decide = null, half = false, tab) {
     if (!M.st || M.replay || M.st.done)
         return;
     M.decide = decide;
     ctl.resetInput();
-    resetPanel(decide);
+    resetPanel(decide, tab ?? (half ? 'menu' : undefined));
     const box = $('mTacBox');
     box.hidden = false;
     M.tacOpen = true;
     if (!M.paused)
         togglePause(true);
-    renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac });
+    renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac, exit: () => { askExit(); } });
 }
 // oyun modu mac icinde degisir (haktan dusmez): Team play <-> Total simulation
 function setMode(m) {
@@ -179,7 +185,7 @@ export function startMatch(o) {
     P.clockRate = 90 / (o.minutes * SPEED);
     P.dt = o.mode === 'team' ? PLAY_DT : SIM_DT;
     P.playSpeed = SPEED;
-    const st = createMatch(o.teams[0], o.teams[1], o.seed, { knockout: !!o.knockout });
+    const st = createMatch(o.teams[0], o.teams[1], o.seed, { knockout: !!o.knockout, tie: o.tie });
     begin(st, o, null);
 }
 export function watchReplay(rep, o) {
@@ -187,7 +193,7 @@ export function watchReplay(rep, o) {
     ctx = cv.getContext('2d');
     Object.assign(P, JSON.parse(JSON.stringify(rep.P)));
     const teams = JSON.parse(JSON.stringify(rep.teams));
-    const st = createMatch(teams[0], teams[1], rep.seed, { knockout: rep.knockout });
+    const st = createMatch(teams[0], teams[1], rep.seed, { knockout: rep.knockout, tie: rep.tie });
     st.rec = null;
     begin(st, { ...o, teams, minutes: 90 / (rep.P.clockRate * rep.P.playSpeed), seed: rep.seed }, { rep, ci: 0, done: false });
 }
@@ -225,10 +231,7 @@ function begin(st, o, replay) {
         setControl(st, M.side, 'none');
     document.body.classList.toggle('teamplay', M.team);
     ctl.install({ cv, st: () => M.st, side: () => M.side, active: () => M.on && M.team && !M.paused && !!M.st && !M.st.done, keys: () => M.keys, vibrate: () => M.vib, left: () => M.left,
-        onPause: () => togglePause(), onExit: () => { if (M.tacOpen)
-            closeTac();
-        else
-            askExit(); }, onTac: () => (M.tacOpen ? closeTac() : openTac()), onMent: (d) => setMent(M.ment + d), onCam: () => $('mCam').click() });
+        onPause: () => userPause(), onExit: () => userPause(), onTac: () => (M.tacOpen ? closeTac() : openTac(null, false, 'approach')), onMent: (d) => setMent(M.ment + d), onCam: () => $('mCam').click() });
     M.kit = kitColors(st.teams[0], st.teams[1]);
     M.kitText = [lum(M.kit[0]) > 0.62 ? '#1b1a0c' : '#fff', lum(M.kit[1]) > 0.62 ? '#1b1a0c' : '#fff'];
     // forma deseni: desenin ikinci rengi, cizim renginden yeterince ayrisan ilk aday (takimin ikinci rengi, ana rengi, beyaz, siyah)
@@ -250,6 +253,8 @@ function begin(st, o, replay) {
     cancelAnimationFrame(M.raf);
     M.raf = requestAnimationFrame(frame);
 }
+// denemeler icin: o anki mac durumu (FM.sim.state())
+export function state() { return M.st; }
 export function exit() {
     if (!M.on)
         return;

@@ -1,11 +1,14 @@
-// Mac ici taktik paneli (demodan tasindi): Yaklasim · Talimatlar · Sekil (surukle, hazir sekil, rotasyon) · Gorevler (gorev karti, kural) · Degisiklik.
+// Mac menusu ve taktik paneli. Duraklat dugmesi mac menusunu acar (karar 18 Aralik): buyuk girisler (Yaklasim, Talimatlar, Sekil, Gorevler,
+// Degisiklik), sol altta "Mactan cik", sag altta "Devam". Bir girise dokununca o sekme acilir; "Mac menusu" dugmesi geri doner.
+// Sekmeler: Yaklasim · Talimatlar · Sekil (surukle, hazir sekil, rotasyon) · Gorevler (gorev karti, kural) · Degisiklik.
 // Talimat/sekil/gorev uygulamalari mac basina 3 hak; kaydirici, oyun modu ve oyuncu degisikligi haktan dusmez.
 import { DOCTRINES, DOCTRINE_LIST, FORMATIONS, FORMATION_LIST, FORM_POS, RULES_MAX, RULE_TEMPLATES, applyDutiesRules, attackShapeOf, pendingSubs, setRotations, setTactic, shapesOf, suggestedSub, userSub } from '../engine.js';
 import { html, raw } from '../core/html.js';
 import { t, opts as iopts } from '../core/i18n.js';
 const S = { tab: 'approach', draft: null, subOut: null, msg: '' };
 const TABS = ['approach', 'instr', 'shape', 'duty', 'subs'];
-export function resetPanel(decide) { S.draft = null; S.msg = ''; S.subOut = decide; if (decide !== null)
+export function resetPanel(decide, tab) { S.draft = null; S.msg = ''; S.subOut = decide; if (tab)
+    S.tab = tab; if (decide !== null)
     S.tab = 'subs'; }
 function draftOf(h) {
     const tm = h.st.teams[h.side];
@@ -29,7 +32,15 @@ export function renderPanel(box, h) {
     const hak = html `<p class="muted small">${t('panel.rights', { n: left })}</p>`;
     const msg = html `<p class="okp" id="tMsg">${S.msg}</p>`;
     let body;
-    if (tab === 'approach') {
+    if (tab === 'menu') {
+        // mac menusu: buyuk girisler, her birinde o anki durum (aciklama yok); istatistik ozeti sagda
+        const item = (id, val) => html `<button class="pmi" data-tab="${id}"><b>${t('panel.tab.' + id)}</b><span>${val}</span></button>`;
+        body = html `<div class="col wide"><div class="pmenu">
+        ${item('approach', iopts('match.ment.' + st.mentality[side]).label)}${item('instr', DOCTRINES[tac.doctrine || 'balanced'].label)}${item('shape', tm.formation)}
+        ${item('duty', t('pause.rights', { n: left }))}${item('subs', t('pause.subs', { n: st.subsLeft[side] }))}${h.canMode ? html `<button class="pmi" id="tModeSw"><b>${t('mm.mode')}</b><span>${t(h.team ? 'mode.team' : 'mode.sim')}</span></button>` : ''}</div></div>
+      <div class="col pstat"><p><b>${t('report.poss')}</b> %${Math.round((100 * A.possTicks) / poss)}<br><b>${t('report.shots')}</b> ${A.shots} (${A.onTarget}) – ${O.shots} (${O.onTarget})<br><b>${t('report.pass')}</b> %${Math.round((100 * A.passesOk) / Math.max(1, A.passes))} – %${Math.round((100 * O.passesOk) / Math.max(1, O.passes))}<br><b>${t('report.corners')}</b> ${A.corners}–${O.corners} · <b>${t('report.fouls')}</b> ${A.fouls}–${O.fouls}</p></div>`;
+    }
+    else if (tab === 'approach') {
         body = html `<div class="col"><div class="seg sm" id="tMent">${[-2, -1, 0, 1, 2].map((m) => html `<button data-v="${m}" aria-pressed="${st.mentality[side] === m ? 'true' : 'false'}">${iopts('match.ment.' + m).label}</button>`)}</div>
       ${h.canMode ? html `<div class="seg sm" id="tMode"><button data-v="team" aria-pressed="${h.team}">${t('mode.team')}</button><button data-v="sim" aria-pressed="${!h.team}">${t('mode.sim')}</button></div>` : ''}
       <p class="muted small">${t('panel.approach')}</p>${hak}</div>
@@ -79,9 +90,11 @@ export function renderPanel(box, h) {
         ${live.map((p) => html `<div class="pl ${S.subOut === p.num ? 'sel' : ''}" data-out="${p.num}"><b>${p.num}</b><span>${p.name} <span class="muted">${p.pos}</span>${pend.some((q) => q.out === p.num) ? html ` <span class="neg">↓</span>` : ''}${p.injured ? html ` <span class="neg">✚</span>` : ''}</span>${kbar(p.k)}</div>`)}</div>
       <div class="col"><p class="muted small">${t('squad.bench')}</p>${bench.length ? bench.map((b) => html `<div class="pl ${S.subOut !== null && suggestedSub(st, side, S.subOut) === b.num ? 'sel' : ''}" data-in="${b.num}"><b>${b.num}</b><span>${b.name} <span class="muted">${b.pos}</span>${pend.some((q) => q.inn === b.num) ? html ` <span class="pos">↑</span>` : ''}</span>${kbar(b.k)}</div>`) : html `<p class="muted small">–</p>`}</div>`;
     }
-    box.innerHTML = String(html `<div class="box panel"><div class="phead"><h3>${h.half ? t('match.half') : t('match.tactic')} <small>${tm.short} ${A.goals} : ${O.goals} ${opp.short}</small></h3><button class="btn prim sm" id="tClose">${h.half ? t('panel.startHalf') : t('btn.continue')}</button></div>
-    <div class="seg sm tabs" id="tTabs">${TABS.map((id) => html `<button data-v="${id}" aria-pressed="${tab === id}">${t('panel.tab.' + id)}</button>`)}</div>
-    <div class="cols">${body}</div></div>`);
+    const isMenu = tab === 'menu';
+    box.innerHTML = String(html `<div class="box panel ${isMenu ? 'menu' : ''}"><div class="phead">${isMenu || h.decide !== null ? '' : html `<button class="btn sm ghost" id="tMenu">‹ ${t('pause.title')}</button>`}<h3>${h.half ? t('match.half') : isMenu ? t('pause.title') : t('match.tactic')} <small>${tm.short} ${A.goals} : ${O.goals} ${opp.short}</small></h3>${isMenu ? '' : html `<button class="btn prim sm" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button>`}</div>
+    ${isMenu ? '' : html `<div class="seg sm tabs" id="tTabs">${TABS.map((id) => html `<button data-v="${id}" aria-pressed="${tab === id}">${t('panel.tab.' + id)}</button>`)}</div>`}
+    <div class="cols">${body}</div>
+    ${isMenu ? html `<div class="pfootm"><button class="btn ghost danger" id="tQuit">${t('pause.quit')}</button><button class="btn prim" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button></div>` : ''}</div>`);
     const inner = box.querySelector('.box');
     inner.scrollTop = keep;
     const q = (s) => box.querySelector(s);
@@ -96,6 +109,17 @@ export function renderPanel(box, h) {
         el.onclick = (e) => { const b = e.target.closest('button'); if (b)
             f(b.dataset.v); }; };
     segClick('#tTabs', (v) => { S.tab = v; re(); });
+    for (const b of box.querySelectorAll('.pmi[data-tab]'))
+        b.onclick = () => { S.tab = b.dataset.tab; re(); };
+    const ms = q('#tModeSw');
+    if (ms)
+        ms.onclick = () => { const m = h.team ? 'sim' : 'team'; h.setMode(m); h.team = m === 'team'; re(); };
+    const mb = q('#tMenu');
+    if (mb)
+        mb.onclick = () => { S.tab = 'menu'; re(); };
+    const qb = q('#tQuit');
+    if (qb)
+        qb.onclick = () => h.exit();
     segClick('#tMent', (v) => { h.setMent(+v); h.ment = +v; re(); });
     segClick('#tMode', (v) => { h.setMode(v); h.team = v === 'team'; re(); });
     const ap = q('#tApply');

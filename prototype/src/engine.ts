@@ -237,6 +237,9 @@ export interface ControlState {
   kick: { act: UserAct; power: number; ax: number; ay: number; curve: number; tap: boolean; at: number } | null; // donus bedeli bekleyen vurus
   pre: { act: UserAct; power: number; ax: number; ay: number; curve: number; tap: boolean; t: number } | null; // gelisine vurus: top gelmeden verilen vurus niyeti
   press50: { kind: 'tackle' | 'slide'; t: number; spent: boolean } | null; // sahipsiz top mucadelesi icin zamanlanmis mudahale basisi
+  lastPress: { act: UserAct; t: number } | null; // son vurus tusu basisi (cift basis suzgeci: ayni tus 0,35 s icinde yeniden gelirse atilir)
+  oneTwo: { runner: PState; until: number } | null; // ver-kac: pasi veren ileri kosuyor, alici ilk dokunusta onune birakacak
+  gkBackUntil: number; // kaleci cikisi birakildiktan sonra kaleci bu ana kadar kendiliginden cikmaz (kalesine doner)
 }
 export interface MatchState {
   teams: [TeamIn, TeamIn];
@@ -288,6 +291,7 @@ export interface MatchState {
   lastThird: [boolean, boolean]; // top sahibi takim su an hucum ucuncu bolgede mi
   playerXg: [Record<number, number>, Record<number, number>];
   knockout: boolean; // kupa: esitlikte uzatma ve penaltilar
+  tie: TieMode; // knockout iken esitlik nasil bozulur: 'extra' uzatma + penaltilar (kupa), 'golden' uzatmada altin gol (gol olmazsa penaltilar), 'pens' dogrudan penaltilar
   shootout: [number, number] | null;
   ruleSt: { last: Record<string, number>; active: { id: string; until: number; revert: Partial<TacticIn>; set: Partial<TacticIn> }[]; lastTurnoverSeen: number; gkLongT: number; reds: [number, number] }[];
   ruleLog: { t: number; side: 0 | 1; label: string }[]; // ekran icin: tetiklenen kurallar
@@ -821,13 +825,14 @@ export function validateTeam(t: TeamIn, label: string) {
 // Tekrar: replayMatch(kayit) ayni motoru kosturur; stateHash ile sonuc dogrulanir (sunucu dogrulamasi ayni yolu kullanir).
 export type RecOp = 'in' | 'tac' | 'ment' | 'duty' | 'duties' | 'gorev' | 'rules' | 'rot' | 'sub' | 'auto' | 'ctl' | 'asw';
 export interface RecCmd { k: number; op: RecOp; s: 0 | 1; a: any[] }
-export interface Recorder { v: 1; seed: number; knockout: boolean; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; last: [string, string] }
-export interface Replay { v: 1; seed: number; knockout: boolean; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; steps: number; hash: number; score: [number, number] }
+export type TieMode = 'extra' | 'golden' | 'pens';
+export interface Recorder { v: 1; seed: number; knockout: boolean; tie?: TieMode; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; last: [string, string] }
+export interface Replay { v: 1; seed: number; knockout: boolean; tie?: TieMode; teams: [TeamIn, TeamIn]; P: Record<string, any>; cmds: RecCmd[]; steps: number; hash: number; score: [number, number] }
 function rec(st: MatchState, op: RecOp, side: 0 | 1, a: any[]) { if (st.rec) st.rec.cmds.push({ k: st.stepN, op, s: side, a }); }
 export function replayOf(st: MatchState): Replay | null {
   if (!st.rec) return null;
-  const { v, seed, knockout, teams, P: pp, cmds } = st.rec;
-  return { v, seed, knockout, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
+  const { v, seed, knockout, tie, teams, P: pp, cmds } = st.rec;
+  return { v, seed, knockout, tie, teams, P: pp, cmds: cmds.slice(), steps: st.stepN, hash: stateHash(st), score: [st.stats[0].goals, st.stats[1].goals] };
 }
 // durum ozeti: top, oyuncular (konum, kondisyon), skor, saat; FNV-1a 32 bit (yuvarlanmis degerler: platformlar arasi ayni)
 export function stateHash(st: MatchState): number {
@@ -860,7 +865,7 @@ export function replayMatch(r: Replay, onStep?: (st: MatchState, k: number) => v
   const savedP = JSON.parse(JSON.stringify(P));
   Object.assign(P, JSON.parse(JSON.stringify(r.P)));
   const teams = JSON.parse(JSON.stringify(r.teams)) as [TeamIn, TeamIn];
-  const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout });
+  const st = createMatch(teams[0], teams[1], r.seed, { knockout: r.knockout, tie: r.tie });
   st.rec = null;
   const n = Math.min(r.steps, maxSteps ?? r.steps);
   let ci = 0;
@@ -877,7 +882,7 @@ export function verifyReplay(r: Replay): { ok: boolean; hash: number; score: [nu
   const hash = stateHash(st);
   return { ok: hash === r.hash && st.stats[0].goals === r.score[0] && st.stats[1].goals === r.score[1], hash, score: [st.stats[0].goals, st.stats[1].goals] };
 }
-export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knockout?: boolean }): MatchState {
+export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode }): MatchState {
   validateTeam(a0, a0.name ?? 'A'); validateTeam(b0, b0.name ?? 'B');
   FLIP = false;
   // taktik kopyalanir (mac icinde degisebilir), doktrin bedeli T'ye uygulanir
@@ -980,7 +985,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
     rot: [[], []],
     rotHome: new Map(),
     stepN: 0,
-    rec: { v: 1, seed, knockout: !!opts?.knockout, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
+    rec: { v: 1, seed, knockout: !!opts?.knockout, tie: opts?.tie, teams: JSON.parse(JSON.stringify([a0, b0])), P: JSON.parse(JSON.stringify(P)), cmds: [], last: ['', ''] },
     reads: [null, null],
     zoneShots: [[0, 0, 0], [0, 0, 0]],
     zoneEntries: [[0, 0, 0], [0, 0, 0]],
@@ -996,6 +1001,7 @@ export function createMatch(a0: TeamIn, b0: TeamIn, seed: number, opts?: { knock
     lastThird: [false, false],
     playerXg: [{}, {}],
     knockout: !!opts?.knockout,
+    tie: opts?.tie ?? 'extra',
     shootout: null,
     ruleSt: [{ last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }, { last: {}, active: [], lastTurnoverSeen: -1, gkLongT: -1, reds: [0, 0] }],
     ruleLog: [],
@@ -1666,7 +1672,12 @@ function updateAnchorsAndMove(st: MatchState) {
         return qxf < bxf + 0.5 && Math.abs(qyf - cyfA) < 5 + (bxf - qxf) * 0.4;
       });
       // birebir: taşıyıcıya oranli ve en cok 8 m aciya kapatir, cizgisinden kopmaz
-      if (!blocked) gkOut = fromFrame(s, Math.min(bxf * P.gkOutK, P.gkOutMax), byf + (34 - byf) * 0.35);
+      // kullanici takimi (karar 18 Aralik): kontrol edilen savunmaci tasiyiciya yakinken (6 m) ya da Baski basiliyken kaleci kendiliginden cikmaz
+      // (Baski basiliyken 12 m'ye kadar; kullanicinin baskisiyla karismasin); kaleci cikisi (Degistir uzun basis) birakildiktan sonra 2,5 s de cikmaz, kalesine doner
+      const uc = st.control[s];
+      const ud = uc && uc.player && !uc.player.off ? hyp(uc.player.x - carrier.x, uc.player.y - carrier.y) : 99;
+      const userNear = !!uc && (st.t < uc.gkBackUntil || ud < 6 || (uc.input.press && ud < 12));
+      if (!blocked && !userNear) gkOut = fromFrame(s, Math.min(bxf * P.gkOutK, P.gkOutMax), byf + (34 - byf) * 0.35);
     }
     // kendi ucuncu bolgesinde 1-2 savunmaci top ile kale arasina girer (derin blokta 2)
     const coverMap = new Map<PState, [number, number]>();
@@ -1881,16 +1892,36 @@ function updateAnchorsAndMove(st: MatchState) {
         }
         else if (mag > 0.15) {
           const k = Math.min(1, mag);
+          let homed = false;
           if (ch && p === st.ball.intended) {
             // kendi pasinin alicisi: topa kendisi kosar (joystick ilk dokunustan sonra devreye girer)
             tx = ch.x; ty = ch.y;
-            urg = 1;
-          } else {
+            urg = 1; homed = true;
+          } else if (loose && p.pos !== 'GK') {
+            // bos topa yonelme (ana dinamik, karar 18 Aralik): top sahipsizken joystick kabaca topun varacagi noktayi gosteriyorsa
+            // futbolcu o noktaya kendisi kosar (dokunmatikte 0,9 m'lik temas alanini elle tutturmak zor). Joystick baska yone
+            // itiliyse (60 dereceden cok) kullanici ne diyorsa o. Rakibin hedefli pasinda yalniz top cok yakinken (3 m) yardim eder.
+            const bb = st.ball;
+            const c0 = ch ?? chaseTarget(p, ballPath(st), 0, playerSpeed(p), bb.kicker && bb.kicker.side === s ? P.ctrlSpeed - 1 : 99);
+            const hx = c0.x - p.x, hy = c0.y - p.y, hd = hyp(hx, hy);
+            const cosA = hd > 0.05 ? (hx * inp.mx + hy * inp.my) / (hd * mag) : 1;
+            const rival = !!bb.kicker && bb.kicker.side !== s && !!bb.intended && bb.kind !== 'loose';
+            if (c0.t < 4 && ((hd < 3 && cosA > 0.2) || (!rival && cosA > 0.5))) { tx = c0.x; ty = c0.y; urg = inp.sprint ? 1 : 0.88; homed = true; if (st.t % 1 < dt) dbg('bos_top_yonelme'); }
+          }
+          if (!homed) {
             tx = p.x + (inp.mx / mag) * 6 * k; ty = p.y + (inp.my / mag) * 6 * k;
             urg = (inp.sprint ? 1.0 : 0.72) * k;
           }
           if (inp.sprint) p.k = Math.max(0, p.k - P.sprintDrain * st.dt);
         }
+      }
+      // ver-kac (karar 18 Aralik): kullanici kendi pasi yoldayken Ara'ya bastiysa pasi veren ileri kosar; ofsayt cizgisini gecmez,
+      // top ona atilinca hedeflenen alici olarak devam eder (asagidaki genel kural)
+      if (ctl && ctl.oneTwo && ctl.oneTwo.runner === p && ctl.player !== p && st.t < ctl.oneTwo.until && inPoss && !deadBall) {
+        const [rxf0, ryf0] = toFrame(s, p.x, p.y);
+        const lim = Math.max(rxf0, offL - 0.6);
+        [tx, ty] = fromFrame(s, clamp(Math.min(rxf0 + 16, lim), 4, 101), clamp(ryf0 + clamp((34 - ryf0) * 0.12, -2.5, 2.5), 3, 65));
+        urg = 1;
       }
       // kullanici kaleci cikisi (Degistir basili): kaleci topa / tasiyiciya kosar, birakinca normal kurallara doner
       if (ctl && ctl.input.gkRush && p.pos === 'GK' && !inPoss && !deadBall && bxf < P.gkRushZone) {
@@ -2393,12 +2424,19 @@ export function step(st: MatchState) {
 
   // yari sonu: 45:00'dan sonraki ilk olu topta (en gec 30 oyun saniyesi sonra); yoldaki sut ve bekleyen
   // duran top (penalti, korner, serbest vurus) tamamlanmadan yari bitmez
+  // altin gol (tek mac secenegi): uzatmada ilk gol maci bitirir; gol sevinci bitince dudugu calar
+  if (st.knockout && st.tie === 'golden' && st.half >= 3 && st.stats[0].goals !== st.stats[1].goals && !st.celebrate) {
+    st.pending = null; st.deadReason = '';
+    st.events.push({ t: st.clock, type: 'end', side: 0 });
+    st.done = true;
+    return;
+  }
   const deadNow = !!st.pending || !!st.celebrate || st.t < st.restartUntil || !st.owner && !ballMoving(st) && false;
   if (st.hclock >= st.halfEnd && (deadNow || st.hclock >= st.halfEnd + 30) && !(ballMoving(st) && st.ball.kind === 'shot') && !(st.pending && st.pending.kind !== 'kickoff')) {
     st.pending = null;
     st.celebrate = null;
     st.deadReason = '';
-    if (st.half === 1 || (st.knockout && st.half < 4 && (st.half === 3 || st.stats[0].goals === st.stats[1].goals))) {
+    if (st.half === 1 || (st.knockout && st.tie !== 'pens' && st.half < 4 && (st.half === 3 || st.stats[0].goals === st.stats[1].goals))) {
       // ikinci yari ya da (kupa, esitlik) uzatma yarilari
       const nextHalf = (st.half + 1) as 1 | 2 | 3 | 4;
       if (st.half === 2) {
@@ -2408,6 +2446,7 @@ export function step(st: MatchState) {
       st.half = nextHalf;
       FLIP = nextHalf % 2 === 0;
       st.t = 0;
+      for (const ctl of st.control) if (ctl) { ctl.oneTwo = null; ctl.lastPress = null; ctl.gkBackUntil = -9; } // yari saati sifirlandi: zamana bagli kullanici durumlari da
       st.nextDec = 0;
       st.hclock = 0;
       st.keyUntil = 0;
@@ -2424,7 +2463,7 @@ export function step(st: MatchState) {
       applySubs(st, true);
       kickoff(st, (st.half % 2 === 0 ? 1 : 0) as 0 | 1);
     } else {
-      if (st.knockout && st.half === 4 && st.stats[0].goals === st.stats[1].goals) shootout(st);
+      if (st.knockout && (st.half === 4 || st.tie === 'pens') && st.stats[0].goals === st.stats[1].goals) shootout(st);
       st.events.push({ t: st.clock, type: 'end', side: 0 });
       st.done = true;
     }
@@ -2469,7 +2508,7 @@ function extraSeconds(minutes: number, lo: number, hi: number): number {
 function deadTime(st: MatchState, sec: number, reason = '') {
   st.deadReason = reason;
   // oyun durdu: acik kalan vurus kuyrugu, gelisine niyeti ve mudahale baskisi sifirlanir (duran topta eski aksiyon tetiklenmesin)
-  for (const ctl of st.control) if (ctl) { ctl.kick = null; ctl.pre = null; ctl.press50 = null; ctl.input.act = undefined; }
+  for (const ctl of st.control) if (ctl) { ctl.kick = null; ctl.pre = null; ctl.press50 = null; ctl.oneTwo = null; ctl.input.act = undefined; }
   st.spWait = null;
   st.restartKind = reason === 'Taç' ? 'throw' : reason === 'Aut' ? 'goalkick' : reason === 'Korner' ? 'corner' : reason === 'Kaleci aldı' ? 'gk' : reason === 'GOL' ? 'kickoff' : reason ? 'fk' : '';
   st.deadStart = st.t;
@@ -2773,7 +2812,7 @@ function aiDecide(st: MatchState, c: PState) {
 export function setControl(st: MatchState, side: 0 | 1, mode: 'none' | 'team', assistPass: 0 | 1 | 2 = 0, assistShot: 0 | 1 | 2 = 1, opts: { autoSwitch?: boolean } = {}) {
   rec(st, 'ctl', side, [mode, assistPass, assistShot, { ...opts }]);
   if (mode === 'none') { st.control[side] = null; return; }
-  st.control[side] = { mode: 'team', player: null, input: { mx: 0, my: 0, sprint: false, press: false }, actAt: -9, assistPass, assistShot, cooldown: 0, switchCd: 0, holdStart: 0, lastInputT: 0, duelUntil: new Map(), autoSwitch: opts.autoSwitch ?? true, manualUntil: -9, lastSwitchT: -9, kick: null, pre: null, press50: null };
+  st.control[side] = { mode: 'team', player: null, input: { mx: 0, my: 0, sprint: false, press: false }, actAt: -9, assistPass, assistShot, cooldown: 0, switchCd: 0, holdStart: 0, lastInputT: 0, duelUntil: new Map(), autoSwitch: opts.autoSwitch ?? true, manualUntil: -9, lastSwitchT: -9, kick: null, pre: null, press50: null, lastPress: null, oneTwo: null, gkBackUntil: -9 };
   pickControlled(st, side);
 }
 export function setInput(st: MatchState, side: 0 | 1, input: UserInput) {
@@ -2781,6 +2820,7 @@ export function setInput(st: MatchState, side: 0 | 1, input: UserInput) {
   if (!ctl) return;
   if (st.rec) { const key = JSON.stringify(input); if (key !== st.rec.last[side] || input.act) { st.rec.last[side] = key; rec(st, 'in', side, [input]); } }
   const act = input.act;
+  if (ctl.input.gkRush && !input.gkRush) ctl.gkBackUntil = st.t + 2.5;
   ctl.input = { mx: input.mx, my: input.my, sprint: input.sprint, press: input.press, gkRush: input.gkRush, act: act ?? ctl.input.act, power: act ? input.power : ctl.input.power, ax: act ? input.ax : ctl.input.ax, ay: act ? input.ay : ctl.input.ay, curve: act ? input.curve : ctl.input.curve, tap: act ? input.tap : ctl.input.tap };
   if (act) ctl.actAt = st.t;
   if (act) ctl.lastInputT = st.t; // joystick hareketi adimda sayilir (userStep): kayit sikistirmasi ile uyumlu (ayni girdi tekrar gonderilmez)
@@ -2857,11 +2897,29 @@ function userStep(st: MatchState) {
     // gelisine vurus: top bizde degilken verilen pas/sut/orta niyeti saklanir; top gelince ilk dokunusta uygulanir (2,5 s icinde)
     if ((inp.act === 'pass' || inp.act === 'through' || inp.act === 'shoot' || inp.act === 'cross') && ctl.actAt <= st.ball.kickT + 1e-6) { inp.act = undefined; dbg('eski_aksiyon_atildi'); continue; } // vurustan once verilmis aksiyon: ikinci vurus olmasin
     if (inp.act === 'pass' || inp.act === 'through' || inp.act === 'shoot' || inp.act === 'cross') {
+      // mukerrer hareket (karar 18 Aralik):
+      // 1) cift basis: ayni tus 0,35 s (gercek zaman) icinde yeniden gelirse ayni hareket sayilir, atilir
+      if (dupPress(ctl, inp.act, st.t)) { inp.act = undefined; dbg('cift_basis_atildi'); continue; }
+      // 2) ayni tusun tekrari (pas-pas, orta-orta) kisa dokunussa yalniz top aliciya yaklasinca sayilir (0,8 s ya da 8 m): seri tek pas
+      //    ve orta + kafayla indirme zamanlamayla oynanir. Farkli tus (pas-sut, pas-ara) ve basili tutulan / nisan cizilen vurus bilincli
+      //    sayilir, top yoldayken her an kabul edilir.
+      const b2 = st.ball;
+      const ownFlight = !st.owner && !!b2.kicker && b2.kicker.side === side;
+      const flightAct = ownFlight ? ({ pass: 'pass', through: 'through', cross: 'cross', shot: 'shoot' } as Record<string, UserAct>)[b2.kind] : undefined;
+      if (inp.tap && flightAct === inp.act) {
+        const tc = chaseTarget(p, ballPath(st), 0, playerSpeed(p), P.ctrlSpeed - 1).t;
+        if (hyp(b2.x - p.x, b2.y - p.y) > 8 && tc > RT(0.8)) { inp.act = undefined; dbg('erken_tekrar_atildi'); continue; }
+      }
+      ctl.lastPress = { act: inp.act, t: st.t };
       let ax0 = inp.ax ?? 0, ay0 = inp.ay ?? 0;
       const an = hyp(ax0, ay0);
       if (an > 0.1) { ax0 /= an; ay0 /= an; }
       else { const mg = hyp(inp.mx, inp.my); if (mg > 0.15) { ax0 = inp.mx / mg; ay0 = inp.my / mg; } else { ax0 = p.hx; ay0 = p.hy; } }
       ctl.pre = { act: inp.act, power: clamp(inp.power ?? 0.3, 0, 1), ax: ax0, ay: ay0, curve: clamp(inp.curve ?? 0, -1, 1), tap: !!inp.tap, t: st.t };
+      // ver-kac: kendi yerden pasimiz yoldayken Ara'ya basildi -> pasi veren ileri kosar, alici ilk dokunusta onune birakir
+      if (inp.act === 'through' && ownFlight && b2.kind === 'pass' && b2.kicker && b2.kicker !== p && b2.kicker.pos !== 'GK' && !b2.kicker.off && !b2.kicker.injured && b2.intended === p) {
+        ctl.oneTwo = { runner: b2.kicker, until: st.t + 3.5 }; dbg('verkac_basladi');
+      }
       inp.act = undefined;
       continue;
     }
@@ -2900,11 +2958,18 @@ function userStep(st: MatchState) {
     const ctl = st.control[side];
     if (!ctl) continue;
     if (ctl.pre && (st.t - ctl.pre.t > 4 || (st.owner && st.owner.side !== side))) { dbg(st.t - ctl.pre.t > 4 ? 'pre_dustu_sure' : 'pre_dustu_rakip'); ctl.pre = null; }
+    if (ctl.oneTwo && (st.t >= ctl.oneTwo.until || ctl.oneTwo.runner.off || (st.owner && st.owner.side !== side))) ctl.oneTwo = null;
     if (ctl.press50 && !ctl.press50.spent && st.t - ctl.press50.t > RT(0.3)) {
       ctl.press50 = null;
       if (ctl.player) { ctl.player.beatenUntil = st.t + 0.3; dbg('erken_mudahale'); }
     }
   }
+}
+// cift basis suzgeci: ayni vurus tusu 0,35 s (gercek zaman) icinde yeniden geldiyse true (dokunmatikte istemsiz ikinci basis)
+function dupPress(ctl: ControlState, act: UserAct, t: number): boolean {
+  const lp = ctl.lastPress;
+  if (lp && lp.act === act && t - lp.t < RT(0.35) && t >= lp.t) { lp.t = t; return true; }
+  return false;
 }
 // kullanici kontrolundeki tasiyici: joystick ile surer, butonlarla pas / ara pas / sut
 // Kurallar: tac, aut ve serbest vurusta top surulmez, pas verilir; kaleci topu elindeyken yurumez; duran topta
@@ -2954,8 +3019,10 @@ function userCarrier(st: MatchState, c: PState, ctl: ControlState) {
   }
   // vurus kuyrugu: yeni aksiyon gelince nisan yonu belirlenir, oyuncu o yone doner (180 derece 0,3 s), sonra vurur
   let act = inp.act;
+  if ((act === 'pass' || act === 'through' || act === 'shoot' || act === 'cross') && dupPress(ctl, act, st.t)) { inp.act = undefined; act = undefined; dbg('cift_basis_atildi'); }
   if (act === 'pass' || act === 'through' || act === 'shoot' || act === 'cross') {
     inp.act = undefined;
+    ctl.lastPress = { act, t: st.t };
     let ax0 = inp.ax ?? 0, ay0 = inp.ay ?? 0;
     const an = hyp(ax0, ay0);
     if (an > 0.1) { ax0 /= an; ay0 /= an; }
@@ -3059,6 +3126,20 @@ function planKick(st: MatchState, c: PState, ctl: ControlState, kk: KickReq, rk:
   const actK = kk.act;
   // falso: pasta 3, sutta 7 m/s2 (sut kisa surede kaleye vardigi icin daha sert kivrilmali)
   const sw = kk.curve * (actK === 'shoot' ? 7.0 : 3.0);
+  // ver-kac: kullanici ayrica nisan cizmediyse (kisa dokunus) top, ileri kosan (pasi veren) futbolcunun onune birakilir
+  if (actK === 'through' && ctl.oneTwo && kk.tap && !gkHands) {
+    const r = ctl.oneTwo.runner; ctl.oneTwo = null;
+    if (!r.off && !r.injured && r !== c) {
+      const [f1x, f1y] = fromFrame(side, 1, 0), [f0x, f0y] = fromFrame(side, 0, 0);
+      let ux = r.vx ?? 0, uy = r.vy ?? 0; const un = hyp(ux, uy);
+      if (un > 1.5) { ux /= un; uy /= un; } else { ux = f1x - f0x; uy = f1y - f0y; }
+      const lead = clamp(3.5 + hyp(r.x - c.x, r.y - c.y) * 0.3, 4, 10);
+      const tx = clamp(r.x + ux * lead, 1, L - 1), ty = clamp(r.y + uy * lead, 1, W - 1);
+      const [dx, dy, dd] = toward(tx, ty);
+      dbg('verkac_donus');
+      return { kind: 'through', dx, dy, speed: throughV0(dd, lead / Math.max(3, playerSpeed(r))), vz: 0, sw: 0, tx, ty, intended: r, noOff, tag: 'uverkac' };
+    }
+  }
   // kisa basis (bas-cek): kosu yonundeki +-25 derece koni icindeki takim arkadasina kismi yardimli hizli pas
   if (kk.tap && (actK === 'pass' || actK === 'through') && !gkHands) {
     let bestM: PState | null = null, bv = -1e9;
@@ -3071,6 +3152,18 @@ function planKick(st: MatchState, c: PState, ctl: ControlState, kk: KickReq, rk:
       if (v > bv) { bv = v; bestM = m; }
     }
     if (bestM) return passPlan(st, c, bestM, actK === 'through' ? 'through' : 'pass', false, 0, noOff, 'upass_tap');
+    // konide kimse yok (karar 18 Aralik): top bosa atilmaz, en guvenli yakin arkadasa gider (geri pas ve kaleci dahil);
+    // yon hafifce tercih edilir, kaleciye yalniz kendi yarimizdan verilir
+    let fbM: PState | null = null, fv = -1e9, fp = 0;
+    for (const m of mates) {
+      const vx = m.x - c.x, vy = m.y - c.y, d = hyp(vx, vy) || 1;
+      if (d < 2.5 || d > 32) continue;
+      if (m.pos === 'GK' && (toFrame(side, m.x, m.y)[0] > 20 || cxf > 45)) continue;
+      const pe = passEval(st, c, m).p;
+      const v = pe + ((vx * ddx + vy * ddy) / d) * 0.2 - d * 0.006 - (m.pos === 'GK' ? 0.08 : 0);
+      if (v > fv) { fv = v; fbM = m; fp = pe; }
+    }
+    if (fbM && fp >= 0.35) return passPlan(st, c, fbM, 'pass', false, 0, noOff, 'upass_tap_guvenli');
     const [dx, dy] = toward(bx + ddx * 8, by + ddy * 8);
     return { kind: 'pass', dx, dy, speed: passV0(8), vz: 0, sw: 0, tx: bx + ddx * 8, ty: by + ddy * 8, intended: null, noOff, tag: 'upass_tap_bos' };
   }
@@ -4271,12 +4364,19 @@ function userFirstTouch(st: MatchState, p: PState) {
   const inp = ctl.input;
   const mg = hyp(inp.mx, inp.my);
   if (mg > 0.3) {
-    // ilk dokunus yonu: top joystick yonune 1,2 m acilir, oyuncu o yone doner
+    // ilk dokunus yonu: oyuncu joystick yonune doner, top o yone acilir. Yumusak ilk dokunus (karar 18 Aralik): acilma mesafesi
+    // joystick itisiyle orantili (0,6-1,2 m); o yonde 2,2 m icinde rakip varsa ya da top cizgiye 1 m'den yakin dusecekse top ayakta kalir
     const ux = inp.mx / mg, uy = inp.my / mg;
     p.hx = ux; p.hy = uy;
-    const b = st.ball;
-    b.x = clamp(p.x + ux * 1.2, 0.3, L - 0.3); b.y = clamp(p.y + uy * 1.2, 0.3, W - 0.3);
-    st.holdUntil = st.t;
+    const open = 0.6 + 0.6 * clamp((mg - 0.3) / 0.7, 0, 1);
+    const ox = p.x + ux * open, oy = p.y + uy * open;
+    const rivalNear = st.players.some((o) => o.side !== p.side && !o.off && hyp(o.x - ox, o.y - oy) < 2.2);
+    const nearLine = ox < 1 || ox > L - 1 || oy < 1 || oy > W - 1;
+    if (!rivalNear && !nearLine) {
+      const b = st.ball;
+      b.x = ox; b.y = oy;
+      st.holdUntil = st.t;
+    } else dbg('ilk_dokunus_ayakta');
   }
 }
 function corner(st: MatchState, side: 0 | 1, nearY?: number) {
@@ -4843,7 +4943,7 @@ function sendOff(st: MatchState, p: PState, _k: string) {
 }
 
 // ---------- Tam mac ----------
-export function simulate(a: TeamIn, b: TeamIn, seed: number, opts?: { knockout?: boolean }): MatchState {
+export function simulate(a: TeamIn, b: TeamIn, seed: number, opts?: { knockout?: boolean; tie?: TieMode }): MatchState {
   const st = createMatch(a, b, seed, opts);
   let guard = 0;
   while (!st.done && guard++ < 40000) step(st);

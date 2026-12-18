@@ -27,7 +27,7 @@ export const teamChip = (l: League, i: number, size = 18, cls = '') => html`<spa
 register('careerNew', () => ({ title: t('career.new.title'), html: lay('c1', pane('', card('', html`<div class="wz" style="gap:14px">
     ${segc(t('career.new.size'), 'size', [[4, t('career.new.teams', { n: 4, w: 6 })], [6, t('career.new.teams', { n: 6, w: 10 })], [8, t('career.new.teams', { n: 8, w: 14 })]], 6)}
     ${segc(t('career.new.diff'), 'diff', DIFFS.map((d) => [d, t('diff.' + d)] as [number, string]), 2)}
-    ${segc(t('career.new.minutes'), 'minutes', [[6, t('career.new.min', { n: 6 })], [10, t('career.new.min', { n: 10 })], [15, t('career.new.min', { n: 15 })]], store.db.settings.minutes)}</div>`, 'grow'))),
+    ${segc(t('career.new.minutes'), 'minutes', [4, 6, 10, 15].map((n) => [n, t('career.new.min.short', { n })] as [number, string]), store.db.settings.minutes)}</div>`, 'grow'))),
   foot: html`<button class="btn prim" id="sOk">${t('career.new.start')}</button>`, after: (root) => { bindSeg(root, () => {}); $('sOk')!.onclick = () => {
     const size = +segVal(root, 'size') || 6, diff = +segVal(root, 'diff') || 2, minutes = +segVal(root, 'minutes') || 10;
     const club = store.db.account!.club;

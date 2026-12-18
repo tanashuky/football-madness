@@ -39,6 +39,8 @@ export function normalize(db: any): SaveV1 {
   const f = fresh();
   const out: SaveV1 = { ...f, ...db, v: 1 };
   out.settings = { ...f.settings, ...(db.settings || {}), sound: { ...f.settings.sound, ...((db.settings || {}).sound || {}) } } as Settings;
+  // pas yardimi varsayilani Kismi oldu: eski kayitta hala eski varsayilan (Kapali) duruyorsa bir kez Kismi'ye alinir; sonra kullanicinin secimi korunur
+  if (!(db.settings || {}).assistV2) { if (out.settings.assistP === 0) out.settings.assistP = 1; out.settings.assistV2 = true; }
   out.mm = { ...f.mm, ...(db.mm || {}) };
   out.rewards = { ...f.rewards, ...(db.rewards || {}) };
   if (!Array.isArray(out.rewards.entries)) out.rewards.entries = [];

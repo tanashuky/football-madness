@@ -58,6 +58,12 @@ export function normalize(db) {
     const f = fresh();
     const out = { ...f, ...db, v: 1 };
     out.settings = { ...f.settings, ...(db.settings || {}), sound: { ...f.settings.sound, ...((db.settings || {}).sound || {}) } };
+    // pas yardimi varsayilani Kismi oldu: eski kayitta hala eski varsayilan (Kapali) duruyorsa bir kez Kismi'ye alinir; sonra kullanicinin secimi korunur
+    if (!(db.settings || {}).assistV2) {
+        if (out.settings.assistP === 0)
+            out.settings.assistP = 1;
+        out.settings.assistV2 = true;
+    }
     out.mm = { ...f.mm, ...(db.mm || {}) };
     out.rewards = { ...f.rewards, ...(db.rewards || {}) };
     if (!Array.isArray(out.rewards.entries))

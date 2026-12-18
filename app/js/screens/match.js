@@ -17,7 +17,8 @@ import { badgeOf, careerTabs, onCareerTab } from './career.js';
 import { loadReplay, startMatchFlow, verifyLast, watchLastReplay } from './play.js';
 import { mmLast, mmSave, mmSetup } from './teamsrc.js';
 // ---- Mac Modu: sen ve rakip yan yana; oklarla takim degisir; sagda zorluk ve sure; "Devam" sag altta ----
-const MINUTES = [6, 10, 15];
+const MINUTES = [4, 6, 10, 15];
+const TIES = ['draw', 'golden', 'pens']; // beraberlikte: beraberlik / uzatmada altin gol / dogrudan penaltilar
 register('mm', (c) => {
     const last = mmLast();
     const ok = (id) => (MM_ORDER.includes(id) ? id : null);
@@ -27,6 +28,7 @@ register('mm', (c) => {
         opp = MM_ORDER.find((x) => x !== mine);
     const diff = c.diff ?? last.diff ?? 2;
     const minutes = c.minutes ?? last.minutes ?? store.db.settings.minutes;
+    const tie = TIES.includes(c.tie ?? last.tie) ? (c.tie ?? last.tie) : 'draw';
     const side = (who, id) => {
         const tp = tplById(id);
         const s = mmStrength(id);
@@ -37,10 +39,10 @@ register('mm', (c) => {
       <div class="lines">${ln(t('line.att'), s.lines[0])}${ln(t('line.mid'), s.lines[1])}${ln(t('line.def'), s.lines[2])}</div>
       <div class="pager">${MM_ORDER.map((x) => html `<i class="${x === id ? 'on' : ''}"></i>`)}</div></section>`;
     };
-    return { title: t('mm.title'), html: html `<div class="lay vs">${pane('', side('mine', mine))}${pane('', side('opp', opp))}${pane('', html `<section class="card vopt grow">${stepper('diff', t('mm.diff'), t('diff.' + diff))}${stepper('minutes', t('mm.minutes'), t('career.new.min', { n: minutes }))}</section>`)}</div>`,
+    return { title: t('mm.title'), html: html `<div class="lay vs">${pane('', side('mine', mine))}${pane('', side('opp', opp))}${pane('', html `<section class="card vopt grow">${stepper('diff', t('mm.diff'), t('diff.' + diff))}${stepper('minutes', t('mm.minutes'), t('career.new.min', { n: minutes }))}${stepper('tie', t('mm.tie'), t('mm.tie.' + tie))}</section>`)}</div>`,
         foot: html `<button class="btn prim" id="mmGo">${t('btn.continue')}</button>`,
         after: (root) => {
-            const re = (o) => { mmSave(o); go('mm', { mine, opp, diff, minutes, ...o }, false); };
+            const re = (o) => { mmSave(o); go('mm', { mine, opp, diff, minutes, tie, ...o }, false); };
             for (const s of root.querySelectorAll('.tside')) {
                 const who = s.dataset.side;
                 const move = (d) => { const cur = who === 'mine' ? mine : opp, other = who === 'mine' ? opp : mine; let i = MM_ORDER.indexOf(cur); do {
@@ -62,12 +64,14 @@ register('mm', (c) => {
                         const d = +b.dataset.d;
                         if (st.dataset.k === 'diff')
                             re({ diff: Math.max(DIFFS[0], Math.min(DIFFS[DIFFS.length - 1], diff + d)) });
+                        else if (st.dataset.k === 'tie')
+                            re({ tie: TIES[(TIES.indexOf(tie) + d + TIES.length) % TIES.length] });
                         else {
                             const i = Math.max(0, Math.min(MINUTES.length - 1, Math.max(0, MINUTES.indexOf(minutes)) + d));
                             re({ minutes: MINUTES[i] });
                         }
                     };
-            $('mmGo').onclick = () => { mmSave({ mine, opp, diff, minutes }); go('room', { kind: 'mm', mine, tpl: opp, diff, minutes }); };
+            $('mmGo').onclick = () => { mmSave({ mine, opp, diff, minutes, tie }); go('room', { kind: 'mm', mine, tpl: opp, diff, minutes, tie }); };
         } };
 });
 // Mac Modu'nda kullanicinin taktigi takima bagli degildir: kurulum kayitta durur (mmSetup). Mac odasinda dizilis ve oyun anlayisi
@@ -181,7 +185,7 @@ register('report', (c) => {
       ${pane('', html `<section class="card hero scorec col grow"><span class="tm">${crestSvg(bd(0), 22)}<span>${r.teams[0].name}</span></span><div class="sc">${r.goals[0]} : ${r.goals[1]}${r.shootout ? html ` <small>(${r.shootout[0]}–${r.shootout[1]} ${t('cup.pens')})</small>` : ''}</div><span class="tm">${crestSvg(bd(1), 22)}<span>${r.teams[1].name}</span></span>
         <div class="res"><b class="${r.result}">${r.result === 'win' ? t('report.win') : r.result === 'loss' ? t('report.loss') : t('report.draw')}</b>${lines}</div>
         <div class="end" style="padding-top:8px;display:flex;flex-direction:column;gap:6px"><span class="muted small" id="rVerify">${rep && !r.instant ? '…' : ''}</span>${rep && !r.instant ? html `<button class="btn sm ghost wide" id="rReplay">${t('report.replay')}</button>` : ''}${r.kind === 'mm' ? html `<button class="btn sm ghost wide" id="rHome">${t('nav.home')}</button>` : ''}</div></section>`)}</div>`,
-        foot: r.kind === 'mm' ? html `<button class="btn prim" data-go="mm" data-ctx='${JSON.stringify({ mine: c.c.mine, opp: c.c.tpl, diff: c.c.diff, minutes: c.c.minutes })}'>${t('report.again')}</button>` : html `<button class="btn prim" data-go="career" data-push="0" data-ctx='{"tab":"match"}'>${t('report.backleague')}</button>`,
+        foot: r.kind === 'mm' ? html `<button class="btn prim" data-go="mm" data-ctx='${JSON.stringify({ mine: c.c.mine, opp: c.c.tpl, diff: c.c.diff, minutes: c.c.minutes, tie: c.c.tie })}'>${t('report.again')}</button>` : html `<button class="btn prim" data-go="career" data-push="0" data-ctx='{"tab":"match"}'>${t('report.backleague')}</button>`,
         after: () => {
             const h = $('rHome');
             if (h)

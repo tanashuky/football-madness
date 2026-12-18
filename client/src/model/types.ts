@@ -75,6 +75,7 @@ export interface Rewards { pp: number; boosts: number; entries: RewardEntry[]; d
 export interface Settings {
   lang: 'tr' | 'en'; keys: 'arrows' | 'wasd'; assistP: 0 | 1 | 2; assistS: 0 | 1 | 2; autoSwitch: boolean; ball: number; names: 'auto' | 'mine' | 'off';
   cam: 'full' | 'length' | 'near'; mode: 'team' | 'sim'; minutes: number; layer: boolean; left: boolean;
+  assistV2?: boolean; // pas yardimi varsayilani Kapali'dan Kismi'ye alindi (18 Aralik): eski kayitlar bir kez guncellenir
   colorblind: boolean; textScale: 1 | 1.15 | 1.3; reduceMotion: boolean; contrast: boolean; vibration: boolean; spSlow: boolean;
   sound: { stadium: number; game: number; ui: number };
 }
@@ -90,7 +91,7 @@ export interface SaveV1 {
 }
 export interface Missions { day: string; daily: { id: string; done: boolean; claimed: boolean }[]; week: string; weekly: { id: string; prog: number; goal: number; claimed: boolean }[]; streak: number }
 export const DEF_SETTINGS: Settings = {
-  lang: 'tr', keys: 'arrows', assistP: 0, assistS: 1, autoSwitch: true, ball: 1.4, names: 'auto', cam: 'full', mode: 'team', minutes: 10, layer: false, left: false,
+  lang: 'tr', keys: 'arrows', assistP: 1, assistS: 1, assistV2: true, autoSwitch: true, ball: 1.4, names: 'auto', cam: 'full', mode: 'team', minutes: 10, layer: false, left: false,
   colorblind: false, textScale: 1, reduceMotion: false, contrast: false, vibration: true, spSlow: false, sound: { stadium: 70, game: 80, ui: 60 },
 };
 export const EMPTY_REWARDS = (): Rewards => ({ pp: 0, boosts: 0, entries: [], day: { d: '', pp: 0, boosts: 0 }, season: { key: '', pp: 0 } });

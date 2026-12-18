@@ -195,5 +195,7 @@ export const en = {
     // Match Mode: detailed tactics (18 Dec)
     'room.tactics.full': 'Detailed tactics', 'room.custom.duties': '{n} custom duties', 'room.custom.rules': '{n} situation rules', 'room.custom.rot': '{n} rotations', 'room.custom.shape': 'custom shape',
     // quit the game (main menu)
+    'pause.title': 'Match menu', 'pause.quit': 'Quit match', 'pause.rights': '{n} changes left', 'pause.subs': '{n} subs left', 'match.ment.less': 'More defensive', 'match.ment.more': 'More attacking',
+    'career.new.min.short': '{n} min', 'mm.tie': 'If level', 'mm.tie.draw': 'Draw', 'mm.tie.golden': 'Golden goal', 'mm.tie.pens': 'Penalties', 'ctl.joyHint': 'Stick: anywhere on this half',
     'quit.title': 'Quit', 'quit.line': 'Close the game', 'quit.confirm': 'Are you sure you want to quit?', 'quit.ok': 'Yes, quit', 'quit.web': 'In a browser, close the tab to quit.',
 };

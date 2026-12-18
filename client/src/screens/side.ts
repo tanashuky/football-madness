@@ -67,7 +67,7 @@ register('settings', (c) => {
   let body: Raw;
   if (sub === 'game') body = card('', html`<div class="setgrid">
       ${segc(t('settings.lang'), 'lang', [['tr', 'Türkçe'], ['en', 'English']], s.lang)}
-      ${segc(t('settings.minutes'), 'minutes', [[6, t('career.new.min', { n: 6 })], [10, t('career.new.min', { n: 10 })], [15, t('career.new.min', { n: 15 })]], s.minutes)}
+      ${segc(t('settings.minutes'), 'minutes', [4, 6, 10, 15].map((n) => [n, t('career.new.min.short', { n })] as [number, string]), s.minutes)}
       ${segc(t('settings.cam'), 'cam', [['full', t('cam.full')], ['length', t('cam.tall')], ['near', t('cam.near')]], s.cam)}
       ${segc(t('mm.mode'), 'mode', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode)}
       ${segc(t('settings.controls'), 'keys', [['arrows', t('controls.arrows')], ['wasd', t('controls.wasd')]], s.keys)}

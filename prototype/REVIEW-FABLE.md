@@ -474,3 +474,37 @@ Sonuç: gol sayısı oynanan gerçek süreyle orantılı; motor kısa maçta tem
 - Güç: gerçek yol önizlemesi kalır, yanına küçük güç göstergesi eklenir (ok yalnız yön olursa düşüş noktası önizlemesi kaybolur).
 - Tesis: yeni sekme yerine Stadyum kartının içinde "eklentiler" (otopark, kafe): maç günü gelirini artırır, maç gücüne dokunmaz.
 - Hava: yalnız Maç Modu'nda seçilir; önce görsel + hafif etki (ıslak zeminde top hızlı, ilk dokunuş zor).
+
+## Maç içi paket (1. paket): gelişine penceresi, ver-kaç, top kontrolü, kaleci, maç menüsü, 4 dakika (18 Aralık, akşam)
+Kullanıcı öğlenki listeye akşam yanıt verdi ve soru kutusunda dört şeyi seçti: vuruş kontrolü (analogla yön + falso, güç barı) **şimdilik atlandı** ("geri bildirim alacağım, emin olamadım"); kaleci "çıksın ama temkinli"; top kontrolü yardımı "oyunun ana dinamiği" (ayar yok); sıra "önce 1. paket". Sormadan varsayılanlar mesajla bildirildi, itiraz gelmedi.
+
+**Motor (yalnız kullanıcı kontrolü yolları; bot-bot maçlar birebir aynı kaldı):**
+- **Mükerrer hareket.** (1) Çift basış süzgeci: aynı vuruş tuşu 0,35 sn (gerçek zaman) içinde yeniden gelirse atılır; bekleyen vuruşu (dönüş gecikmesi sırasında) da ezmez. (2) Aynı tuşun tekrarı (pas-pas, orta-orta) kısa dokunuşsa yalnız top alıcıya yaklaşınca sayılır: 8 m ya da 0,8 sn. (3) Farklı tuş (pas-şut, pas-ara) ve basılı tutulan / nişanı çizilen vuruş, top yoldayken her an sayılır.
+  - **Onaylanan cümleden sapma:** kullanıcı "top alıcıya 0,8 sn ya da 8 m kala basılan sayılsın" önerisini onaylamıştı (genel). Pencereyi yalnız *aynı tuşun kısa dokunuşla tekrarına* uyguladım; yoksa orta gelirken erken basılıp şarj edilen vole ve pas-şut gibi bilinen hamleler de atılacaktı. Rapor edildi; isterse pencere her tuşa yayılır (tek koşul).
+- **Tek dokunuş pas.** Koşu yönündeki ±25° konide kimse yoksa top 8 m boşa gitmez; 32 m içindeki en güvenli arkadaşa gider (geri pas dahil; kaleciye yalnız kendi yarımızdan). Güvenli seçenek yoksa (başarı < 0,35) eski davranış.
+- **Ver-kaç.** Kendi yerden pasımız yoldayken Ara'ya basılınca pası veren ileri koşar (ofsayt çizgisini geçmez, en çok 3,5 sn); alıcı ilk dokunuşta topu onun 4–10 m önüne bırakır, koşan hedeflenen alıcı olur. Ek düğme ve çift dokunuş yok. Sahada koşanın üstünde "»" işareti.
+- **Top kontrolü (ana dinamik, ayar yok).** Boş topta joystick kabaca (60° içinde) topun varacağı noktayı gösteriyorsa futbolcu o noktaya kendisi koşar; rakibin hedefli pasında yalnız top 3 m'den yakınken. İlk dokunuş: açılma mesafesi joystick itişiyle orantılı (0,6–1,2 m); o yönde 2,2 m içinde rakip varsa ya da top çizgiye 1 m'den yakın düşecekse top ayakta kalır. İlk dokunuş hatası futbolcu kalitesine bağlı kaldı (değişmedi).
+- **Kaleci.** Kullanıcının takımında kaleci, kontrol edilen savunmacı taşıyıcıya 6 m'den yakınken (Baskı basılıyken 12 m) kendiliğinden çıkmaz. Değiştir'e uzun basış bırakılınca 2,5 sn kendi kararıyla da çıkmaz: kalesine döner. Düğme düzeni değişmedi (kullanıcı ayrı kaleci düğmesi istemedi).
+- **Eşitlik bozma.** `createMatch(..., { knockout, tie })`: `extra` (kupa: uzatma + penaltılar), `golden` (uzatmada ilk gol bitirir, gol olmazsa penaltılar), `pens` (doğrudan penaltılar). Tekrar kaydına da yazılır.
+
+**İstemci:**
+- **Duraklat = maç menüsü.** Üst şeritten "Taktik" ve "✕" kalktı. Duraklat düğmesi menüyü açar: altı giriş (Yaklaşım, Talimatlar, Şekil, Görevler, Değişiklik, Oyun modu; her birinde o anki durum), sol altta "Maçtan çık", sağ altta "Devam". Girişe dokununca sekme açılır, "‹ Maç menüsü" geri döner. Devre arası da menüyle açılır ("İkinci yarıya başla"). Tekrar izlemede menü yok, eski duraklatma kutusu.
+- **Yaklaşım kısayolu** duraklat düğmesinin solunda (◀ Dengeli ▶); iki modda da üst şeritte.
+- **Süre:** 4 / 6 / 10 / 15 dakika (Maç Modu, yeni kariyer, ayarlar). **Maç Modu girişinde "Beraberlikte":** Beraberlik / Altın gol / Penaltılar; seçim cihazda saklanır, raporda penaltı skoru ve sonuç yazılır.
+- **Kariyer:** botların kendi aralarındaki maçlar hep 10 dakikalık ölçekte simüle edilir (`BOT_MINUTES`); sıralamada puan eşitliğinde önce eşit puanlıların kendi aralarındaki maçlar (puan, averaj), sonra genel averaj.
+- **Pas yardımı** varsayılanı Kısmi; eski kayıtlarda hâlâ eski varsayılan (Kapalı) duruyorsa bir kez Kısmi'ye alınır (`assistV2`), sonra kullanıcının seçimi korunur.
+- **Analog ipucu:** ilk 8 saniye yarının tamamı hafifçe işaretlenir, "Analog: bu yarının her yerinde" yazar.
+
+**Ölçüm ve denemeler:**
+- `prototype/tests/same.ts`: değişiklik öncesi ve sonrası motorla 24 bot-bot maç (kupa dahil) birebir aynı. Yapay zekâ kalibrasyonu etkilenmedi.
+- `prototype/tests/user.ts` (6 maç, betikle oynayan kullanıcı): çift basış 455/457 süzüldü; ver-kaç 200 denemede 200 başladı, 182'sinde dönüş pası oynandı, 154'ünde top koşana ulaştı (%85), 2 ofsayt; boş konide 237 kısa pasın 217'si güvenli arkadaşa gitti; uzun pastan sonra aynı tuşun erken tekrarı 40 kez atıldı, yakınken 133 kez sayıldı; farklı tuş 187/191 sayıldı.
+- `prototype/tests/tie.ts`: 3 tür × 40 maç hatasız; tekrar doğrulaması geçti.
+- Tarayıcı: `matchstates.cjs` (maç menüsü, 3 ekran boyutu), `mmtie.cjs` (süre ve beraberlik seçenekleri, penaltılı rapor), `teamplay.cjs` (gerçek tuş basışlarıyla pas, çift basış, ver-kaç) eklendi/güncellendi; eski betikler ve 5 boyutta 55 ekran hatasız.
+
+**Bilinen sınırlar:**
+- Ver-kaçta koşu ikinci basışla başlar; kısa pasta koşan, dönüş pasına kadar ancak 1–2 m yol alır (top önüne bırakıldığı için tamamlanıyor). Koşunun pas anında başlaması istenirse ayrı tetik gerekir.
+- 4 dakikalık maçta uzatma da nadiren gol getirir; "Altın gol" çoğu kez penaltılara gider.
+- Gerçek telefonda his (yönelme açısı, pencere süreleri) kullanıcı denemesiyle ayarlanacak: değerler tek yerde.
+- Online için duraklatma hakkı (öneri: maç başına 3 hak, 30 sn) belgeye "onay bekliyor" yazıldı; online maç henüz yok.
+
+**Sırada:** 2. paket hava durumu (motor + Maç Modu seçimi), 3. paket tesisler (önce rakamlı öneri). 1. madde (vuruş kontrolü, güç barı) kullanıcının yeni geri bildirimini bekliyor.

@@ -43,12 +43,14 @@ export function startMatchFlow(c, me, opp, home, instant) {
         opp.home = true;
     const seed = (c.seed ?? (Date.now() % 1000000)) | 0;
     const minutes = c.minutes || s.minutes;
+    // esitlik: kupada uzatma + penaltilar; Mac Modu'nda maca giriste secilir (beraberlik / altin gol / penaltilar)
+    const ko = c.cup ? { knockout: true } : c.kind === 'mm' && (c.tie === 'golden' || c.tie === 'pens') ? { knockout: true, tie: c.tie } : { knockout: false };
     const finish = (st, inst) => { const rep = buildReport(st, side, c.kind, inst, minutes); afterMatch(c, rep); go('report', { rep, c }, false); };
     if (instant) {
         P.clockRate = 90 / minutes;
         P.dt = 0.1;
         P.playSpeed = 1;
-        const st = simulate(teams[0], teams[1], seed, { knockout: !!c.cup });
+        const st = simulate(teams[0], teams[1], seed, ko);
         P.clockRate = 6;
         clearReplay();
         finish(st, true);
@@ -66,7 +68,7 @@ export function startMatchFlow(c, me, opp, home, instant) {
     try {
         const myKit = c.kind === 'career' ? store.db.account?.club.kit?.pat : undefined;
         const kitPats = teams.map((tm, i) => (i === side && myKit !== undefined ? myKit : kitOf(tm).pat));
-        sim.startMatch({ teams, side, minutes, seed, knockout: !!c.cup, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
+        sim.startMatch({ teams, side, minutes, seed, knockout: ko.knockout, tie: ko.tie, kitPats, mode: s.mode, keys: s.keys, assistP: s.assistP, assistS: s.assistS, autoSwitch: s.autoSwitch, vibration: s.vibration, layer: s.layer || s.mode !== 'team', left: s.left, cam: s.cam, names: s.names, ball: s.ball, reduceMotion: s.reduceMotion,
             onEnd: (st) => { saveReplay(st); finish(st, false); },
             onExit: (st) => { if (st && !st.done) {
                 setControl(st, side, 'none');
@@ -116,7 +118,9 @@ function afterMatch(c, rep) {
     if (c.kind === 'mm') {
         // Mac Modu'nda bilgisayara karsi Elo degismez ve gosterilmez (kayittaki deger online tek maclar icin saklanir)
         db.mm.played++;
-        db.mm.last = `${rep.teams[0].short} ${rep.goals[0]}–${rep.goals[1]} ${rep.teams[1].short}`;
+        db.mm.last = `${rep.teams[0].short} ${rep.goals[0]}–${rep.goals[1]} ${rep.teams[1].short}${rep.shootout ? ` (${rep.shootout[0]}–${rep.shootout[1]} ${t('cup.pens')})` : ''}`;
+        if (rep.shootout)
+            rep.result = rep.shootout[rep.side] > rep.shootout[1 - rep.side] ? 'win' : 'loss';
     }
     else if (db.career) {
         const k = db.career;

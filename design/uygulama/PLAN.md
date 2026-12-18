@@ -41,6 +41,18 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] Maç Modu maç odasında "Kadro" ve "Detaylı taktik": kariyerdeki kadro ve taktik tahtası (Kolay, Orta, Derin) aynen açılır. Maç Modu'nun taktik kurulumu kayıtta `mm.setup` olarak durur.
 - [x] iPhone: telefon hangi yana çevrilirse ekran o yatay yöne döner; dönme kilidi açıkken de (`client/ios/AppDelegate.swift`, ivmeölçerden okur).
 
+## 18 Aralık akşamı: maç içi paket (1. paket; bitti)
+- [x] Mükerrer hareket: çift basış süzgeci (0,35 sn) ve aynı tuşun tekrarı için zamanlama penceresi (8 m / 0,8 sn).
+- [x] Tek dokunuş pas: konide kimse yoksa en güvenli yakın arkadaşa (geri pas ve kaleci dahil).
+- [x] Ver-kaç: Pas, top yoldayken Ara.
+- [x] Top kontrolü ana dinamik: boş topa yönelme, yumuşak ilk dokunuş.
+- [x] Kaleci temkinli; uzun basış bırakılınca kalesine döner.
+- [x] Duraklat = maç menüsü; Yaklaşım kısayolu duraklat düğmesinin solunda.
+- [x] 4 dakika; Maç Modu'nda "Beraberlikte: Beraberlik / Altın gol / Penaltılar"; kariyerde diğer maçlar 10 dakikalık ölçekte, sıralamada önce ikili maçlar.
+- [x] Pas yardımı varsayılanı Kısmi; analog ipucu.
+- [ ] Vuruş kontrolü (analogla yön + falso, güç barı): kullanıcı atladı, geri bildirim bekliyor.
+- [ ] 2. paket: hava durumu. 3. paket: tesisler (önce rakamlı öneri).
+
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
 - Güvenli alan (çentik, köşe yuvarlağı, alt çizgi) `--sil/--sir/--sib` değişkenlerinden okunur; içerik ve ana düğme bu alanın içinde kalır, sol şeridin zemini kenara kadar uzar.
@@ -50,7 +62,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - Üst şeritte sekmeler sığmazsa önce sezon/hafta yazısı gizlenir (`#aTop.crowd`), yine sığmazsa şerit yana kayar.
 
 ## Denemeler (`design/uygulama/*.cjs`; yerelde `python3 -m http.server 8765` ile `/football-madness/app/`)
-- `shots2.cjs <ad> <GxY> [ekranlar]`: 55 ekranın görüntüsü. `INSETS=sol,sağ,alt` güvenli alanı taklit eder. Bakılan boyutlar: 844×390, 667×375, 932×430, 800×360;
+- `shots2.cjs <ad> <GxY> [ekranlar]`: 55 ekranın görüntüsü (maç menüsü dahil). `INSETS=sol,sağ,alt` güvenli alanı taklit eder. Bakılan boyutlar: 844×390, 667×375, 932×430, 800×360;
   çentikli: 852×393 (59/59/21), 844×390 (47/47/21), 956×440 (62/62/21), 812×375 (50/50/21).
 - `flows.cjs`: yeni kullanıcı → kulüp kurulumu → çark (sürükleme, savurma, klavye, sonsuz dönüş) → kariyer (maç, tesis, antrenman, kadro, taktik, transfer filtresi) → Maç Modu maçı baştan sona.
 - `season.cjs`: iki tam sezon (sezon sonu, yeni sezon, transfer dönemi, kupa maçı, müze).
@@ -58,6 +70,8 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - `matchstates.cjs`: Team play göstergeleri, duraklatma, taktik paneli sekmeleri, çıkış onayı, devre arası, tekrar izleme. `kb.cjs`: ekran klavyesi taklidi. `en15.cjs`: İngilizce + çentikli telefon.
 - `mmtac.cjs`: Maç Modu odası → hızlı seçimler → taktik tahtası (talimat, görev, durum kuralı, rotasyon) → kadro takası → maç → rapor.
   `exit.cjs`: oyundan çıkış (çark girişi, sahnedeki onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
+- `mmtie.cjs`: Maç Modu süre ve beraberlik seçenekleri; `teamplay.cjs`: gerçek tuş basışlarıyla Team play (pas, çift basış, ver-kaç); `matchstates.cjs`: maç menüsü.
+  Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`).
 - Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar

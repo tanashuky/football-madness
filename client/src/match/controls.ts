@@ -177,6 +177,8 @@ export function drawControls(c: CanvasRenderingContext2D, st: MatchState, side: 
     c.strokeStyle = SPR.on ? flood : '#fff'; c.lineWidth = Math.max(2, s * 0.25); c.beginPath(); c.arc(X(x), Y(y), r * 1.9, 0, Math.PI * 2); c.stroke();
     c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = Math.max(1, s * 0.12); c.beginPath(); c.arc(X(x), Y(y), r * 2.4, 0, Math.PI * 2); c.stroke();
     const ctl0 = st.control[side];
+    // ver-kac: ileri kosan (pasi veren) futbolcunun ustunde kosu isareti
+    if (ctl0 && ctl0.oneTwo && !ctl0.oneTwo.runner.off) { const [rx, ry] = pos(st.players.indexOf(ctl0.oneTwo.runner)); c.font = `700 ${Math.round(r * 1.1)}px ${font}`; c.lineWidth = Math.max(2, r * 0.25); c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText('»', X(rx), Y(ry) - r * 2.4); c.fillStyle = flood; c.fillText('»', X(rx), Y(ry) - r * 2.4); }
     if (ctl0 && ctl0.pre) { const lab = '⚡ ' + (({ pass: t('ctl.pass'), through: t('ctl.through'), shoot: t('ctl.shoot'), cross: t('ctl.cross') } as Record<string, string>)[ctl0.pre.act] ?? ''); c.font = `700 ${Math.round(r * 0.9)}px ${font}`; c.lineWidth = Math.max(2, r * 0.25); c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(lab, X(x), Y(y) - r * 2.9); c.fillStyle = flood; c.fillText(lab, X(x), Y(y) - r * 2.9); }
   }
   // havadaki top: dusus noktasi (vurusta bir kez hesaplanir)
@@ -196,8 +198,11 @@ export function drawControls(c: CanvasRenderingContext2D, st: MatchState, side: 
     c.globalAlpha = sprint ? 0.92 : 0.7; c.fillStyle = sprint ? flood : '#fff'; c.beginPath(); c.arc(kx * dpr, ky * dpr, (sprint ? 28 : 22) * u, 0, Math.PI * 2); c.fill();
   } else if (now - IN.t0 < 8000) {
     const hx = H!.left() ? Wc - (SA.r + 100) * u : (SA.l + 100) * u, hy = Hc - (SA.b + 100) * u;
-    c.globalAlpha = 0.12; c.fillStyle = '#fff'; c.beginPath(); c.arc(hx, hy, jr, 0, Math.PI * 2); c.fill();
-    c.globalAlpha = 0.5; c.font = `600 ${Math.round(11 * u)}px ${font}`; c.fillText('joystick', hx, hy);
+    // ipucu: analog sabit bir yerde degildir, bu yarinin her yerinde dokunulan noktada acilir (yarinin tamami hafifce isaretlenir)
+    const fade = Math.min(1, (8000 - (now - IN.t0)) / 1200);
+    c.globalAlpha = 0.07 * fade; c.fillStyle = '#fff'; c.fillRect(H!.left() ? Wc / 2 : 0, 0, Wc / 2, Hc);
+    c.globalAlpha = 0.14 * fade; c.beginPath(); c.arc(hx, hy, jr, 0, Math.PI * 2); c.fill();
+    c.globalAlpha = 0.75 * fade; c.font = `600 ${Math.round(12 * u)}px ${font}`; c.fillText(t('ctl.joyHint'), H!.left() ? Wc * 0.75 : Wc * 0.25, Hc - (SA.b + 34) * u);
   }
   c.globalAlpha = 1;
   // nisan onizlemesi: topun gercek fizikle tahmini yolu

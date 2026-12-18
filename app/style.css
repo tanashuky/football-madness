@@ -387,6 +387,18 @@ body.short .picks button { height: 40px; } body.short .wz { gap: 7px; } body.sho
 .mTop .right { margin-left: auto; display: flex; gap: 4px; } .mTop .ib, .mTop .btn { background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); color: var(--chalk); }
 .mTicker { position: absolute; top: calc(54px + var(--sit)); left: calc(8px + var(--sil)); background: rgba(14, 21, 18, .8); border-radius: 8px; padding: 3px 10px; font-size: .9em; opacity: 0; transition: opacity .4s; }
 .mTicker.show { opacity: 1; }
+/* üst şeritte Yaklaşım kısayolu (duraklat düğmesinin solunda) */
+.mTop .ment { display: flex; align-items: center; gap: 0; background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; font-family: var(--font-display); font-weight: 700; font-size: .95em; }
+.mTop .ment .ib { background: transparent; border: 0; width: 30px; } .mTop .ment span { min-width: 92px; text-align: center; white-space: nowrap; }
+/* maç menüsü: büyük girişler */
+.mOverlay .box.panel.menu { max-width: 720px; }
+.pmenu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pmi { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; min-height: 64px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(232, 238, 232, .14); background: rgba(232, 238, 232, .05); color: var(--chalk); text-align: left; cursor: pointer; font: inherit; }
+.pmi b { font-family: var(--font-display); font-size: 1.12em; } .pmi span { color: var(--muted); font-size: .88em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.pmi:active { background: rgba(242, 217, 78, .14); border-color: var(--flood); }
+.pstat p { margin: 0; line-height: 1.7; font-size: .92em; } .pstat b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+.pfootm { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; } .pfootm .btn.prim { min-width: 150px; }
+.phead #tMenu { margin-right: 4px; flex: 0 0 auto; }
 .mBottom { position: absolute; bottom: calc(8px + var(--sib)); left: calc(8px + var(--sil)); right: calc(8px + var(--sir)); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mBottom .ment { display: flex; align-items: center; gap: 4px; background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; padding: 2px 6px; font-family: var(--font-display); font-weight: 700; }
 .mBottom .ment span { min-width: 96px; text-align: center; }
