@@ -8,7 +8,7 @@ import { bindSeg, card, confirmBox, infoBtn, kv, lay, openSheet, pane, segVal, s
 import { crestSvg } from '../core/crest.js';
 import { DIFFS } from '../model/templates.js';
 import { closeSeason, form, newCareer, nextFixture, order, rank, seasonDone, skipWeek, weekSeed, STADIUM_CAP } from '../model/career.js';
-import { INTENSITY, SESSIONS_PER_DAY, academyUpkeep, STAFF, building, coachWages, fmtLeft, playerWages, setStaff, staffWage, staffWages, ts, sessionsToday, startTraining, startUpgrade, tick, tmNeutral, trainMs, upgradeInfo, useBoost } from '../model/manage.js';
+import { CAFE_SPEND, FAC_KEYS, FAC_MAX, INTENSITY, PARK_DEMAND, SESSIONS_PER_DAY, TRAIN_FAT, TRAIN_GAIN, academyUpkeep, facUpkeep, shopIncome, trainFatK, trainingUpkeep, STAFF, building, coachWages, fmtLeft, playerWages, setStaff, staffWage, staffWages, ts, sessionsToday, startTraining, startUpgrade, tick, tmNeutral, trainMs, upgradeInfo, useBoost } from '../model/manage.js';
 import { DOCTRINES } from '../engine.js';
 import { ROUNDS, cupDue } from '../model/cup.js';
 import { track } from '../model/missions.js';
@@ -43,7 +43,7 @@ const LAST = {}; // sekmeye donunce son acik ikinci seviye sekme
 const formTags = (f) => f.length ? html `${f.map((x) => tag(x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'), x === 'W' ? 'g' : x === 'L' ? 'r' : ''))}` : html `<span class="muted">–</span>`;
 const left = (until) => fmtLeft(until - Date.now());
 const boostBtn = (what) => (store.db.rewards.boosts > 0 ? html `<button class="btn sm ghost" data-boost="${what}">⚡ ${t('mng.boost')}</button>` : html ``);
-const ledgerText = (x) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t('mng.upkeep') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, ROUNDS.indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
+const ledgerText = (x) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, ROUNDS.indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
 const subsOf = (tab, list, on) => ({ subs: list.map(([id, label, badge]) => ({ id, label, on: id === on, badge })), onSub: (id) => { LAST[tab] = id; go('career', { tab, sub: id }, false); } });
 // ---- Kulup: Ozet · Tesisler · Ekipler · Finans · Bilet · Muze ----
 function clubTab(k, sub) {
@@ -56,22 +56,33 @@ function clubTab(k, sub) {
     let body;
     if (sub === 'fac') {
         const bld = building(k);
+        // alti kalem, iki sira: ustte tesisler (stadyum, altyapi, antrenman tesisi), altta stadyum eklentileri (otopark, kafe, taraftar magazasi)
         const fac = (f) => {
             const lv = k.facilities[f].level;
             const u = upgradeInfo(k, f);
             const busy = k.facilities[f].busyUntil;
-            const infoTxt = (f === 'stadium' ? t('fac.stadium.info', { cap: fmtNum(STADIUM_CAP[lv]), tm: Math.round(tmNeutral(k)) }) : lv ? t('fac.academy.info', { up: money(academyUpkeep(k)) }) : t('fac.academy.none')) + ' ' + t('fac.rule');
-            return html `<section class="card fcard"><h3>${t('fac.' + f)}${infoBtn(t('fac.' + f), infoTxt)}</h3><div class="lv">${lv || '–'}${lv ? html `<small>${t('fac.level.word')}</small>` : ''}</div>
-        <p class="muted small">${f === 'stadium' ? t('fac.cap', { cap: fmtNum(STADIUM_CAP[lv]) }) : lv ? t('fac.upkeep', { up: money(academyUpkeep(k)) }) : t('fac.academy.none.short')}</p>
-        <div class="end">${busy ? html `<div class="row" style="margin:0"><span class="tag o">🏗 ${t('fac.level', { n: lv + 1 })} · ${left(busy)}</span>${boostBtn('build')}</div>` : u ? html `<p class="muted small" style="margin:0">${money(u.cost)} · ${fmtLeft(u.ms)}</p><button class="btn ${bld || k.fm < u.cost ? '' : 'soft'}" data-up="${f}" ${bld || k.fm < u.cost ? raw('disabled') : ''}>${t('fac.upgrade.to', { n: u.to })}</button>` : html `<span class="tag g">${t('fac.max')}</span>`}</div></section>`;
+            const addon = f === 'parking' || f === 'cafe' || f === 'shop';
+            const line = f === 'stadium' ? t('fac.cap', { cap: fmtNum(STADIUM_CAP[lv]) }) : f === 'academy' ? (lv ? t('fac.upkeep', { up: money(academyUpkeep(k)) }) : t('fac.academy.none.short'))
+                : f === 'training' ? (lv ? t('fac.training.line', { g: Math.round(TRAIN_GAIN * lv * 100) }) : t('fac.training.none'))
+                    : f === 'parking' ? (lv ? t('fac.parking.line', { p: Math.round(PARK_DEMAND * lv * 100) }) : t('fac.parking.none'))
+                        : f === 'cafe' ? (lv ? t('fac.cafe.line', { fm: money(CAFE_SPEND * lv) }) : t('fac.cafe.none')) : lv ? t('fac.shop.line', { fm: money(shopIncome(lv, k.tm)) }) : t('fac.shop.none');
+            const infoTxt = (f === 'stadium' ? t('fac.stadium.info', { cap: fmtNum(STADIUM_CAP[lv]), tm: Math.round(tmNeutral(k)) }) : f === 'academy' ? (lv ? t('fac.academy.info', { up: money(academyUpkeep(k)) }) : t('fac.academy.none'))
+                : f === 'training' ? t('fac.training.info', { g: Math.round(TRAIN_GAIN * 100), f: Math.round(TRAIN_FAT * 100) }) + (lv ? ' ' + t('fac.upkeep', { up: money(trainingUpkeep(k)) }) + '.' : '') : f === 'parking' ? t('fac.parking.info', { p: Math.round(PARK_DEMAND * 100) }) : f === 'cafe' ? t('fac.cafe.info', { fm: money(CAFE_SPEND) }) : t('fac.shop.info'))
+                + (addon ? ' ' + t('fac.addon.rule') : '') + ' ' + t('fac.rule');
+            return html `<section class="card fcard${addon ? ' addon' : ''}" data-fac="${f}"><h3><span class="nm">${t('fac.' + f)}</span>${infoBtn(t('fac.' + f), infoTxt)}<span class="lv">${lv}<small>/${FAC_MAX[f]}</small></span></h3>
+        <p class="muted small ln1">${line}</p>
+        <div class="end">${busy ? html `<div class="row" style="margin:0"><span class="tag o">🏗 ${t('fac.level', { n: lv + 1 })} · ${left(busy)}</span>${boostBtn('build')}</div>`
+                : !u ? html `<span class="tag g">${t('fac.max')}</span>`
+                    : u.need ? html `<p class="muted small" style="margin:0">${money(u.cost)} · ${fmtLeft(u.ms)}</p><button class="btn" disabled>${t('fac.need', { n: u.need })}</button>`
+                        : html `<p class="muted small" style="margin:0">${money(u.cost)} · ${fmtLeft(u.ms)}</p><button class="btn ${bld || k.fm < u.cost ? '' : 'soft'}" data-up="${f}" ${bld || k.fm < u.cost ? raw('disabled') : ''}>${t('fac.upgrade.to', { n: u.to })}</button>`}</div></section>`;
         };
-        body = html `<div class="facs">${fac('stadium')}${fac('academy')}</div>`;
+        body = html `<div class="facs six">${FAC_KEYS.map(fac)}</div>`;
     }
     else if (sub === 'staff') {
         body = lay('c1', pane('', card(html `${t('club.staff')} <small>${t('staff.sub', { w: money(staffWages(k)), ts: ts(k) })}</small>`, html `<div class="staffgrid">${STAFF.map((sk) => html `<div class="srowx"><span class="who">${t('staff.' + sk)}${infoBtn(t('staff.' + sk), t('staff.fx.' + sk))}</span><select class="stf" data-k="${sk}" aria-label="${t('staff.' + sk)}">${[0, 1, 2, 3, 4, 5].map((lv) => html `<option value="${lv}" ${lv === k.staff[sk] ? raw('selected') : ''}>${lv ? `${t('fac.level', { n: lv })} · ${money(staffWage(lv))}` : t('fac.none')}</option>`)}</select></div>`)}</div>`, 'grow', t('staff.rule'))));
     }
     else if (sub === 'fin') {
-        body = lay('c12', pane('', card(t('club.finance'), html `<div class="fin"><div class="total">${money(k.fm)}</div></div><div class="kvs">${kv(t('fin.tm'), '%' + Math.round(k.tm))}${kv(t('fin.occ.short'), '%' + Math.round(occupancy(k) * 100))}${kv(t('wage.players'), money(playerWages(k)))}${kv(t('staff.wages'), money(staffWages(k)))}${kv(t('coach.title'), money(coachWages(k)))}${kv(t('mng.upkeep'), money(academyUpkeep(k)))}</div><p class="muted small">${t('fin.weekly.short')}</p>`, 'grow')), pane('', card(t('fin.ledger'), k.ledger.length ? html `<div class="list compact">${k.ledger.slice(0, 20).map((e) => html `<div class="li static"><div><div class="nm">${ledgerText(e.text)}</div><div class="sub">${fmtDate(e.t)}</div></div><div class="gg ${e.fm >= 0 ? 'pos' : 'neg'}">${e.fm >= 0 ? '+' : ''}${money(e.fm)}</div></div>`)}</div>` : html `<p class="empty">${t('finance.empty.short')}</p>`, 'grow')));
+        body = lay('c12', pane('', card(t('club.finance'), html `<div class="fin"><div class="total">${money(k.fm)}</div></div><div class="kvs">${kv(t('fin.tm'), '%' + Math.round(k.tm))}${kv(t('fin.occ.short'), '%' + Math.round(occupancy(k) * 100))}${kv(t('wage.players'), money(playerWages(k)))}${kv(t('staff.wages'), money(staffWages(k)))}${kv(t('coach.title'), money(coachWages(k)))}${kv(t('fin.facUpkeep'), money(facUpkeep(k)))}</div><p class="muted small">${t('fin.weekly.short')}</p>`, 'grow')), pane('', card(t('fin.ledger'), k.ledger.length ? html `<div class="list compact">${k.ledger.slice(0, 20).map((e) => html `<div class="li static"><div><div class="nm">${ledgerText(e.text)}</div><div class="sub">${fmtDate(e.t)}</div></div><div class="gg ${e.fm >= 0 ? 'pos' : 'neg'}">${e.fm >= 0 ? '+' : ''}${money(e.fm)}</div></div>`)}</div>` : html `<p class="empty">${t('finance.empty.short')}</p>`, 'grow')));
     }
     else if (sub === 'tk') {
         body = lay('c12', pane('', card(t('tk.price'), html `<select id="tkPrice" aria-label="${t('tk.price')}">${TICKET_STEPS.map((x) => html `<option value="${x}" ${x === k.ticket ? raw('selected') : ''}>${money(TICKET_BASE * x)}</option>`)}</select>
@@ -108,7 +119,7 @@ function teamTab(k, c) {
     const team = userTeamIn(club, k.roster, tt);
     const shape = userShapes(tt).def;
     const mini = html `<div class="pitchmini ro">${shape.map(([x, y], i) => html `<div class="dot" style="left:${(x / 105) * 100}%;top:${(y / 68) * 100}%;background:${team.color}">${team.players[i].num}</div>`)}</div>`;
-    const effect = `${t('train.effect.' + kind)} · ${fmtLeft(trainMs(kind, lv))}${kind === 'rest' ? '' : ` · ${t('squad.fatigue')} +${kind === 'cohesion' ? I.fat / 2 : I.fat}`}`;
+    const effect = `${t('train.effect.' + kind)} · ${fmtLeft(trainMs(kind, lv))}${kind === 'rest' ? '' : ` · ${t('squad.fatigue')} +${Math.round((kind === 'cohesion' ? I.fat / 2 : I.fat) * trainFatK(k) * 10) / 10}`}`;
     const train = job ? html `<div class="row" style="margin-top:0"><span class="tag o">${t('train.' + job.kind)}${job.kind === 'rest' ? '' : ' · ' + t('train.lv.' + job.level)} · ${left(job.until)}</span>${boostBtn('train')}</div>`
         : html `<div class="wz" style="gap:8px">${segc(t('train.kind'), 'trKind', TRAIN_KINDS.map((x) => [x, t('train.' + x)]), kind, 'wrap')}${kind === 'rest' ? '' : segc(t('train.level'), 'trLv', [0, 1, 2].map((x) => [x, t('train.lv.' + x)]), lv)}
         ${kind === 'individual' ? html `<button class="btn two wide" id="trPick"><span>${picks.length ? picks.map((id) => k.roster.find((p) => p.id === id)?.name || '').filter(Boolean).join(', ') : t('train.pick')}</span><small>${picks.length}/3</small></button>` : ''}</div>`;

@@ -29,7 +29,7 @@ export interface TeamSetup {
   duties: Record<string, Duty>; rules: string[]; shapeDef?: Shape; shapeAtt?: Shape; rotations?: string[][];
 }
 export interface LeagueTeam { name: string; short: string; color: string; color2: string; crest?: { shape: number; pat: number }; kit?: { pat: number }; formation: Formation; doctrine: Doctrine; gg: number; me?: boolean; roster?: RosterPlayer[]; fm?: number; style?: 'seller' | 'balanced' | 'ambitious';
-  goal?: 'title' | 'top' | 'mid' | 'stay'; stad?: number; acad?: number; staffLv?: number; ticket?: number; tm?: number; tb?: number; lastAtt?: number; bidW?: string }
+  goal?: 'title' | 'top' | 'mid' | 'stay'; stad?: number; acad?: number; staffLv?: number; trn?: number; park?: number; cafe?: number; shop?: number; ticket?: number; tm?: number; tb?: number; lastAtt?: number; bidW?: string }
 export interface TableRow { p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number }
 export interface LeagueResult { week: number; a: number; b: number; ga_: number; gb_: number }
 export interface League {
@@ -41,7 +41,7 @@ export interface Career {
   roster: RosterPlayer[]; team: TeamSetup; league: League;
   fm: number; // Kariyer cuzdani (FM, tasinmaz)
   ledger: { t: number; text: string; fm: number }[]; // son hareketler (en cok 40)
-  facilities: { stadium: Facility; academy: Facility };
+  facilities: { stadium: Facility; academy: Facility; training: Facility; parking: Facility; cafe: Facility; shop: Facility }; // training: antrenman tesisi; parking/cafe/shop: stadyum eklentileri (0-3)
   tm: number; // taraftar morali (doluluk)
   stats: { played: number; won: number; drawn: number; lost: number; seasons: number };
   trophies: { season: number; kind: 'league' | 'cup'; name: string }[];

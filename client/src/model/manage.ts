@@ -18,19 +18,46 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const STADIUM_CAP = [0, 5000, 10000, 15000, 20000, 25000, 32000, 40000, 46000, 53000, 60000];
 export const STADIUM_COST = [0, 0, 4000, 6800, 11600, 19700, 33400, 56800, 96600, 164100, 279000]; // hedef seviyeye gore
 export const ACADEMY = [null, { cost: 5000, weeks: 2, upkeep: 150, youth: 1, gg: [35, 45] }, { cost: 10000, weeks: 4, upkeep: 300, youth: 2, gg: [35, 47] }, { cost: 20000, weeks: 6, upkeep: 450, youth: 2, gg: [37, 49] }, { cost: 40000, weeks: 9, upkeep: 600, youth: 3, gg: [38, 50] }, { cost: 80000, weeks: 12, upkeep: 800, youth: 3, gg: [40, 52] }] as const;
-export type FacKey = 'stadium' | 'academy';
-export const FAC_MAX: Record<FacKey, number> = { stadium: 10, academy: 5 };
-export function upgradeInfo(c: Career, f: FacKey): { cost: number; ms: number; to: number } | null {
+// Stadyum eklentileri ve antrenman tesisi (oneri, 18 Aralik 2026; Metrik sekmesi "Stadyum eklentileri ve antrenman tesisi").
+// Eklenti 0-3 seviye; N. seviye icin stadyum en az 2N seviyesinde olmali. Degerler Online olcegi (maliyet ve sure hedef seviyeye gore).
+export type AddonKey = 'parking' | 'cafe' | 'shop';
+export const ADDONS: AddonKey[] = ['parking', 'cafe', 'shop'];
+export const ADDON_COST: Record<AddonKey, number[]> = { parking: [0, 1500, 4000, 8000], cafe: [0, 1500, 4000, 8000], shop: [0, 3000, 4000, 5000] };
+export const ADDON_WEEKS = [0, 1, 2, 3];
+export const addonNeed = (to: number) => 2 * to; // gereken stadyum seviyesi
+export const PARK_DEMAND = 0.05; // otopark: seviye basina seyirci talebi (+%5)
+export const CAFE_SPEND = 0.006; // kafe: seviye basina seyirci basi mac gunu harcamasi (FM; gosterimde 6 euro)
+export const SHOP_WEEK = 1; // taraftar magazasi: seviye basina haftalik gelir = taraftar morali x bu (FM)
+export const TRAINING = [null, { cost: 5000, weeks: 2, upkeep: 100 }, { cost: 12000, weeks: 4, upkeep: 200 }, { cost: 25000, weeks: 6, upkeep: 300 }] as const;
+export const TRAIN_GAIN = 0.05, TRAIN_FAT = 0.05; // antrenman tesisi: seviye basina antrenman kazanci +%5, antrenman yorgunlugu -%5
+export type FacKey = 'stadium' | 'academy' | 'training' | AddonKey;
+export const FAC_KEYS: FacKey[] = ['stadium', 'academy', 'training', 'parking', 'cafe', 'shop'];
+export const FAC_MAX: Record<FacKey, number> = { stadium: 10, academy: 5, training: 3, parking: 3, cafe: 3, shop: 3 };
+const isAddon = (f: FacKey): f is AddonKey => f === 'parking' || f === 'cafe' || f === 'shop';
+// need: eklenti icin gereken stadyum seviyesi (karsilanmiyorsa dolu gelir; karsilaniyorsa yok)
+export function upgradeInfo(c: Career, f: FacKey): { cost: number; ms: number; to: number; need?: number } | null {
   const to = c.facilities[f].level + 1; if (to > FAC_MAX[f]) return null;
   if (f === 'stadium') return { to, cost: cost(STADIUM_COST[to]), ms: dur((to - 1) * WEEK) };
-  const a = ACADEMY[to]!; return { to, cost: cost(a.cost), ms: dur(a.weeks * WEEK) };
+  if (f === 'academy') { const a = ACADEMY[to]!; return { to, cost: cost(a.cost), ms: dur(a.weeks * WEEK) }; }
+  if (f === 'training') { const a = TRAINING[to]!; return { to, cost: cost(a.cost), ms: dur(a.weeks * WEEK) }; }
+  const need = addonNeed(to); return { to, cost: cost(ADDON_COST[f][to]), ms: dur(ADDON_WEEKS[to] * WEEK), need: c.facilities.stadium.level >= need ? undefined : need };
 }
-export const building = (c: Career): FacKey | null => (['stadium', 'academy'] as FacKey[]).find((f) => !!c.facilities[f].busyUntil) || null;
-export function startUpgrade(c: Career, f: FacKey, now = Date.now()): 'ok' | 'busy' | 'fm' | 'max' {
-  const u = upgradeInfo(c, f); if (!u) return 'max'; if (building(c)) return 'busy'; if (c.fm < u.cost) return 'fm';
+// tek insaat kurali: alti kalemin hepsi ayni sirayi paylasir
+export const building = (c: Career): FacKey | null => FAC_KEYS.find((f) => !!c.facilities[f].busyUntil) || null;
+export function startUpgrade(c: Career, f: FacKey, now = Date.now()): 'ok' | 'busy' | 'fm' | 'max' | 'lock' {
+  const u = upgradeInfo(c, f); if (!u) return 'max'; if (u.need) return 'lock'; if (building(c)) return 'busy'; if (c.fm < u.cost) return 'fm';
   addLedger(c, `build:${f}:${u.to}`, -u.cost); c.facilities[f].busyUntil = now + u.ms; return 'ok';
 }
 export const academyUpkeep = (c: Career) => (c.facilities.academy.level > 0 ? cost(ACADEMY[c.facilities.academy.level]!.upkeep) : 0);
+export const trainingUpkeep = (c: Career) => (c.facilities.training.level > 0 ? cost(TRAINING[c.facilities.training.level]!.upkeep) : 0);
+export const facUpkeep = (c: Career) => academyUpkeep(c) + trainingUpkeep(c);
+// eklenti gelirleri: otopark talep carpani, kafe mac basina (seyirciye gore), magaza haftalik (taraftar moraline gore)
+export const parkK = (lv: number) => 1 + PARK_DEMAND * lv;
+export const cafeIncome = (lv: number, att: number) => Math.round(att * CAFE_SPEND * lv * CAREER_K.income);
+export const shopIncome = (lv: number, tm: number) => Math.round(lv * tm * SHOP_WEEK * CAREER_K.income);
+// antrenman tesisi carpanlari
+export const trainGainK = (c: Career) => 1 + TRAIN_GAIN * c.facilities.training.level;
+export const trainFatK = (c: Career) => 1 - TRAIN_FAT * c.facilities.training.level;
 // taraftar morali: notr = 50 + 2 x stadyum seviyesi; her hafta farkin %10'u kadar yaklasir
 export const tmNeutral = (c: Career) => 50 + 2 * c.facilities.stadium.level + 2 * c.staff.fans;
 // doluluk = min(1; 0,35 + 0,65 x TM/100)
@@ -121,13 +148,14 @@ export function startTraining(c: Career, kind: TrainKind, level: number, players
 function finishTraining(c: Career) {
   const j = c.train.job!; c.train.job = null; const I = INTENSITY[j.level] || INTENSITY[0]; const m = c.metrics;
   const kT = 1 + 0.1 * c.staff.tactic, kF = 1 + 0.1 * c.staff.physical;
+  const kG = trainGainK(c), kFt = trainFatK(c); // antrenman tesisi: kazanc ve antrenman yorgunlugu
   const addFat = (f: number, only?: string[]) => { for (const p of c.roster) if (!only || only.includes(p.id)) p.fatigue = clamp(p.fatigue + f, 0, 100); };
   let text = '';
   if (j.kind === 'rest') { addFat(-20); m.M = clamp(m.M + 1, 0, 100); text = 'rest'; }
-  else if (j.kind === 'cohesion') { const g = I.gain * 0.7 * gainMult(m.U); m.U = clamp(m.U + g, 0, 100); addFat(I.fat / 2); text = `U +${g.toFixed(1)}`; }
-  else if (j.kind === 'tactic') { const g = I.gain * kT * gainMult(m.T); m.T = clamp(m.T + g, 0, 100); if (j.level > 0) m.F = clamp(m.F - 0.5, 0, 100); addFat(I.fat); text = `T +${g.toFixed(1)}`; }
-  else if (j.kind === 'physical') { const g = I.gain * kF * gainMult(m.F); m.F = clamp(m.F + g, 0, 100); if (j.level > 0) m.T = clamp(m.T - 0.3, 0, 100); addFat(I.fat); text = `F +${g.toFixed(1)}`; }
-  else { const g = [0.2, 0.4, 0.7][j.level]; for (const p of c.roster) if (j.players.includes(p.id)) { const add = Math.max(0, Math.min(g * (1 + 0.25 * (p.coach || 0)), trainCap(p) - (p.tg || 0))); p.tg = (p.tg || 0) + add; p.gg = Math.min(99, Math.round((p.gg + add) * 100) / 100); } addFat(I.fat, j.players); addFat(I.fat / 3); text = `GG +${g}`; }
+  else if (j.kind === 'cohesion') { const g = I.gain * 0.7 * gainMult(m.U) * kG; m.U = clamp(m.U + g, 0, 100); addFat((I.fat / 2) * kFt); text = `U +${g.toFixed(1)}`; }
+  else if (j.kind === 'tactic') { const g = I.gain * kT * gainMult(m.T) * kG; m.T = clamp(m.T + g, 0, 100); if (j.level > 0) m.F = clamp(m.F - 0.5, 0, 100); addFat(I.fat * kFt); text = `T +${g.toFixed(1)}`; }
+  else if (j.kind === 'physical') { const g = I.gain * kF * gainMult(m.F) * kG; m.F = clamp(m.F + g, 0, 100); if (j.level > 0) m.T = clamp(m.T - 0.3, 0, 100); addFat(I.fat * kFt); text = `F +${g.toFixed(1)}`; }
+  else { const g = [0.2, 0.4, 0.7][j.level] * kG; for (const p of c.roster) if (j.players.includes(p.id)) { const add = Math.max(0, Math.min(g * (1 + 0.25 * (p.coach || 0)), trainCap(p) - (p.tg || 0))); p.tg = (p.tg || 0) + add; p.gg = Math.min(99, Math.round((p.gg + add) * 100) / 100); } addFat(I.fat * kFt, j.players); addFat((I.fat / 3) * kFt); text = `GG +${Math.round(g * 100) / 100}`; }
   if (j.kind !== 'rest' && j.level === 2) {
     m.M = clamp(m.M - 1, 0, 100);
     // agir antrenman: yorgunlugu 80'i gecen bir futbolcu icin %5 sakatlik riski (fizyoterapist 5: %3)
@@ -177,7 +205,7 @@ export function sell(c: Career, id: string, price?: number): 'ok' | 'min' | 'gk'
 // ---------- zaman: biten isler, pasif toparlanma ----------
 export function tick(c: Career, now = Date.now()): string[] {
   const done: string[] = []; ensureWages(c); ensureContracts(c);
-  for (const f of ['stadium', 'academy'] as FacKey[]) { const b = c.facilities[f]; if (b.busyUntil && now >= b.busyUntil) { b.level++; delete b.busyUntil; done.push('fac:' + f); } }
+  for (const f of FAC_KEYS) { const b = c.facilities[f]; if (b.busyUntil && now >= b.busyUntil) { b.level++; delete b.busyUntil; done.push('fac:' + f); } }
   if (c.train.job && now >= c.train.job.until) { finishTraining(c); done.push('train'); }
   if (c.scout.job && now >= c.scout.job.until) { const j = c.scout.job; const s = SCOUTS[j.tier]; c.scout.found = mkPlayer(c, s.gg, [17, 30], s.traitP, s.force, (j.pos || undefined) as Pos | undefined); c.scout.job = null; done.push('scout'); }
   // pasif toparlanma: saatte -0,25 yorgunluk
@@ -200,6 +228,8 @@ export function afterWeek(c: Career, lineup: string[], played = true, weekly = t
   for (const p of c.roster) { p.fatigue = clamp(p.fatigue + (lineup.includes(p.id) ? mf : 0) - 8, 0, 100); if (p.inj && played) { p.inj--; if (p.inj <= 0) delete p.inj; } }
   if (!weekly) return; // kupa maci: yalniz yorgunluk ve sakatlik sayaci
   const up = academyUpkeep(c); if (up) addLedger(c, 'upkeep:academy', -up);
+  const tu = trainingUpkeep(c); if (tu) addLedger(c, 'upkeep:training', -tu);
+  const sh = shopIncome(c.facilities.shop.level, c.tm); if (sh) addLedger(c, 'shop', sh); // taraftar magazasi: haftalik
   const w = staffWages(c); if (w) addLedger(c, 'wages', -w);
   const pw = playerWages(c); if (pw) addLedger(c, 'pwages', -pw);
   const cw = coachWages(c); if (cw) addLedger(c, 'coach', -cw);
@@ -223,13 +253,14 @@ export function genYouths(c: Career): RosterPlayer[] {
 // rakibin gucu, biraz sans); fiyat bunun altindaysa stat dolar, ustune ciktikca seyirci hizla duser. Morale etkisi yok. ----------
 export const TICKET_BASE = 0.1; // FM (gosterimde 100 euro)
 export const TICKET_STEPS = [0.5, 0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
-export function gate(c: Career, oppIdx: number, rankNow: number): { att: number; fm: number } {
+export function gate(c: Career, oppIdx: number, rankNow: number): { att: number; fm: number; cafe: number } {
   const n = c.league.teams.length, me = c.league.teams[0], opp = c.league.teams[oppIdx];
   let W = 0.5 + c.tm / 100 + (rankNow <= Math.ceil(n / 3) ? 0.2 : rankNow > n - Math.ceil(n / 3) ? -0.15 : 0) + (opp && opp.gg > me.gg ? 0.15 : 0) + rnd(-0.1, 0.1);
   W = Math.max(0.3, W);
-  const cap = STADIUM_CAP[c.facilities.stadium.level]; const frac = Math.min(1, occupancy(c) * Math.pow(W / c.ticket, 2.5));
+  const cap = STADIUM_CAP[c.facilities.stadium.level]; const frac = Math.min(1, occupancy(c) * Math.pow(W / c.ticket, 2.5) * parkK(c.facilities.parking.level)); // otopark: talep carpani
   const att = Math.round((cap * frac) / 10) * 10; const fm = Math.round(att * TICKET_BASE * c.ticket * CAREER_K.income);
+  const cafe = cafeIncome(c.facilities.cafe.level, att);
   c.gates.unshift({ season: c.league.season, week: c.league.week + 1, opp: opp ? opp.short : '', price: c.ticket, att, cap, fm }); if (c.gates.length > 10) c.gates.length = 10;
-  return { att, fm };
+  return { att, fm, cafe };
 }
 export function fmtLeft(ms: number): string { const s = Math.max(0, Math.ceil(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}g ${h}s` : h ? `${h}s ${m}dk` : m ? `${m}dk` : `${s}sn`; }

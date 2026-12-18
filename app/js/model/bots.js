@@ -5,7 +5,7 @@ import { DOCTRINES, FORM_POS, NAMES_B } from '../engine.js';
 import { defaultLineup, mkSquad, newTeamSetup, userTeamIn } from './club.js';
 import { botBrain } from './templates.js';
 import { FREE_WAGE, sell, signFee } from './manage.js';
-import { ACADEMY, ROSTER_MAX, STADIUM_CAP, STADIUM_COST, TICKET_BASE, TICKET_STEPS, freeNumber, marketValue, mkPlayer, overpaid, prizeFor, staffWage, wageFor } from './manage.js';
+import { ACADEMY, ADDONS, ADDON_COST, FAC_MAX, ROSTER_MAX, STADIUM_CAP, STADIUM_COST, TICKET_BASE, TICKET_STEPS, TRAINING, addonNeed, cafeIncome, parkK, shopIncome, freeNumber, marketValue, mkPlayer, overpaid, prizeFor, staffWage, wageFor } from './manage.js';
 import { CAREER_K, form, order } from './career.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 export const round10 = (v) => Math.round(v / 10) * 10;
@@ -23,7 +23,7 @@ export const wages = (tm) => (tm.roster || []).reduce((a, p) => a + Math.round((
 export const BOT_KEEP = 18; // bot kendi tercihiyle mac kadrosunun altina inmez (kural siniri 11)
 const wageCap = (tm) => 22 * wageFor(tm.gg + 5);
 // haftalik gider: futbolcu maasi + ekip (3 birim) + altyapi bakimi
-export const weeklyCost = (tm) => wages(tm) + 3 * staffWage(tm.staffLv || 0) + (tm.acad ? cost(ACADEMY[tm.acad].upkeep) : 0);
+export const weeklyCost = (tm) => wages(tm) + 3 * staffWage(tm.staffLv || 0) + (tm.acad ? cost(ACADEMY[tm.acad].upkeep) : 0) + (tm.trn ? cost(TRAINING[tm.trn].upkeep) : 0);
 export function ensureBots(c) {
     c.league.teams.forEach((tm, i) => {
         if (tm.me)
@@ -41,6 +41,12 @@ export function ensureBots(c) {
             tm.fm = Math.round(2000 * CAREER_K.income);
             refreshGG(tm);
         }
+        if (tm.trn === undefined) {
+            tm.trn = 0;
+            tm.park = 0;
+            tm.cafe = 0;
+            tm.shop = 0;
+        } // antrenman tesisi ve stadyum eklentileri (eski kayitlarda 0)
         if (tm.stad === undefined) {
             tm.stad = 1;
             tm.acad = 0;
@@ -68,10 +74,9 @@ export function botLeagueTeamIn(c, idx) {
         return userTeamIn({ name: tm.name, short: tm.short, color: tm.color, color2: tm.color2, gg: tm.gg }, c.roster, c.team, c.metrics, 7); // atlanan haftada kendi takimim
     const tt = { ...newTeamSetup(), formation: tm.formation, doctrine: tm.doctrine, tactic: { ...DOCTRINES[tm.doctrine].tactic } };
     const t = botBrain(userTeamIn({ name: tm.name, short: tm.short, color: tm.color, color2: tm.color2, gg: tm.gg }, tm.roster, tt, undefined, 7), tm.doctrine, c.diff);
-    const lv = tm.staffLv || 0;
-    t.T = (t.T || 60) + 2 * lv;
-    t.F = (t.F || 60) + 2 * lv;
-    t.M = clamp(60 + ((tm.tm || 50) - 50) * 0.4, 50, 85);
+    const lv = tm.staffLv || 0, trn = tm.trn || 0;
+    t.T = (t.T || 60) + 2 * lv + trn;
+    t.F = (t.F || 60) + 2 * lv + trn; // antrenman tesisi: seviye basina T ve F +1 (bot antrenman yapmaz) t.M = clamp(60 + ((tm.tm || 50) - 50) * 0.4, 50, 85);
     return t;
 }
 // kulubun bu futbolcu icin karari. canReplace: cevap verildikten sonra yerine adam alacak hafta kaldi mi
@@ -394,16 +399,28 @@ export function botsIncome(c, kind) {
         const upStad = () => (tm.stad || 1) < 10 && buy(cost(STADIUM_COST[(tm.stad || 1) + 1]), () => { tm.stad = (tm.stad || 1) + 1; });
         const upAcad = () => (tm.acad || 0) < 5 && buy(cost(ACADEMY[(tm.acad || 0) + 1].cost), () => { tm.acad = (tm.acad || 0) + 1; });
         const upStaff = () => { const lv = (tm.staffLv || 0) + 1; const extra = 3 * (staffWage(lv) - staffWage(lv - 1)); return lv <= 5 && free >= extra * 24 && buy(6 * staffWage(lv), () => { tm.staffLv = lv; }); }; // ekip maasini yarim sezon tasiyabiliyorsa
+        // stadyum eklentileri (kullaniciyla ayni maliyet ve on kosul) ve antrenman tesisi: buyuk yatirima para yetmediginde siradaki en ucuz kalem
+        const lvOf = (k) => tm[k] || 0;
+        const BK = { parking: 'park', cafe: 'cafe', shop: 'shop' };
+        const upAddon = () => { let best = null; for (const a of ADDONS) {
+            const k = BK[a], to = lvOf(k) + 1;
+            if (to > FAC_MAX[a] || (tm.stad || 1) < addonNeed(to))
+                continue;
+            const price = cost(ADDON_COST[a][to]);
+            if (!best || price < best.price)
+                best = { k, price };
+        } const b = best; return !!b && buy(b.price, () => { tm[b.k] = lvOf(b.k) + 1; }); };
+        const upTrn = () => { const to = (tm.trn || 0) + 1; return to <= FAC_MAX.training && free >= cost(TRAINING[to].upkeep) * 24 && buy(cost(TRAINING[to].cost), () => { tm.trn = to; }); };
         for (let i = 0; i < 2; i++) {
             const st = tm.stad || 1;
             if (tm.style === 'seller') {
-                ((tm.acad || 0) < st ? upAcad() || upStad() : upStad() || upAcad());
+                ((tm.acad || 0) < st ? upAcad() || upStad() : upStad() || upAcad()) || upAddon() || upTrn();
             }
             else if (tm.style === 'ambitious') {
-                ((tm.staffLv || 0) < st ? upStaff() || upStad() : upStad() || upStaff());
+                ((tm.staffLv || 0) < st ? upStaff() || upStad() : upStad() || upStaff()) || upTrn() || upAddon();
             }
             else {
-                upStad() || upStaff() || upAcad();
+                upStad() || upStaff() || upAcad() || upAddon() || upTrn();
             }
         }
         if ((tm.fm || 0) < 0 && (tm.staffLv || 0) > 0)
@@ -428,9 +445,9 @@ export function botsWeekly(c) {
             if (home) { // kullaniciyla ayni seyirci formulu
                 const W = Math.max(0.3, 0.5 + (tm.tm || 50) / 100 + (rank <= Math.ceil(n / 3) ? 0.2 : rank > n - Math.ceil(n / 3) ? -0.15 : 0) + (opp.gg > tm.gg ? 0.15 : 0) + rnd(-0.1, 0.1));
                 const cap = STADIUM_CAP[tm.stad || 1];
-                const att = Math.round(cap * Math.min(1, Math.min(1, 0.35 + (0.65 * (tm.tm || 50)) / 100) * Math.pow(W / (tm.ticket || 1), 2.5)));
+                const att = Math.round(cap * Math.min(1, Math.min(1, 0.35 + (0.65 * (tm.tm || 50)) / 100) * Math.pow(W / (tm.ticket || 1), 2.5) * parkK(tm.park || 0)));
                 tm.lastAtt = att;
-                fm += att * TICKET_BASE * (tm.ticket || 1) * CAREER_K.income;
+                fm += att * TICKET_BASE * (tm.ticket || 1) * CAREER_K.income + cafeIncome(tm.cafe || 0, att);
             }
             tm.tm = clamp((tm.tm || 50) + (home ? (gf > ga ? 3 : gf === ga ? -1 : -4) : gf > ga ? 2 : gf === ga ? 0 : -2), 0, 100);
             tm.tm += (50 + 2 * (tm.stad || 1) - tm.tm) * 0.1;
@@ -438,7 +455,7 @@ export function botsWeekly(c) {
         }
     for (const tm of l.teams)
         if (!tm.me)
-            tm.fm = Math.round((tm.fm || 0) - weeklyCost(tm));
+            tm.fm = Math.round((tm.fm || 0) - weeklyCost(tm) + shopIncome(tm.shop || 0, tm.tm || 50)); // taraftar magazasi: haftalik gelir
     if ((l.week + 1) % 4 === 0)
         reviewClubs(c);
 }

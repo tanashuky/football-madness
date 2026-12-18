@@ -72,6 +72,7 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
   `exit.cjs`: oyundan çıkış (çark girişi, sahnedeki onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
 - `mmtie.cjs`: Maç Modu süre ve beraberlik seçenekleri; `teamplay.cjs`: gerçek tuş basışlarıyla Team play (pas, çift basış, ver-kaç); `matchstates.cjs`: maç menüsü.
 - `weather.cjs` (`SIZE`, `LANG2=en`): Maç Modu'nda hava seçimi, dört havada maç görünümü, karda kırmızı top, rapor ve tekrar; `wxplay.cjs`: Team play'de rüzgârlı orta önizlemesi.
+- `facilities.cjs` (`SIZE`, `LANG2=en`): altı tesis kalemi (stadyum, altyapı, antrenman tesisi, otopark, kafe, taraftar mağazası): kilit, tek inşaat, gelir ve antrenman etkileri, finans satırları, botlar.
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
 - Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 

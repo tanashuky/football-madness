@@ -32,7 +32,7 @@ export function newCareer(club: Club, o: { size: number; diff: number; minutes: 
   const team = seed?.team ? { ...newTeamSetup(), ...seed.team } : newTeamSetup();
   const c: Career = {
     startedAt: Date.now(), diff: o.diff, minutes: o.minutes, roster, team, league: newLeague(club, team, o.size, o.diff),
-    fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 } }, tm: 52,
+    fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 }, parking: { level: 0 }, cafe: { level: 0 }, shop: { level: 0 } }, tm: 52,
     stats: { played: 0, won: 0, drawn: 0, lost: 0, seasons: 1 }, trophies: [], history: [],
     metrics: { U: 55, T: 55, F: 55, M: 70 }, train: { day: '', count: 0, job: null, last: null }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: Date.now(),
     staff: { tactic: 0, physical: 0, psych: 0, physio: 0, fans: 0, manager: 0 }, scoutFree: 0, news: [], cup: null,
@@ -87,9 +87,11 @@ export function applyMyResult(c: Career, oppIdx: number, home: boolean, goals: [
   const result = gf > ga ? 'win' : gf < ga ? 'loss' : 'draw';
   c.stats.played++; if (result === 'win') c.stats.won++; else if (result === 'draw') c.stats.drawn++; else c.stats.lost++;
   let fm = (result === 'win' ? 500 : result === 'draw' ? 200 : 100) * CAREER_K.income;
-  if (home) fm += gate(c, oppIdx, rank(l)).fm;
+  let cafeFm = 0;
+  if (home) { const g = gate(c, oppIdx, rank(l)); fm += g.fm; cafeFm = g.cafe; }
   fm = Math.round(fm);
   addLedger(c, `${l.season}.${l.week + 1} ${home ? 'H' : 'A'} ${gf}-${ga}`, fm);
+  if (cafeFm) addLedger(c, 'cafe', cafeFm); // kafe geliri ayri satir (stadyum eklentisi)
   // taraftar morali: ic saha G +3 / B -1 / M -4, deplasman +2 / 0 / -2; moral: G +2 / M -2
   c.tm = Math.max(0, Math.min(100, c.tm + (home ? (result === 'win' ? 3 : result === 'draw' ? -1 : c.staff.fans >= 3 ? -3 : -4) : result === 'win' ? 2 : result === 'draw' ? 0 : -2)));
   c.metrics.M = Math.max(30, Math.min(95, c.metrics.M + (result === 'win' ? 2 : result === 'loss' ? -2 : 0)));

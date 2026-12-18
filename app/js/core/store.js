@@ -77,7 +77,11 @@ export function normalize(db) {
 function normalizeCareer(c) {
     c.fm = Number.isFinite(c.fm) ? c.fm : 0;
     c.ledger = Array.isArray(c.ledger) ? c.ledger : [];
-    c.facilities = { stadium: { level: 1, ...((c.facilities || {}).stadium || {}) }, academy: { level: 0, ...((c.facilities || {}).academy || {}) } };
+    {
+        const f0 = c.facilities || {};
+        const lv0 = (k) => ({ level: 0, ...(f0[k] || {}) }); // yeni tesisler (antrenman tesisi, stadyum eklentileri) eski kayitlarda 0'dan baslar
+        c.facilities = { stadium: { level: 1, ...(f0.stadium || {}) }, academy: lv0('academy'), training: lv0('training'), parking: lv0('parking'), cafe: lv0('cafe'), shop: lv0('shop') };
+    }
     c.metrics = { U: 55, T: 55, F: 55, M: 70, ...(c.metrics || {}) };
     c.train = { day: '', count: 0, job: null, last: null, ...(c.train || {}) };
     c.scout = { job: null, found: null, ...(c.scout || {}) };

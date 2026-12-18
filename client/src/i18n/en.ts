@@ -109,6 +109,13 @@ export const en: Record<string, string> = {
   'panel.shape': 'The defensive shape sets the formation; the attacking shape is where players go in possession. Drag a player. Rotation: the loop swaps places in attack and returns home when the ball is lost.', 'panel.draft': 'The draft has unapplied changes.',
   'panel.shapeApplied': 'Shape changed', 'panel.dutyApplied': 'Duties changed', 'panel.subs': 'Pick the player coming off, then the substitute; applied at the next dead ball. {n} left · windows {w}', 'panel.startHalf': 'Start second half',
   // --- Career management ---
+  'fac.parking': 'Car park', 'fac.cafe': 'Café', 'fac.shop': 'Fan shop', 'fac.need': 'Needs stadium {n}', 'mng.err.lock': 'Upgrade the stadium first',
+  'fac.training.line': 'Training gains +{g}%', 'fac.training.none': 'Raises training gains.', 'fac.parking.line': 'Demand +{p}%', 'fac.parking.none': 'Raises demand for seats.',
+  'fac.cafe.line': '+{fm} per spectator', 'fac.cafe.none': 'Adds matchday income.', 'fac.shop.line': '+{fm} per week', 'fac.shop.none': 'Earns income every week.',
+  'fac.training.info': 'Each level raises the gain of every training by {g}% and cuts training fatigue by {f}%. Weekly upkeep applies. The seasonal individual OVR cap stays the same.',
+  'fac.parking.info': 'Each level raises demand for seats by {p}%. If the ground is not full, more people come; if it is, you can raise the ticket price.',
+  'fac.cafe.info': 'Extra income per spectator at every home match: {fm} per level. Shown as its own line in Finance.', 'fac.shop.info': 'Earns income every week: level × fan morale. It does not depend on matches.',
+  'fac.addon.rule': 'A stadium add-on: level 1 needs stadium 2, level 2 needs 4, level 3 needs 6.', 'fin.cafe': 'Café income', 'mng.upkeep.training': 'Training ground upkeep', 'fin.facUpkeep': 'Upkeep',
   'fac.none': 'none', 'fac.max': 'Top level', 'fac.upgrade': 'Level {n}', 'fac.started': 'Construction started', 'fac.rule': 'One construction at a time. Timers run in real time; the facility works at its old level meanwhile.',
   'fac.stadium.info': 'Capacity {cap} · fan morale baseline {tm}', 'fac.academy.info': 'Youth players every season end · weekly upkeep {up}', 'fac.academy.none': 'No academy yet. Once built it produces 16–17 year-olds at every season end.',
   'academy.info': 'Academy level {n}: youth players join at season end.', 'academy.new': '{n} youth players joined from the academy',

@@ -97,6 +97,13 @@ export const tr = {
     'panel.shape': 'Savunma şekli formasyonu belirler; hücum şekli topluyken alınan yer. Oyuncuyu sürükle. Rotasyon: hücumda döngü yer değiştirir, top kaybında eve döner.', 'panel.draft': 'Taslakta uygulanmamış değişiklik var.',
     'panel.shapeApplied': 'Şekil değişti', 'panel.dutyApplied': 'Görevler değişti', 'panel.subs': 'Çıkacak oyuncuyu seç, sonra yedeği; ilk duran topta uygulanır. Kalan {n} · pencere {w}', 'panel.startHalf': 'İkinci yarıya başla',
     // --- Kariyer yonetimi ---
+    'fac.parking': 'Otopark', 'fac.cafe': 'Kafe', 'fac.shop': 'Taraftar mağazası', 'fac.need': 'Stadyum {n} gerekli', 'mng.err.lock': 'Önce stadyumu yükselt',
+    'fac.training.line': 'Antrenman kazancı +%{g}', 'fac.training.none': 'Antrenman kazancını artırır.', 'fac.parking.line': 'Seyirci talebi +%{p}', 'fac.parking.none': 'Seyirci talebini artırır.',
+    'fac.cafe.line': 'Seyirci başına +{fm}', 'fac.cafe.none': 'Maç günü ek gelir getirir.', 'fac.shop.line': 'Haftada +{fm}', 'fac.shop.none': 'Her hafta gelir getirir.',
+    'fac.training.info': 'Her seviye bütün antrenmanların kazancını %{g} artırır, antrenman yorgunluğunu %{f} azaltır. Haftalık bakım ödenir. Sezonluk kişisel GG tavanı değişmez.',
+    'fac.parking.info': 'Her seviye seyirci talebini %{p} artırır. Stat dolmuyorsa seyirci artar; doluyorsa bilet fiyatını yükseltmeye yer açar.',
+    'fac.cafe.info': 'Her iç saha maçında seyirci başına ek gelir: seviye başına {fm}. Finansta ayrı satırda görünür.', 'fac.shop.info': 'Her hafta gelir getirir: seviye × taraftar morali. Maça bağlı değildir.',
+    'fac.addon.rule': 'Stadyum eklentisidir: 1. seviye için stadyum 2, 2. için 4, 3. için 6. seviyede olmalı.', 'fin.cafe': 'Kafe geliri', 'mng.upkeep.training': 'Antrenman tesisi bakımı', 'fin.facUpkeep': 'Tesis bakımı',
     'fac.none': 'yok', 'fac.max': 'En üst seviye', 'fac.upgrade': 'Seviye {n}', 'fac.started': 'İnşaat başladı', 'fac.rule': 'Aynı anda tek inşaat. Süreler gerçek zamanlıdır; inşaat boyunca tesis eski seviyesiyle çalışır.',
     'fac.stadium.info': 'Kapasite {cap} · taraftar morali nötr değeri {tm}', 'fac.academy.info': 'Her sezon sonu genç futbolcu · haftalık bakım {up}', 'fac.academy.none': 'Altyapı kurulmadı. Kurulunca her sezon sonu 16–17 yaşında genç futbolcu üretir.',
     'academy.info': 'Altyapı seviye {n}: sezon sonunda gençler kadroya katılır.', 'academy.new': 'Altyapıdan {n} genç futbolcu geldi',

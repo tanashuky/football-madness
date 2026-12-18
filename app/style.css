@@ -301,6 +301,15 @@ body.scr-home .lay > .pane:last-child { margin-bottom: 0; }
 /* ---------- kariyer ---------- */
 .today .tline { font: 600 1.5em/1.1 var(--font-display); display: flex; align-items: center; gap: 8px; margin: 0 0 2px; }
 .facs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); height: 100%; }
+/* alti kalem: ustte uc tesis, altta uc stadyum eklentisi; kartlar alcak ekranda (800x360) iki siraya sigar */
+.facs.six { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.facs.six .fcard { padding: 10px 12px; gap: 2px; min-height: 0; overflow: hidden; }
+.facs.six .fcard h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 1.12em; white-space: nowrap; } .facs.six .fcard h3 .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.facs.six .fcard .lv { margin-left: auto; font: 700 1.25em/1 var(--font-display); color: var(--chalk); } .facs.six .fcard .lv small { font: 500 .6em var(--font-body); margin-left: 1px; }
+.facs.six .fcard .ln1 { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.facs.six .fcard .end { gap: 4px; } .facs.six .fcard .end p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .facs.six .fcard .btn { min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+.facs.six .fcard.addon { background: linear-gradient(180deg, rgba(232, 238, 232, .025), rgba(232, 238, 232, 0) 60%), var(--stand); }
+.facs.six .fcard .row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; } .facs.six .fcard .row .tag { justify-content: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .facs.six .fcard .row .btn { white-space: nowrap; }
 .fcard { display: flex; flex-direction: column; gap: 4px; } .fcard .lv { font: 700 2.4em/1 var(--font-display); } .fcard .lv small { font: 500 .36em var(--font-body); color: var(--muted); margin-left: 6px; } .fcard .end { margin-top: auto; display: flex; flex-direction: column; gap: 6px; } .fcard .btn { width: 100%; }
 .staffgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
 .srowx { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--hair); min-width: 0; } .srowx .who { min-width: 0; flex: 1 1 auto; font-weight: 600; line-height: 1.2; display: flex; align-items: center; gap: 6px; } .srowx select { width: 168px; flex: 0 0 auto; min-height: 34px; padding-top: 5px; padding-bottom: 5px; font-size: .95rem; }

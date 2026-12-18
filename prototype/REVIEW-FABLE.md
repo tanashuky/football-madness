@@ -554,3 +554,39 @@ Kullanıcı "devam" dedi (21:31). İstek (20:11): "maç motoruna ekleyelim… ka
 - 4 dakikalık maçta gol zaten az (açık havada 0,46); karda daha da azalır.
 - Rüzgâr şiddeti tek (8 m/s). Hafif/sert seçeneği yok.
 - Kariyer ve online için hava kararı yok.
+
+## Tesisler (3. paket): stadyum eklentileri ve antrenman tesisi (18 Aralık, gece)
+
+Kullanıcı hava paketi sürerken yazdı (22:33): "beni bekleme, 3. çalışmayı da başlat. yattım ben." Önceki anlaşma "önce rakamlı öneri, onaydan sonra uygulama" idi; bu mesajı "beklemeden uygula" diye okudum: rakamlar önce belgeye yazıldı (Metrik sekmesi, "Stadyum eklentileri ve antrenman tesisi", onay bekliyor), sonra aynı değerlerle oyuna işlendi. Değerler tek yerde (`client/src/model/manage.ts`), değiştirmesi kolay.
+
+İstek (13:35 ve 20:11): "Tesislere ekleme yapabiliriz, stadyum ve altyapıdan farklı olarak. Ya da bu tesislerin alt sekmelerini de ekleyebiliriz. Stadyuma otopark, cafe gibi." · "tesis sayısını ve derinliğini çok az artırmak oynama süresini uzatır bence."
+
+**Tasarım (Online ölçeği; Kariyer: maliyet ×0,8, süre ×0,6, gelir ×1,25):**
+
+| Kalem | Seviye | Maliyet (FM) | Süre (hafta) | Etki |
+| --- | --- | --- | --- | --- |
+| Otopark | 0–3 | 1.500 / 4.000 / 8.000 | 1 / 2 / 3 | seviye başına seyirci talebi +%5 |
+| Kafe | 0–3 | 1.500 / 4.000 / 8.000 | 1 / 2 / 3 | seviye başına seyirci başı +6 € (iç saha maçında, ayrı satır) |
+| Taraftar mağazası | 0–3 | 3.000 / 4.000 / 5.000 | 1 / 2 / 3 | haftalık gelir = seviye × taraftar morali × 1 FM |
+| Antrenman tesisi | 0–3 | 5.000 / 12.000 / 25.000 | 2 / 4 / 6 | seviye başına antrenman kazancı +%5, antrenman yorgunluğu −%5; haftalık bakım 100 / 200 / 300 |
+
+- Eklentinin N. seviyesi için stadyum en az 2N seviyesinde olmalı. Tek inşaat kuralı altı kalemi kapsar; zaman güçlendirmesi hepsinde çalışır.
+- Maliyetler, eklentinin açıldığı stadyum seviyesinde 3,5–6 sezonda geri dönecek şekilde seçildi (6 takımlı lig: 5 iç saha maçı, 10 hafta); stadyum büyüdükçe getiri büyür. Stadyum 6, taraftar morali 60 ve 130 € bilette (23.700 seyirci) üç eklenti tam seviyede sezonda ~8.200 FM getirir; aynı sezonun bilet geliri ~19.200 FM.
+- Yeni kalemlerin tamamı 81.000 FM ve 30 hafta: para freni %28, zaman freni %38 uzar (altyapı 5 + stadyum 7 = 287.000 FM, 78 hafta).
+- Antrenman tesisi maç gücüne doğrudan girmez ("tesisleşme maç kazandırmaz" ilkesi): gelişimi hızlandırır, sezonluk kişisel GG tavanı aynı kalır.
+- TS formülüne dokunulmadı (mevcut kayıtlarda sponsor geliri değişmesin diye); yeni kalemlerin TS'ye girip girmeyeceği açık soru.
+
+**Uygulama:**
+- `manage.ts`: `FacKey` altı kalem, `FAC_KEYS`, `FAC_MAX`, `ADDON_COST`, `ADDON_WEEKS`, `addonNeed`, `TRAINING`, `PARK_DEMAND`, `CAFE_SPEND`, `SHOP_WEEK`, `TRAIN_GAIN`, `TRAIN_FAT`; `upgradeInfo` (`need`: karşılanmayan ön koşul), `startUpgrade` ('lock'), `building` ve `tick` altı kalemi dolaşır; `gate()` otopark çarpanını uygular ve kafe gelirini döndürür; `afterWeek` mağaza gelirini ve antrenman tesisi bakımını yazar; `finishTraining` kazanç ve yorgunluk çarpanını uygular.
+- `career.ts`: yeni kariyer altı kalemle başlar; iç saha maçında kafe geliri ayrı satır. `store.ts`: eski kayıtlarda yeni kalemler 0 seviyeyle eklenir.
+- `bots.ts`: bot kulüpler aynı kalemleri aynı maliyet ve ön koşulla alır (`park`, `cafe`, `shop`, `trn`); otopark ve kafe bilet gelirine, mağaza haftalık gelire, antrenman tesisi bakımı haftalık gidere girer. Botta antrenman tesisi seviye başına T ve F metriğine +1 (bot antrenman yapmaz). Satın alma sırası: önce büyük yatırım (stadyum, altyapı, ekip), para yetmezse en ucuz eklenti ya da antrenman tesisi.
+- Ekran (`screens/career.ts`, `style.css`): Tesisler sekmesi altı sıkı kart, iki sıra (üstte Stadyum, Altyapı, Antrenman tesisi; altta Otopark, Kafe, Taraftar mağazası). Kartta seviye (2/3), tek satır etki, maliyet · süre, düğme; kilitli eklentide "Stadyum 4 gerekli"; inşaatta etiket ve "Hızlandır" alt alta. Bilgi düğmesi etkiyi ve kuralları anlatır.
+- Finans: "Kafe geliri", "Taraftar mağazası", "Antrenman tesisi bakımı" satırları; kutucukta "Altyapı bakımı" yerine "Tesis bakımı" (altyapı + antrenman tesisi). Antrenman ekranındaki yorgunluk tahmini tesis indirimini gösterir.
+
+**Denemeler:** `design/uygulama/facilities.cjs` (eski kayıt geçişi, kilit ve açılma, tek inşaat kuralı, Kariyer çarpanlı maliyet ve süre, otopark/kafe/mağaza gelir formülleri, antrenman çarpanı, hafta sonu satırları, finans metinleri, botların alımı ve ön koşulu; 852×393, 667×375, 800×360, İngilizce).
+
+**Bilinen sınırlar:**
+- Değerler hesapla seçildi, uzun kariyerde denenmedi (kaç sezonda nereye gelinir ölçülmedi). Kullanıcı onayı bekliyor.
+- İngilizcede süre kısaltmaları Türkçe kalıyor ("25g 4s"; eskiden beri).
+- Bilet ekranı otoparkın talep etkisini ayrıca göstermiyor; etki seyirci sayısında görülür.
+
