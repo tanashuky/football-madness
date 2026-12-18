@@ -17,7 +17,7 @@ import './screens/career.js';
 import './screens/team.js';
 import './screens/match.js';
 import { applySettings } from './screens/side.js';
-import { enter, needAuth, openNewPassword } from './screens/auth.js';
+import { enter, leave, needAuth, openNewPassword } from './screens/auth.js';
 function init() {
     load();
     applySettings();
@@ -62,6 +62,7 @@ function init() {
         go('settings'); };
     $('aProfile').onclick = () => { if (R.screen !== 'profile')
         go('profile'); };
+    $('aExit').onclick = () => { leave(); };
     // bilgi dugmesi: aciklama metni ekranda durmaz, dokununca pencerede acilir
     document.addEventListener('click', (e) => { const b = e.target.closest('.info[data-info]'); if (!b)
         return; e.preventDefault(); e.stopPropagation(); infoBox(b.dataset.title || '', b.dataset.info || ''); }, true);
@@ -87,7 +88,7 @@ function init() {
             else
                 render();
         }
-        else if (R.screen === 'settings')
+        else if (R.screen === 'settings' || R.screen === 'profile')
             render();
         else if (CLOUD.state === 'ready' && !CLOUD.user && needAuth() && !sim.isOn())
             go('login', {}); // oturum dusmus: giris ekranina

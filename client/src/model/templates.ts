@@ -1,6 +1,7 @@
 // Takim sablonlari (Mac Modu ve Kariyer ligi botlari) ve zorluk kademeleri.
-import { DOCTRINES, NAMES_B, botRules, type Doctrine, type Formation, type TeamIn } from '../engine.js';
-import { mkSquad } from './club.js';
+import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, NAMES_A, NAMES_B, botRules, type Doctrine, type Formation, type TeamIn } from '../engine.js';
+import { mkSquad, newTeamSetup, userTeamIn } from './club.js';
+import type { Club, MatchModeState, RosterPlayer, TeamSetup } from './types.js';
 
 export interface Template { id: string; name: string; short: string; color: string; color2: string; formation: Formation; doctrine: Doctrine; gg: number; blurb: Record<'tr' | 'en', string> }
 export const TEMPLATES: Template[] = [
@@ -68,3 +69,29 @@ export function mmStrength(id: string): { stars: number; gg: number; lines: [num
   for (const p of t.players) { const i = lineOf(p.pos); const g = p.gg + lv.lines[i]; sum[i] += g; cnt[i]++; all += g; }
   return { stars: lv.stars, gg: Math.round(all / t.players.length), lines: [0, 1, 2].map((i) => Math.round(sum[i] / Math.max(1, cnt[i]))) as [number, number, number] };
 }
+
+// ---- Mac Modu'nda kullanicinin takimi ----
+// Kadro guc seviyesinden uretilir: 18 futbolcu, sabit kimlik (p1..p18), dogal mevkiler 4-3-3'e gore; kayda yazilmaz (her seferinde ayni cikar).
+// Taktik kurulumu (dizilis, talimatlar, ilk 11, gorevler, durum kurallari, sekiller, rotasyon) kayitta tutulur ve takimdan bagimsizdir:
+// kullanici hangi takimi secerse secsin ayni kurulumla oynar; kariyerdeki kadro ve taktik tahtasi ekranlari bu kurulum uzerinde calisir.
+const mmLv = (id: string) => MM_LEVEL[tplById(id).id] || { stars: 3, gg: 60, lines: [0, 0, 0] as [number, number, number] };
+export function mmClub(id: string): Club { const tpl = tplById(id); return { name: tpl.name, short: tpl.short, city: '', stadium: '', color: tpl.color, color2: tpl.color2, gg: mmLv(id).gg, createdAt: 0 }; }
+export function mmRoster(id: string): RosterPlayer[] {
+  const tpl = tplById(id); const lv = mmLv(id);
+  const t = mkSquad({ name: tpl.name, short: tpl.short, color: tpl.color, color2: tpl.color2, formation: '4-3-3' }, lv.gg, NAMES_A);
+  return [...t.players, ...(t.bench || [])].map((p: any, i) => ({ id: 'p' + (i + 1), num: p.num, name: p.name, natPos: p.pos, gg: Math.max(30, Math.min(99, p.gg + lv.lines[lineOf(p.pos)])), age: p.age, traits: p.traits || [], fatigue: p.fatigue ?? 20 }));
+}
+// kayittaki kurulum; yoksa kariyerdeki yeni takimla ayni varsayilanla kurulur (legacy: eski surumde mac odasinda secilen dizilis ve oyun anlayisi)
+export function mmSetupOf(mm: MatchModeState, legacy: { f?: string; d?: string } = {}): TeamSetup {
+  if (!mm.setup || typeof mm.setup !== 'object') {
+    const tt = newTeamSetup();
+    if ((FORMATION_LIST as readonly string[]).includes(legacy.f || '')) tt.formation = legacy.f as Formation;
+    if ((DOCTRINE_LIST as readonly string[]).includes(legacy.d || '')) { tt.doctrine = legacy.d as Doctrine; tt.tactic = { ...(DOCTRINES[tt.doctrine].tactic as any) }; }
+    mm.setup = tt;
+  }
+  const tt = mm.setup;
+  if (!DOCTRINES[tt.doctrine]) tt.doctrine = 'balanced'; if (!tt.tactic) tt.tactic = { ...(DOCTRINES[tt.doctrine].tactic as any) };
+  if (!tt.duties) tt.duties = {}; if (!Array.isArray(tt.rules)) tt.rules = [];
+  return tt;
+}
+export function mmUserTeamIn(id: string, tt: TeamSetup): TeamIn { return userTeamIn(mmClub(id), mmRoster(id), tt); }

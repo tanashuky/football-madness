@@ -2,7 +2,7 @@
 // Her ekran bir fonksiyondur: ctx -> View. render() kabugu doldurur: sol gezinme seridi (tabs), ust serit (baslik, ikinci seviye
 // sekmeler = subs, gostergeler = chips), govde (yan yana panolar) ve sag alttaki ana dugme (foot); after() ile olaylar baglanir.
 import { Raw, $, html } from './html.js';
-import { onLang } from './i18n.js';
+import { onLang, t } from './i18n.js';
 const SCREENS = {};
 // Gezinme modeli: gecmis yigini yok. Her ekranin mantiksal bir "ust" ekrani vardir (parentOf); Geri her zaman oraya gider.
 // Yan ekranlar (Ayarlar, Profil, Oduller, Gorevler, Premium, Muze) nereden acildiysa oraya doner (R.ret).
@@ -110,6 +110,14 @@ export function render() {
         title.textContent = v.title || '';
     title.hidden = !v.title;
     $('aBack').hidden = v.back === false || !parentOf();
+    const ex = $('aExit');
+    if (ex) {
+        ex.hidden = !v.exit;
+        const lab = ex.querySelector('span');
+        if (lab)
+            lab.textContent = t('exit.title');
+        ex.setAttribute('aria-label', t('exit.title'));
+    }
     const subs = $('aSubs');
     if (v.subs && v.subs.length) {
         subs.hidden = false;

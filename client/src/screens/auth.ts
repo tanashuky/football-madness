@@ -4,13 +4,29 @@
 import { $, html, raw, type Raw } from '../core/html.js';
 import { t } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
-import { store } from '../core/store.js';
+import { store, wipe } from '../core/store.js';
 import { CLOUD } from '../core/cloud.js';
-import { toast } from '../core/ui.js';
+import { confirmBox, toast } from '../core/ui.js';
 import { CONFIG } from '../config.js';
 
 export const needAuth = () => CLOUD.state !== 'off';
 export function enter() { go(store.db.account ? 'home' : 'setup', {}); }
+// Cikis (ana menu, kulup kurulumu, Ayarlar > Hesap): once son kayit hesaba yazilir, sonra oturum kapanir ve bu cihazdaki kayit silinir;
+// boylece baska hesapla giren temiz baslar, ayni hesapla giren kaydini buluttan geri alir. Kayit yazilamazsa cikis yapilmaz (veri kaybolmasin).
+let leaving = false;
+export async function leave() {
+  if (leaving) return;
+  if (CLOUD.state === 'off') { go('login', {}, false); return; } // bulut kapali (gelistirme): kayit yalniz bu cihazda, silinmez
+  if (!(await confirmBox(t('exit.confirm'), t('exit.ok')))) return;
+  leaving = true;
+  try {
+    if (CLOUD.user) {
+      if (store.db.account && !(await CLOUD.push())) { toast(t('exit.fail'), 'err'); return; }
+      await CLOUD.signOut();
+    } else if (store.db.account) { toast(t('exit.fail'), 'err'); return; } // sunucuya ulasilamiyor (cevrimdisi devam): kayit yazilamadan cikilmaz
+    wipe(); go('login', {}, false);
+  } finally { leaving = false; }
+}
 // ---- pencere ----
 function dialog(inner: Raw, bind: (box: HTMLElement, close: () => void) => void) {
   const m = $('modal')!;

@@ -45,6 +45,14 @@ export function reset() { try {
     localStorage.removeItem('fm.lastReplay');
 }
 catch (e) { } store.db = fresh(); }
+// hesaptan cikis ya da baska hesaba gecis: bu cihazdaki oyun kaydi silinir, cihaz ayarlari (dil, erisilebilirlik, kontroller) kalir.
+// Dinleyiciler cagrilmaz (bos kayit buluta yazilmasin); updatedAt 0 oldugu icin sonraki giriste buluttaki kayit kazanir.
+export function wipe() { const keep = store.db.settings; reset(); store.db.settings = keep; try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(store.db));
+    localStorage.removeItem('fm.mm.pick');
+    localStorage.removeItem('fm.home.mode');
+}
+catch (e) { } }
 // eksik alanlari varsayilanla doldurur (eski surum kayitlari, bozuk alanlar)
 export function normalize(db) {
     const f = fresh();

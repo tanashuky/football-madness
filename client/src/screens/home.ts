@@ -4,7 +4,8 @@ import { $, html, raw, type Raw } from '../core/html.js';
 import { t, fmtNum } from '../core/i18n.js';
 import { go, register, R } from '../core/router.js';
 import { store } from '../core/store.js';
-import { confirmBox, lay, pane } from '../core/ui.js';
+import { confirmBox, lay, pane, toast } from '../core/ui.js';
+import { CLOUD } from '../core/cloud.js';
 import { crestSvg } from '../core/crest.js';
 import { nextFixture, rank, seasonDone } from '../model/career.js';
 import { CAP, rollCaps } from '../model/rewards.js';
@@ -82,13 +83,27 @@ register('home', () => {
   const c = db.account.club; rollCaps(db.rewards); roll(db);
   const start = startId(); const n = claimable(db);
   return { title: html`${crestSvg(c, 26)}<span>${c.name}</span>`, back: false,
-    html: lay('home', pane('wheelwrap', html`<div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${t('nav.home')}">
+    html: lay('home', pane('wheelwrap fix', html`<div class="wheel" id="wheel" tabindex="0" role="listbox" aria-label="${t('nav.home')}">
         <svg class="arc" aria-hidden="true"><g id="wArc"></g><path id="wPtr" fill="var(--flood)"/></svg>
         ${ORDER.map((id, i) => html`<button class="wcard ${id === 'online' || id === 'premium' ? 'locked' : ''}" data-i="${i}" data-id="${id}" role="option" tabindex="-1"><b>${t(NAME[id])}${id === 'online' || id === 'premium' ? html`<i class="lock"></i>` : ''}${id === 'missions' && n ? html`<i class="badge">${n}</i>` : ''}</b><span>${lineOf(id)}</span></button>`)}
-      </div>`), pane('p-stage', html`<section class="card stage grow" id="hStage">${stageOf(start)}</section>`)),
+      </div><button class="quit" id="hQuit" type="button">${t('quit.title')}</button>`), pane('p-stage', html`<section class="card stage grow" id="hStage">${stageOf(start)}</section>`)),
     foot: footOf(start),
-    after: () => wheel(start) };
+    after: () => { wheel(start); const q = $('hQuit'); if (q) q.onclick = () => { quitGame(); }; } };
 });
+
+// Oyundan cikis (carkin altindaki kirmizi dugme). Hesaptan cikis degildir: oturum acik kalir, oyun kapanir.
+// iPhone paketinde yerel kopru uygulamayi ana ekrana gonderir (iOS'ta uygulama kendini sonlandiramaz; arka planda kalir).
+// Android paketinde (ileride) Capacitor App eklentisi uygulamayi kapatir. Tarayicida pencere kapatilmaya calisilir; tarayici izin vermezse bilgi verilir.
+async function quitGame() {
+  if (!(await confirmBox(t('quit.confirm'), t('quit.ok'), true))) return;
+  // bekleyen kayit varsa hesaba simdi yazilir (en cok 1,2 sn beklenir; cihazdaki kayit zaten gunceldir)
+  try { if (CLOUD.user && store.db.account) await Promise.race([CLOUD.push(), new Promise((r) => setTimeout(r, 1200))]); } catch (e) {}
+  const w = window as any;
+  try { const h = w.webkit && w.webkit.messageHandlers && w.webkit.messageHandlers.fmNative; if (h) { h.postMessage({ cmd: 'exit' }); return; } } catch (e) {}
+  try { const app = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.App; if (app && app.exitApp && w.Capacitor.getPlatform && w.Capacitor.getPlatform() === 'android') { app.exitApp(); return; } } catch (e) {}
+  try { window.close(); } catch (e) {}
+  setTimeout(() => { if (!window.closed) toast(t('quit.web')); }, 400);
+}
 
 // cark: kartlar, merkezi solda ekran disinda duran bir cemberin uzerinde durur; secili kart cemberin en sag noktasindadir.
 // Liste sonsuzdur: konum mod N alinir, son karttan sonra ilk kart gelir.

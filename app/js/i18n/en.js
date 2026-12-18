@@ -190,4 +190,10 @@ export const en = {
     'bid.auto.short': 'Auto-decline incoming bids', 'bid.nfs': 'Not for sale', 'scout.wait.short': 'Signing is only possible in a transfer window.', 'youth.none.short': 'No youth players waiting.',
     'pl.sign': 'Sign', 'pl.buy': 'Buy now', 'pl.quick': 'Sell now', 'pl.notlisted.short': '{club} has not listed him.', 'cl.pay.short': 'Pay clause', 'cl.title.short': 'Clause', 'loan.fee.short': 'Loan fee', 'loan.opt.use.short': 'Use option',
     'train.pick': 'Pick players', 'train.pick.max': 'Up to 3 players',
+    // sign out (18 Dec)
+    'exit.title': 'Sign out', 'exit.ok': 'Sign out', 'exit.confirm': 'Sign out of this account? Your save stays with the account and comes back when you sign in again.', 'exit.fail': 'Could not write the save to your account, so you are still signed in. Check your connection and try again.',
+    // Match Mode: detailed tactics (18 Dec)
+    'room.tactics.full': 'Detailed tactics', 'room.custom.duties': '{n} custom duties', 'room.custom.rules': '{n} situation rules', 'room.custom.rot': '{n} rotations', 'room.custom.shape': 'custom shape',
+    // quit the game (main menu)
+    'quit.title': 'Quit', 'quit.confirm': 'Quit the game?', 'quit.ok': 'Quit', 'quit.web': 'In a browser, close the tab to quit.',
 };

@@ -202,4 +202,10 @@ export const tr: Record<string, string> = {
   'bid.auto.short': 'Gelen teklifleri otomatik reddet', 'bid.nfs': 'Satılık değil', 'scout.wait.short': 'İmza yalnız transfer döneminde atılır.', 'youth.none.short': 'Altyapıda bekleyen genç yok.',
   'pl.sign': 'İmzala', 'pl.buy': 'Hemen al', 'pl.quick': 'Hemen sat', 'pl.notlisted.short': '{club} satış listesine koymadı.', 'cl.pay.short': 'Maddeyi öde', 'cl.title.short': 'Madde', 'loan.fee.short': 'Kiralama ücreti', 'loan.opt.use.short': 'Opsiyonu kullan',
   'train.pick': 'Futbolcu seç', 'train.pick.max': 'En fazla 3 futbolcu seçilir',
+  // cikis (18 Aralik)
+  'exit.title': 'Hesaptan çık', 'exit.ok': 'Hesaptan çık', 'exit.confirm': 'Hesaptan çıkılsın mı? Kaydın hesabında saklanır; tekrar giriş yapınca geri gelir.', 'exit.fail': 'Kayıt hesaba yazılamadı, çıkış yapılmadı. Bağlantını kontrol edip tekrar dene.',
+  // Mac Modu: detayli taktik (18 Aralik)
+  'room.tactics.full': 'Detaylı taktik', 'room.custom.duties': '{n} özel görev', 'room.custom.rules': '{n} durum kuralı', 'room.custom.rot': '{n} rotasyon', 'room.custom.shape': 'özel şekil',
+  // oyundan cikis (ana menu)
+  'quit.title': 'Çıkış', 'quit.confirm': 'Oyundan çıkılsın mı?', 'quit.ok': 'Çık', 'quit.web': 'Tarayıcıda oyun, sekme kapatılınca kapanır.',
 };

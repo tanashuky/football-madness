@@ -6,7 +6,7 @@ import { store, save, reset, APP_VERSION } from '../core/store.js';
 import { CLOUD } from '../core/cloud.js';
 import { bindSeg, card, confirmBox, kv, lay, muted, pane, segc, tag, toast } from '../core/ui.js';
 import { clearError, lastError } from '../core/errors.js';
-import { openLogin, openNewPassword, openSignup } from './auth.js';
+import { leave, openLogin, openNewPassword, openSignup } from './auth.js';
 import { editClub } from './setup.js';
 import { crestSvg, kitSvg } from '../core/crest.js';
 import { CAP, rollCaps } from '../model/rewards.js';
@@ -39,11 +39,12 @@ register('profile', () => {
     const trophies = k ? k.trophies : [];
     return { title: t('profile.title'), html: lay('c3', pane('', html `<section class="card col grow"><div class="idc">${crestSvg(c, 58)}<div><div class="nm">${c.name}</div><div class="muted small">${[c.short, c.city, c.stadium].filter(Boolean).join(' · ')}</div></div></div>
       <div class="row nowrap" style="margin-top:10px">${kitSvg(c, 46, 10)}<div class="muted small">${k ? html `${t('home.career')}: ${k.stats.won}${t('th.w')} ${k.stats.drawn}${t('th.d')} ${k.stats.lost}${t('th.l')} · ${t('career.season', { n: k.league.season })}<br>` : ''}${t('home.mm')}: ${t('home.mm.played', { n: db.mm.played })}</div></div>
-      <div class="end"><button class="btn ghost wide" id="pEdit">${t('setup.edit')}</button></div></section>`), pane('', html `<section class="card col grow link" data-go="museum" role="button" tabindex="0"><h3>${t('profile.trophies')}<span class="go" aria-hidden="true"></span></h3>
+      <div class="end pacts"><button class="btn ghost wide" id="pEdit">${t('setup.edit')}</button>${CLOUD.user ? html `<button class="btn ghost wide" id="pOut">${t('exit.ok')}</button>` : ''}</div></section>`), pane('', html `<section class="card col grow link" data-go="museum" role="button" tabindex="0"><h3>${t('profile.trophies')}<span class="go" aria-hidden="true"></span></h3>
       ${trophies.length ? html `<div class="shelf">${trophies.slice(-4).map((tr) => html `<div class="trophy">${raw(CUP)}<b>${tr.name}</b><span>${t('career.season', { n: tr.season })}</span></div>`)}</div>` : html `<p class="empty">${t('profile.empty')}</p>`}
       ${k && k.history.length ? html `<p class="muted small end">${t('museum.seasons', { n: k.history.length })}</p>` : ''}</section>`), pane('', card(t('profile.achievements'), html `<p class="empty">${t('sys.soon')}</p>`, 'grow'))),
         after: () => { const e = $('pEdit'); if (e)
-            e.onclick = () => editClub(); } };
+            e.onclick = () => editClub(); const o = $('pOut'); if (o)
+            o.onclick = () => { leave(); }; } };
 });
 // Muze: kupalar, sezon gecmisi ve kariyer toplami (Kulup sekmesindeki eski "Kulup tarihi" ile ayni yer)
 export function museumPanes() {
@@ -94,7 +95,7 @@ register('settings', (c) => {
         body = card('', html `<p class="empty">${t('settings.soon.sound')}</p>`, 'grow');
     else if (sub === 'account')
         body = card('', html `<div class="idc">${store.db.account ? crestSvg(store.db.account.club, 44) : ''}<div><div class="nm">${store.db.account?.club.name || ''}</div><div class="muted small" id="cloudStatus">${CLOUD.statusText()}</div></div></div>
-      <div class="row">${CLOUD.user ? html `<button class="btn sm" id="cloudSync">${t('settings.sync')}</button><button class="btn sm" id="pwChange">${t('auth.changepw')}</button><button class="btn sm ghost" id="cloudOut">${t('settings.signout')}</button>` : CLOUD.state !== 'off' ? html `<button class="btn sm soft" id="accNew">${t('auth.signup')}</button><button class="btn sm" id="accIn">${t('auth.login')}</button>` : ''}<button class="btn sm danger" id="resetAll">${t('settings.reset')}</button></div>`, 'grow');
+      <div class="row">${CLOUD.user ? html `<button class="btn sm" id="cloudSync">${t('settings.sync')}</button><button class="btn sm" id="pwChange">${t('auth.changepw')}</button><button class="btn sm ghost" id="cloudOut">${t('exit.ok')}</button>` : CLOUD.state !== 'off' ? html `<button class="btn sm soft" id="accNew">${t('auth.signup')}</button><button class="btn sm" id="accIn">${t('auth.login')}</button>` : ''}<button class="btn sm danger" id="resetAll">${t('settings.reset')}</button></div>`, 'grow');
     else
         body = card('', html `<p class="muted" style="margin-top:0">${t('settings.version')} ${APP_VERSION}</p><div class="row"><a class="btn sm ghost" href="${CONFIG.demoUrl}">${t('settings.demo')}</a></div>
       <h4>${t('settings.diag')}</h4>${err ? html `<p class="muted small">${fmtDate(err.t)} · ${err.build || ''}</p><pre class="errpre">${'[' + err.where + '] ' + err.msg}</pre><div class="row"><button class="btn sm" id="errClr">${t('settings.diag.clear')}</button></div>` : muted(t('settings.diag.none'))}`, 'grow');
@@ -127,8 +128,7 @@ register('settings', (c) => {
                 cs.onclick = async () => { await CLOUD.push(); toast(t('toast.saved'), 'ok'); };
             const co = $('cloudOut');
             if (co)
-                co.onclick = async () => { if (!(await confirmBox(t('login.switch.confirm'), t('login.switch'))))
-                    return; await CLOUD.signOut(); go('login', {}, false); };
+                co.onclick = () => { leave(); };
             const ra = $('resetAll');
             if (ra)
                 ra.onclick = async () => { if (await confirmBox(t('settings.reset.confirm'), t('settings.reset'), true)) {

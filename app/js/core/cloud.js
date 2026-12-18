@@ -1,9 +1,10 @@
 // Bulut: hesap (e-posta baglantisi, Google/Apple acilinca) ve kayit esitleme (saves tablosu). Yapilandirma yoksa her sey yerelde kalir.
 // Kural: yerel kayit her zaman calisir (Kariyer cevrimdisi); bulut, giris yapilmissa kaydi tasir. Yeni olan kazanir (updatedAt).
 import { CONFIG } from '../config.js';
-import { replace, store, onSave } from './store.js';
+import { replace, store, onSave, wipe } from './store.js';
 import { toast } from './ui.js';
 import { t, fmtTime } from './i18n.js';
+const OWNER_KEY = 'fm.owner'; // bu cihazdaki kayit hangi hesabin
 export const CLOUD = {
     sb: null, user: null, state: 'off', recovery: false, lastPush: 0, lastErr: '', _timer: 0, onChange: null,
     cfg() {
@@ -46,8 +47,10 @@ export const CLOUD = {
             else
                 this.changed(); }); // giriste once bulut kaydi cekilir, sonra oyuna alinir (kayitli kulubu olan kurulum ekranini gormesin)
             this.state = 'ready';
-            if (this.user)
+            if (this.user) {
+                this.claim();
                 await this.pull();
+            }
         }
         catch (e) {
             console.error('bulut', e);
@@ -57,6 +60,23 @@ export const CLOUD = {
     },
     changed() { if (this.onChange)
         this.onChange(); },
+    // Yerel kayit baska bir hesabinsa o hesabin kaydi yeni hesaba tasinmaz: cihazdaki kayit silinir, giren hesabin buluttaki kaydi gelir.
+    // (Sahip bilgisi olmayan eski kurulumda yerel kayit, girili hesabin sayilir.)
+    claim() {
+        if (!this.user)
+            return;
+        let own = null;
+        try {
+            own = localStorage.getItem(OWNER_KEY);
+        }
+        catch (e) { }
+        if (own && own !== this.user.id && store.db.account)
+            wipe();
+        try {
+            localStorage.setItem(OWNER_KEY, this.user.id);
+        }
+        catch (e) { }
+    },
     label() { if (!this.user)
         return '-'; const p = this.user.app_metadata?.provider || 'email'; return `${this.user.email || String(this.user.id).slice(0, 8)} · ${p === 'email' ? 'e-posta' : p}`; },
     async signInOAuth(provider) { if (!this.sb)
@@ -101,8 +121,11 @@ export const CLOUD = {
     async setPassword(password) { if (!this.sb || !this.user)
         return t('cloud.error'); const { error } = await this.sb.auth.updateUser({ password }); return error ? this.errText(error) : null; },
     async signOut() { if (!this.sb)
-        return; await this.sb.auth.signOut(); this.user = null; toast(t('cloud.signedout')); this.changed(); },
-    async afterSignIn() { const r = await this.pull(); if (!r)
+        return; clearTimeout(this._timer); await this.sb.auth.signOut(); this.user = null; try {
+        localStorage.removeItem(OWNER_KEY);
+    }
+    catch (e) { } toast(t('cloud.signedout')); this.changed(); },
+    async afterSignIn() { this.claim(); const r = await this.pull(); if (!r)
         await this.push(); toast(t('cloud.linked', { u: this.label() }), 'ok'); },
     // bulut kaydi yereldekinden yeniyse (ya da yerel hesap yoksa) bulut kazanir
     async pull() {
@@ -128,19 +151,27 @@ export const CLOUD = {
     },
     schedulePush() { if (!this.sb || !this.user)
         return; clearTimeout(this._timer); this._timer = setTimeout(() => this.push(), 1500); },
+    // donus: kayit buluta yazildi mi (cikis oncesi son kaydin gittiginden emin olmak icin)
     async push() {
         if (!this.sb || !this.user)
-            return;
-        const { error } = await this.sb.from('saves').upsert({ profile: this.user.id, data: store.db, updated_at: new Date(store.db.updatedAt || Date.now()).toISOString() });
+            return false;
+        let error = null;
+        try {
+            error = (await this.sb.from('saves').upsert({ profile: this.user.id, data: store.db, updated_at: new Date(store.db.updatedAt || Date.now()).toISOString() })).error;
+        }
+        catch (e) {
+            error = e || { message: 'network' };
+        }
         if (error) {
             console.error('push', error);
-            this.lastErr = error.message;
+            this.lastErr = error.message || String(error);
         }
         else {
             this.lastPush = Date.now();
             this.lastErr = '';
         }
         this.changed();
+        return !error;
     },
     statusText() {
         if (this.state === 'off')

@@ -17,7 +17,7 @@ import './screens/career.js';
 import './screens/team.js';
 import './screens/match.js';
 import { applySettings } from './screens/side.js';
-import { enter, needAuth, openNewPassword } from './screens/auth.js';
+import { enter, leave, needAuth, openNewPassword } from './screens/auth.js';
 
 function init() {
   load();
@@ -40,6 +40,7 @@ function init() {
   $('aHome')!.onclick = () => { if (store.db.account) home(); else go('login', {}, false); };
   $('aSettings')!.onclick = () => { if (R.screen !== 'settings') go('settings'); };
   $('aProfile')!.onclick = () => { if (R.screen !== 'profile') go('profile'); };
+  $('aExit')!.onclick = () => { leave(); };
   // bilgi dugmesi: aciklama metni ekranda durmaz, dokununca pencerede acilir
   document.addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('.info[data-info]'); if (!b) return; e.preventDefault(); e.stopPropagation(); infoBox(b.dataset.title || '', b.dataset.info || ''); }, true);
   // cevrimdisi gostergesi
@@ -48,7 +49,7 @@ function init() {
   CLOUD.onChange = () => {
     if (CLOUD.recovery && CLOUD.user) { CLOUD.recovery = false; openNewPassword(); } // sifre sifirlama baglantisiyla gelindi
     if (R.screen === 'login') { if (CLOUD.user && CLOUD.state === 'ready') { const m = $('modal')!; if (!m.hidden && m.querySelector('.auth') && !m.querySelector('#aPw2')) { m.hidden = true; m.innerHTML = ''; } enter(); } else render(); }
-    else if (R.screen === 'settings') render();
+    else if (R.screen === 'settings' || R.screen === 'profile') render();
     else if (CLOUD.state === 'ready' && !CLOUD.user && needAuth() && !sim.isOn()) go('login', {}); // oturum dusmus: giris ekranina
   };
   CLOUD.init();

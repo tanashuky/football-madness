@@ -1,27 +1,25 @@
 // Mac Modu (guc seviyesiyle takim secimi), mac odasi (tum modlarda ortak) ve mac raporu.
-import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, NAMES_A, NAMES_B, type Doctrine, type Formation, type TeamIn } from '../engine.js';
+import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, FORM_POS, NAMES_B, type Doctrine, type Formation, type TeamIn } from '../engine.js';
 import { $, html, raw, type Raw } from '../core/html.js';
 import { t, money } from '../core/i18n.js';
 import { go, home, register, render } from '../core/router.js';
 import { store, save } from '../core/store.js';
 import { bindSeg, card, lay, pane, segc, stars, stepper, tag, toast } from '../core/ui.js';
 import { crestSvg, type Badge } from '../core/crest.js';
-import { DIFFS, MM_ORDER, botTeamIn, mmStrength, mmTeamIn, tplById } from '../model/templates.js';
+import { DIFFS, MM_ORDER, botTeamIn, mmRoster, mmStrength, mmTeamIn, mmUserTeamIn, tplById } from '../model/templates.js';
 import { botLeagueTeamIn } from '../model/bots.js';
 import { applyMyResult, form } from '../model/career.js';
 import { MATCH_MIN, matchLineup, unavailable } from '../model/manage.js';
 import { applyCupResult } from '../model/cup.js';
-import { avgGG, ensureLineup, userTeamIn } from '../model/club.js';
+import { avgGG, ensureLineup, reslot, userTeamIn } from '../model/club.js';
 import { track } from '../model/missions.js';
 import type { Report } from '../model/report.js';
 import { badgeOf, careerTabs, onCareerTab } from './career.js';
 import { loadReplay, startMatchFlow, verifyLast, watchLastReplay, type RoomCtx } from './play.js';
+import { mmLast, mmSave, mmSetup } from './teamsrc.js';
 
 // ---- Mac Modu: sen ve rakip yan yana; oklarla takim degisir; sagda zorluk ve sure; "Devam" sag altta ----
 const MINUTES = [6, 10, 15];
-const MM_KEY = 'fm.mm.pick';
-function mmLast(): any { try { return JSON.parse(localStorage.getItem(MM_KEY) || '{}') || {}; } catch (e) { return {}; } }
-function mmSave(o: any) { try { localStorage.setItem(MM_KEY, JSON.stringify({ ...mmLast(), ...o })); } catch (e) {} }
 register('mm', (c) => {
   const last = mmLast(); const ok = (id: any) => (MM_ORDER.includes(id) ? id : null);
   let mine: string = ok(c.mine) || ok(last.mine) || 'kartal'; let opp: string = ok(c.opp) || ok(last.opp) || 'liman';
@@ -55,10 +53,10 @@ register('mm', (c) => {
     } };
 });
 
-// Mac Modu'nda kullanicinin taktigi takima bagli degildir: dizilis ve oyun anlayisi mac odasinda secilir (son secim hatirlanir)
-function mmTactic(): { f: Formation; d: Doctrine } { const l = mmLast(); return { f: (FORMATION_LIST as readonly string[]).includes(l.f) ? l.f : '4-3-3', d: (DOCTRINE_LIST as readonly string[]).includes(l.d) ? l.d : 'balanced' }; }
+// Mac Modu'nda kullanicinin taktigi takima bagli degildir: kurulum kayitta durur (mmSetup). Mac odasinda dizilis ve oyun anlayisi
+// hizlica secilir; "Kadro" ve "Detayli taktik" kariyerdeki ekranlari ayni kurulum uzerinde acar (ilk 11, talimatlar, gorevler, kurallar, rotasyon).
 function roomTeams(c: RoomCtx): { me: TeamIn; opp: TeamIn } {
-  if (c.kind === 'mm') { const tc = mmTactic(); return { me: mmTeamIn(c.mine!, { formation: tc.f, doctrine: tc.d, names: NAMES_A, user: true }), opp: mmTeamIn(c.tpl!, { diff: c.diff, names: NAMES_B }) }; }
+  if (c.kind === 'mm') return { me: mmUserTeamIn(c.mine!, mmSetup()), opp: mmTeamIn(c.tpl!, { diff: c.diff, names: NAMES_B }) };
   const k = store.db.career!; const club = store.db.account!.club;
   if (ensureLineup(k.roster, k.team)) save(); // kayitli dizilis her zaman gecerli olsun (yorgunluk, sakatlik ve ceza buna gore islenir)
   const tt = { ...k.team, lineup: matchLineup(k, !!c.cup) }; const out = (p: any) => unavailable(p, !!c.cup);
@@ -74,19 +72,27 @@ register('room', (c: RoomCtx) => {
   const label = mm ? t('mm.title') : c.cup && k && k.cup ? `${t('cup.title.short')} · ${t('cup.r.' + k.cup.round)}` : t('career.week', { n: c.week! }); // ust serit dar: kupanin tam adi sagdaki kartta ve raporda yazar
   const a = home_ ? [meB, me.name] as const : [oppB, opp.name] as const, b = home_ ? [oppB, opp.name] as const : [meB, me.name] as const;
   const xi = html`<div class="tags">${me.players.map((p) => tag(html`${p.num} ${p.name} <b>${p.gg}</b>`))}</div>`;
+  const instr = (['press', 'line', 'tempo'] as const).map((kk) => t('instr.' + kk).split('|')[(tac as any)[kk] + 1]).join(' · ');
+  const mtt = mm ? mmSetup() : null; // ozel ayar ozeti: tahtada yapilan ayarlar mac odasinda bir satirda gorunur
+  const custom = mtt ? [Object.keys(mtt.duties || {}).length ? t('room.custom.duties', { n: Object.keys(mtt.duties).length }) : '', t('room.custom.rules', { n: (mtt.rules || []).length }), (mtt.rotations || []).length ? t('room.custom.rot', { n: mtt.rotations!.length }) : '', mtt.shapeDef || mtt.shapeAtt ? t('room.custom.shape') : ''].filter(Boolean).join(' · ') : '';
   const mid = mm ? card(t('room.tactic'), html`<div class="grid2"><label class="f">${t('tactics.formation.short')}<select id="mmF">${FORMATION_LIST.map((f) => html`<option ${f === me.formation ? raw('selected') : ''}>${f}</option>`)}</select></label>
-        <label class="f">${t('tactics.doctrine.short')}<select id="mmD">${DOCTRINE_LIST.map((d) => html`<option value="${d}" ${d === tac.doctrine ? raw('selected') : ''}>${DOCTRINES[d].label}</option>`)}</select></label></div><p class="muted small" style="margin:10px 0 4px">${t('squad.xi')}</p>${xi}`, 'grow')
-    : card(t('squad.xi'), html`${xi}<p class="muted small">${me.formation} · ${DOCTRINES[tac.doctrine!].label} · ${(['press', 'line', 'tempo'] as const).map((kk) => t('instr.' + kk).split('|')[(tac as any)[kk] + 1]).join(' · ')}</p>
+        <label class="f">${t('tactics.doctrine.short')}<select id="mmD">${DOCTRINE_LIST.map((d) => html`<option value="${d}" ${d === tac.doctrine ? raw('selected') : ''}>${DOCTRINES[d].label}</option>`)}</select></label></div>
+        <p class="muted small" style="margin:8px 0 0">${instr}${custom ? ' · ' + custom : ''}</p><p class="muted small" style="margin:10px 0 4px">${t('squad.xi')}</p>${xi}`, 'grow')
+    : card(t('squad.xi'), html`${xi}<p class="muted small">${me.formation} · ${DOCTRINES[tac.doctrine!].label} · ${instr}</p>
         <div class="row"><button class="btn sm" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('team.squad')}</button><button class="btn sm" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('team.tactics')}</button></div>`, 'grow');
   return { title: html`${t('room.title')}<span class="fx"><em>${label}</em>${crestSvg(a[0], 18)}${a[1]} – ${b[1]}${crestSvg(b[0], 18)}</span>`, tabs: c.kind === 'career' ? careerTabs('match') : undefined, onTab: onCareerTab,
     html: html`<div class="lay room">${pane('', card(t('room.opp'), html`<div class="idc">${crestSvg(oppB, 40)}<div><div class="nm" style="font-size:1.25em">${opp.name}</div>${mm ? stars(mmStrength(c.tpl!).stars) : ''}</div></div>
         <div style="margin-top:8px">${dr(t('squad.gg'), String(avgGG(opp)))}${dr(t('tactics.formation.short'), opp.formation)}${dr(t('tactics.doctrine.short'), DOCTRINES[opp.tactic.doctrine!].label)}${dr(t('mm.diff'), t('diff.' + c.diff))}${c.kind === 'career' && k && !c.cup ? dr(t('career.form'), form(k.league, c.oppIdx!).map((x) => (x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'))).join(' ') || '–') : ''}</div>`, 'grow', c.cup ? t('cup.knockout') : ''))}
-      ${pane(c.kind === 'career' ? 'fix' : '', mid, c.kind === 'career' ? html`<div class="pfoot"><button class="btn" id="rSim">${t('room.instant')}</button></div>` : '')}
+      ${pane('fix', mid, c.kind === 'career' ? html`<div class="pfoot"><button class="btn" id="rSim">${t('room.instant')}</button></div>`
+        : html`<div class="pfoot"><button class="btn" id="rSquad" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('team.squad')}</button><button class="btn" id="rTactics" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('room.tactics.full')}</button></div>`)}
       ${pane('', card(t('mm.mode'), html`${segc('', 'mode', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode)}<div style="height:10px"></div>${segc(t('room.camera'), 'cam', [['full', t('cam.full')], ['length', t('cam.tall')], ['near', t('cam.near')]], s.cam)}`, 'grow', t('room.mode.team') + ' ' + t('room.mode.sim')))}</div>`,
     foot: html`<button class="btn prim" id="rStart">${t('room.ready')}</button>`, after: (root) => {
       bindSeg(root, (kk, v) => { if (kk === 'mode') store.db.settings.mode = v as any; else if (kk === 'cam') store.db.settings.cam = v as any; save(); });
       const mf = $('mmF') as HTMLSelectElement | null, md = $('mmD') as HTMLSelectElement | null;
-      if (mf) mf.onchange = () => { mmSave({ f: mf.value }); render(); }; if (md) md.onchange = () => { mmSave({ d: md.value }); render(); };
+      // hizli secim (Kolay seviyeyle ayni kural): dizilis degisince ilk 11 yeni mevkilere dagitilir ve ozel sekiller sifirlanir;
+      // oyun anlayisi degisince talimatlar o anlayisin hazir ayarina doner. Gorevler, durum kurallari ve rotasyon kalir.
+      if (mf && mtt) mf.onchange = () => { const nf = mf.value as Formation; if (nf !== mtt.formation) { if (Array.isArray(mtt.lineup)) mtt.lineup = reslot(mmRoster(c.mine!), mtt.lineup, FORM_POS[nf]); mtt.formation = nf; delete mtt.formationAtt; delete mtt.shapeDef; delete mtt.shapeAtt; save(); } render(); };
+      if (md && mtt) md.onchange = () => { const nd = md.value as Doctrine; if (nd !== mtt.doctrine) { mtt.doctrine = nd; mtt.tactic = { ...(DOCTRINES[nd].tactic as any) }; delete mtt.shapeAtt; save(); } render(); };
       $('rStart')!.onclick = () => startMatchFlow(c, me, opp, home_, false);
       const sb = $('rSim'); if (sb) sb.onclick = () => startMatchFlow(c, me, opp, home_, true);
       // IFAB Kural 3: sahaya 7 oyuncu cikaramayan takim maca cikamaz -> hukmen 0-3

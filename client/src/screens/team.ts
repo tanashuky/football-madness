@@ -8,41 +8,45 @@ import { store, save } from '../core/store.js';
 import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn, type AppPlayer } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
+import { mmLast, mmSave, teamSrc } from './teamsrc.js';
 import { coachWage, overpaid, trainCap } from '../model/manage.js';
 
 const posName = (p: string) => t('pos.' + p);
 register('squad', (c) => {
-  const k = store.db.career; if (!k) { go('home', {}, false); return { html: '' }; }
-  const club = store.db.account!.club; const tt = k.team; const team = userTeamIn(club, k.roster, tt);
+  const S = teamSrc(c); if (!S) { go('home', {}, false); return { html: '' }; }
+  const { club, roster, tt } = S; const mm = !!S.mm; const team = userTeamIn(club, roster, tt); // Mac Modu'nda maas, antrenor, sakatlik, forma numarasi yok: yalniz ilk 11 secilir
   const sel: string | null = c.sel ?? null;
-  const injOf = (id: string) => k.roster.find((p) => p.id === id)?.inj || 0;
-  const rp = (id: string) => k.roster.find((p) => p.id === id)!;
+  const injOf = (id: string) => roster.find((p) => p.id === id)?.inj || 0;
+  const rp = (id: string) => roster.find((p) => p.id === id)!;
   const all = [...team.players.map((p, i) => ({ ...(p as AppPlayer), xi: true, slot: i })), ...(team.bench as AppPlayer[]).map((p) => ({ ...p, xi: false, slot: -1 }))];
   const p = sel !== null ? all.find((q) => q.id === sel) : null;
   const row = (q: typeof all[number]) => html`<button class="li ${q.id === sel ? 'sel' : ''}" data-go="squad" data-push="0" data-ctx='${JSON.stringify(c.swap ? { ...c, target: q.id } : { sel: q.id })}'><div class="num">${q.num}</div><div><div class="nm">${q.name}</div><div class="sub">${q.xi ? posName(q.pos) : posName(q.natPos)} · ${q.age}${(q.traits || []).map((tr) => ` · ${tr}`).join('')}${injOf(q.id) ? html` ${tag('✚ ' + t('inj.matches', { n: injOf(q.id) }), 'r')}` : ''}${rp(q.id).reg === false ? html` ${tag(t('reg.nocup'), 'o')}` : ''}${rp(q.id).susp ? html` ${tag('🟥 ' + t('ban.matches', { n: rp(q.id).susp! }), 'r')}` : ''}${rp(q.id).suspCup ? html` ${tag('🟥 ' + t('ban.cup', { n: rp(q.id).suspCup! }), 'r')}` : ''}${q.xi && q.natPos !== q.pos ? html` ${tag(posName(q.natPos), 'o')}` : ''}</div></div><div class="gg">${q.gg}</div></button>`;
   const cardHtml: Raw = p ? card(html`${p.num} ${p.name} <small>${posName(p.natPos)}${p.xi ? ` · ${posName(p.pos)}` : ' · ' + t('squad.bench')}</small>`, html`
-        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
-        <label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html`<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>
+        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${mm ? '' : html`${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}`}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
+        ${mm ? '' : html`<label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html`<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>`}
         ${c.swap ? html`<div class="row"><span class="muted">${t('squad.swap')}</span><button class="btn sm ghost" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id })}'>${t('btn.cancel')}</button></div>`
-        : html`<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>
+        : html`${mm ? '' : html`<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>`}
         <div class="end pfoot" style="padding-top:10px"><button class="btn ghost" id="sqReset">${t('squad.reset.short')}</button><button class="btn soft" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id, swap: p.id })}'>${t('squad.swapBtn')}</button></div>`}`, 'col grow')
     : card(t('squad.card'), html`<p class="empty">${t('squad.pick')}</p>`, 'grow');
-  return { title: t('team.squad'), tabs: careerTabs('team'), onTab: onCareerTab, html: lay('squad',
+  return { title: t('team.squad'), tabs: mm ? undefined : careerTabs('team'), onTab: onCareerTab, html: lay('squad',
       pane('', card(html`${t('squad.xi')} <small>${tt.formation}</small>`, html`<div class="list">${all.filter((q) => q.xi).map(row)}</div><h3 style="margin-top:12px">${t('squad.bench')}</h3><div class="list">${all.filter((q) => !q.xi).map(row)}</div>`, '', c.swap ? '' : t('squad.hint', { f: tt.formation }))),
       pane('', cardHtml)),
     after: () => {
       if (c.swap && c.target && c.target !== c.swap) { const lu = tt.lineup!; const bringIn = lu.includes(c.swap) && !lu.includes(c.target) ? c.target : lu.includes(c.target) && !lu.includes(c.swap) ? c.swap : null; if (bringIn && injOf(bringIn)) { toast(t('inj.cant'), 'err'); go('squad', { sel: c.swap }, false); return; } swapPlayers(tt, c.swap, c.target); save(); toast(t('squad.updated'), 'ok'); go('squad', { sel: c.target }, false); return; }
       const cs = $('sqCoach') as HTMLSelectElement | null; if (cs) cs.onchange = () => { rp(sel!).coach = +cs.value; save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); };
       const r = $('sqReset'); if (r) r.onclick = () => { delete tt.lineup; save(); go('squad', {}, false); };
-      const nb = $('sqNumOk'); if (nb) nb.onclick = () => { const res = setShirtNumber(k.roster, sel!, +($('sqNum') as HTMLInputElement).value); if (res.err === 'range') toast(t('squad.number.err.range'), 'err'); else if (res.err === 'taken') toast(t('squad.number.err.taken', { n: res.taken!.num, name: res.taken!.name }), 'err'); else { save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); } };
+      const nb = $('sqNumOk'); if (nb) nb.onclick = () => { const res = setShirtNumber(roster, sel!, +($('sqNum') as HTMLInputElement).value); if (res.err === 'range') toast(t('squad.number.err.range'), 'err'); else if (res.err === 'taken') toast(t('squad.number.err.taken', { n: res.taken!.num, name: res.taken!.name }), 'err'); else { save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); } };
     } };
 });
 
 const INSTR: (keyof TacticIn)[] = ['press', 'line', 'tempo', 'style', 'width', 'compact', 'fb', 'cm', 'runs'];
 const DUTY_KEYS = ['runs', 'press', 'pass', 'mark', 'overlap'] as const;
+const LEVELS = ['easy', 'mid', 'deep'];
 register('tactics', (c) => {
-  const k = store.db.career; if (!k) { go('home', {}, false); return { html: '' }; }
-  const club = store.db.account!.club; const tt = k.team; const level: 'easy' | 'mid' | 'deep' = c.level || 'easy'; const team = userTeamIn(club, k.roster, tt);
+  const S = teamSrc(c); if (!S) { go('home', {}, false); return { html: '' }; }
+  const { club, roster, tt } = S; const mm = !!S.mm;
+  // Mac Modu'nda dizilis ve oyun anlayisi mac odasinda da secilir; tahta burada son kullanilan seviyede (ilk seferde Orta) acilir
+  const level: 'easy' | 'mid' | 'deep' = c.level || (mm ? (LEVELS.includes(mmLast().lv) ? mmLast().lv : 'mid') : 'easy'); const team = userTeamIn(club, roster, tt);
   const show: 'def' | 'att' = c.shape || 'def'; const sh = userShapes(tt); const shape = show === 'def' ? sh.def : sh.att;
   const rotMode = level === 'deep' && !!c.rot; const curRot: string[] = (c.rot && c.rot.cur) || [];
   const idOf = (i: number) => tt.lineup![i], idxOf = (id: string) => tt.lineup!.indexOf(id);
@@ -82,12 +86,12 @@ register('tactics', (c) => {
     right = html`${tabs}${panel}`;
   }
   const lv = (id: string, key: string) => ({ id, label: t(key), on: level === id });
-  return { title: t('tactics.title'), tabs: careerTabs('team'), onTab: onCareerTab, subs: [lv('easy', 'tactics.level.easy'), lv('mid', 'tactics.level.mid'), lv('deep', 'tactics.level.deep')], onSub: (id) => go('tactics', { from: c.from, shape: c.shape, level: id }, false), foot,
+  return { title: t('tactics.title'), tabs: mm ? undefined : careerTabs('team'), onTab: onCareerTab, subs: [lv('easy', 'tactics.level.easy'), lv('mid', 'tactics.level.mid'), lv('deep', 'tactics.level.deep')], onSub: (id) => { if (mm) mmSave({ lv: id }); go('tactics', { from: c.from, shape: c.shape, level: id }, false); }, foot,
     html: lay('tac', pane('p-pitch', pitchCard), pane('', right)),
     after: (root) => {
       $('shp')!.onclick = (e) => { const b = (e.target as HTMLElement).closest('button'); if (b) go('tactics', { ...c, shape: b.dataset.s }, false); };
       const rs = $('shReset'); if (rs) rs.onclick = () => { if (show === 'def') delete tt.shapeDef; else delete tt.shapeAtt; save(); go('tactics', { ...c }, false); };
-      const lb = $('shLoadBtn'); if (lb) lb.onclick = () => { const f = ($('shLoad') as HTMLSelectElement).value as Formation; if (show === 'def') { if (f !== tt.formation && Array.isArray(tt.lineup)) tt.lineup = reslot(k.roster, tt.lineup, FORM_POS[f]); tt.formation = f; delete tt.shapeDef; } else { tt.formationAtt = f; delete tt.shapeAtt; } save(); toast(f, 'ok'); go('tactics', { ...c }, false); };
+      const lb = $('shLoadBtn'); if (lb) lb.onclick = () => { const f = ($('shLoad') as HTMLSelectElement).value as Formation; if (show === 'def') { if (f !== tt.formation && Array.isArray(tt.lineup)) tt.lineup = reslot(roster, tt.lineup, FORM_POS[f]); tt.formation = f; delete tt.shapeDef; } else { tt.formationAtt = f; delete tt.shapeAtt; } save(); toast(f, 'ok'); go('tactics', { ...c }, false); };
       if (level !== 'deep') bindSeg(root, () => {});
       if (level === 'deep') {
         const dt = $('dtabs'); if (dt) dt.onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) go('tactics', { ...c, dtab: b.dataset.t }, false); };
@@ -131,7 +135,7 @@ register('tactics', (c) => {
       const sv = $('tSave'); if (sv) sv.onclick = () => {
         const nf = ($('tForm') as HTMLSelectElement).value as Formation, nfa = ($('tFormAtt') as HTMLSelectElement).value as Formation, nd = ($('tDoc') as HTMLSelectElement).value as Doctrine;
         const docChanged = nd !== tt.doctrine;
-        if (nf !== tt.formation) { delete tt.shapeDef; if (Array.isArray(tt.lineup)) tt.lineup = reslot(k.roster, tt.lineup, FORM_POS[nf]); } if (nfa !== (tt.formationAtt || tt.formation) || docChanged) delete tt.shapeAtt;
+        if (nf !== tt.formation) { delete tt.shapeDef; if (Array.isArray(tt.lineup)) tt.lineup = reslot(roster, tt.lineup, FORM_POS[nf]); } if (nfa !== (tt.formationAtt || tt.formation) || docChanged) delete tt.shapeAtt;
         tt.formation = nf; tt.formationAtt = nfa; tt.doctrine = nd;
         if (level === 'easy') tt.tactic = { ...(DOCTRINES[nd].tactic as any), compact: +(segVal(root, 'compact') || 1) };
         else { if (docChanged) tt.tactic = { ...(DOCTRINES[nd].tactic as any) }; for (const kk of [...INSTR, 'trap']) { const v = segVal(root, kk as string); if (v !== '') (tt.tactic as any)[kk] = +v; } }

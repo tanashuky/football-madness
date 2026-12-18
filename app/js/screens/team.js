@@ -4,35 +4,36 @@ import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, FORM_POS, RULE_TEMPLATES, RUL
 import { $, html, raw } from '../core/html.js';
 import { t, money, opts as iopts } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
-import { store, save } from '../core/store.js';
+import { save } from '../core/store.js';
 import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
+import { mmLast, mmSave, teamSrc } from './teamsrc.js';
 import { coachWage, overpaid, trainCap } from '../model/manage.js';
 const posName = (p) => t('pos.' + p);
 register('squad', (c) => {
-    const k = store.db.career;
-    if (!k) {
+    const S = teamSrc(c);
+    if (!S) {
         go('home', {}, false);
         return { html: '' };
     }
-    const club = store.db.account.club;
-    const tt = k.team;
-    const team = userTeamIn(club, k.roster, tt);
+    const { club, roster, tt } = S;
+    const mm = !!S.mm;
+    const team = userTeamIn(club, roster, tt); // Mac Modu'nda maas, antrenor, sakatlik, forma numarasi yok: yalniz ilk 11 secilir
     const sel = c.sel ?? null;
-    const injOf = (id) => k.roster.find((p) => p.id === id)?.inj || 0;
-    const rp = (id) => k.roster.find((p) => p.id === id);
+    const injOf = (id) => roster.find((p) => p.id === id)?.inj || 0;
+    const rp = (id) => roster.find((p) => p.id === id);
     const all = [...team.players.map((p, i) => ({ ...p, xi: true, slot: i })), ...team.bench.map((p) => ({ ...p, xi: false, slot: -1 }))];
     const p = sel !== null ? all.find((q) => q.id === sel) : null;
     const row = (q) => html `<button class="li ${q.id === sel ? 'sel' : ''}" data-go="squad" data-push="0" data-ctx='${JSON.stringify(c.swap ? { ...c, target: q.id } : { sel: q.id })}'><div class="num">${q.num}</div><div><div class="nm">${q.name}</div><div class="sub">${q.xi ? posName(q.pos) : posName(q.natPos)} · ${q.age}${(q.traits || []).map((tr) => ` · ${tr}`).join('')}${injOf(q.id) ? html ` ${tag('✚ ' + t('inj.matches', { n: injOf(q.id) }), 'r')}` : ''}${rp(q.id).reg === false ? html ` ${tag(t('reg.nocup'), 'o')}` : ''}${rp(q.id).susp ? html ` ${tag('🟥 ' + t('ban.matches', { n: rp(q.id).susp }), 'r')}` : ''}${rp(q.id).suspCup ? html ` ${tag('🟥 ' + t('ban.cup', { n: rp(q.id).suspCup }), 'r')}` : ''}${q.xi && q.natPos !== q.pos ? html ` ${tag(posName(q.natPos), 'o')}` : ''}</div></div><div class="gg">${q.gg}</div></button>`;
     const cardHtml = p ? card(html `${p.num} ${p.name} <small>${posName(p.natPos)}${p.xi ? ` · ${posName(p.pos)}` : ' · ' + t('squad.bench')}</small>`, html `
-        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
-        <label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>
+        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${mm ? '' : html `${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}`}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
+        ${mm ? '' : html `<label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>`}
         ${c.swap ? html `<div class="row"><span class="muted">${t('squad.swap')}</span><button class="btn sm ghost" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id })}'>${t('btn.cancel')}</button></div>`
-        : html `<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>
+        : html `${mm ? '' : html `<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>`}
         <div class="end pfoot" style="padding-top:10px"><button class="btn ghost" id="sqReset">${t('squad.reset.short')}</button><button class="btn soft" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id, swap: p.id })}'>${t('squad.swapBtn')}</button></div>`}`, 'col grow')
         : card(t('squad.card'), html `<p class="empty">${t('squad.pick')}</p>`, 'grow');
-    return { title: t('team.squad'), tabs: careerTabs('team'), onTab: onCareerTab, html: lay('squad', pane('', card(html `${t('squad.xi')} <small>${tt.formation}</small>`, html `<div class="list">${all.filter((q) => q.xi).map(row)}</div><h3 style="margin-top:12px">${t('squad.bench')}</h3><div class="list">${all.filter((q) => !q.xi).map(row)}</div>`, '', c.swap ? '' : t('squad.hint', { f: tt.formation }))), pane('', cardHtml)),
+    return { title: t('team.squad'), tabs: mm ? undefined : careerTabs('team'), onTab: onCareerTab, html: lay('squad', pane('', card(html `${t('squad.xi')} <small>${tt.formation}</small>`, html `<div class="list">${all.filter((q) => q.xi).map(row)}</div><h3 style="margin-top:12px">${t('squad.bench')}</h3><div class="list">${all.filter((q) => !q.xi).map(row)}</div>`, '', c.swap ? '' : t('squad.hint', { f: tt.formation }))), pane('', cardHtml)),
         after: () => {
             if (c.swap && c.target && c.target !== c.swap) {
                 const lu = tt.lineup;
@@ -56,7 +57,7 @@ register('squad', (c) => {
                 r.onclick = () => { delete tt.lineup; save(); go('squad', {}, false); };
             const nb = $('sqNumOk');
             if (nb)
-                nb.onclick = () => { const res = setShirtNumber(k.roster, sel, +$('sqNum').value); if (res.err === 'range')
+                nb.onclick = () => { const res = setShirtNumber(roster, sel, +$('sqNum').value); if (res.err === 'range')
                     toast(t('squad.number.err.range'), 'err');
                 else if (res.err === 'taken')
                     toast(t('squad.number.err.taken', { n: res.taken.num, name: res.taken.name }), 'err');
@@ -69,16 +70,18 @@ register('squad', (c) => {
 });
 const INSTR = ['press', 'line', 'tempo', 'style', 'width', 'compact', 'fb', 'cm', 'runs'];
 const DUTY_KEYS = ['runs', 'press', 'pass', 'mark', 'overlap'];
+const LEVELS = ['easy', 'mid', 'deep'];
 register('tactics', (c) => {
-    const k = store.db.career;
-    if (!k) {
+    const S = teamSrc(c);
+    if (!S) {
         go('home', {}, false);
         return { html: '' };
     }
-    const club = store.db.account.club;
-    const tt = k.team;
-    const level = c.level || 'easy';
-    const team = userTeamIn(club, k.roster, tt);
+    const { club, roster, tt } = S;
+    const mm = !!S.mm;
+    // Mac Modu'nda dizilis ve oyun anlayisi mac odasinda da secilir; tahta burada son kullanilan seviyede (ilk seferde Orta) acilir
+    const level = c.level || (mm ? (LEVELS.includes(mmLast().lv) ? mmLast().lv : 'mid') : 'easy');
+    const team = userTeamIn(club, roster, tt);
     const show = c.shape || 'def';
     const sh = userShapes(tt);
     const shape = show === 'def' ? sh.def : sh.att;
@@ -137,7 +140,8 @@ register('tactics', (c) => {
         right = html `${tabs}${panel}`;
     }
     const lv = (id, key) => ({ id, label: t(key), on: level === id });
-    return { title: t('tactics.title'), tabs: careerTabs('team'), onTab: onCareerTab, subs: [lv('easy', 'tactics.level.easy'), lv('mid', 'tactics.level.mid'), lv('deep', 'tactics.level.deep')], onSub: (id) => go('tactics', { from: c.from, shape: c.shape, level: id }, false), foot,
+    return { title: t('tactics.title'), tabs: mm ? undefined : careerTabs('team'), onTab: onCareerTab, subs: [lv('easy', 'tactics.level.easy'), lv('mid', 'tactics.level.mid'), lv('deep', 'tactics.level.deep')], onSub: (id) => { if (mm)
+            mmSave({ lv: id }); go('tactics', { from: c.from, shape: c.shape, level: id }, false); }, foot,
         html: lay('tac', pane('p-pitch', pitchCard), pane('', right)),
         after: (root) => {
             $('shp').onclick = (e) => { const b = e.target.closest('button'); if (b)
@@ -152,7 +156,7 @@ register('tactics', (c) => {
             if (lb)
                 lb.onclick = () => { const f = $('shLoad').value; if (show === 'def') {
                     if (f !== tt.formation && Array.isArray(tt.lineup))
-                        tt.lineup = reslot(k.roster, tt.lineup, FORM_POS[f]);
+                        tt.lineup = reslot(roster, tt.lineup, FORM_POS[f]);
                     tt.formation = f;
                     delete tt.shapeDef;
                 }
@@ -288,7 +292,7 @@ register('tactics', (c) => {
                     if (nf !== tt.formation) {
                         delete tt.shapeDef;
                         if (Array.isArray(tt.lineup))
-                            tt.lineup = reslot(k.roster, tt.lineup, FORM_POS[nf]);
+                            tt.lineup = reslot(roster, tt.lineup, FORM_POS[nf]);
                     }
                     if (nfa !== (tt.formationAtt || tt.formation) || docChanged)
                         delete tt.shapeAtt;

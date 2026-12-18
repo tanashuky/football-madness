@@ -1,12 +1,13 @@
 // Bulut: hesap (e-posta baglantisi, Google/Apple acilinca) ve kayit esitleme (saves tablosu). Yapilandirma yoksa her sey yerelde kalir.
 // Kural: yerel kayit her zaman calisir (Kariyer cevrimdisi); bulut, giris yapilmissa kaydi tasir. Yeni olan kazanir (updatedAt).
 import { CONFIG } from '../config.js';
-import { replace, store, onSave } from './store.js';
+import { replace, store, onSave, wipe } from './store.js';
 import { toast } from './ui.js';
 import { t, fmtTime } from './i18n.js';
 import type { SaveV1 } from '../model/types.js';
 
 type State = 'off' | 'loading' | 'ready' | 'error';
+const OWNER_KEY = 'fm.owner'; // bu cihazdaki kayit hangi hesabin
 export const CLOUD = {
   sb: null as any, user: null as any, state: 'off' as State, recovery: false, lastPush: 0, lastErr: '', _timer: 0 as any, onChange: null as null | (() => void),
   cfg(): { url: string; anon: string; providers: string } | null {
@@ -26,11 +27,19 @@ export const CLOUD = {
       this.user = data?.session?.user ?? null;
       this.sb.auth.onAuthStateChange((_ev: string, session: any) => { if (_ev === 'PASSWORD_RECOVERY') this.recovery = true; const was = !!this.user; this.user = session?.user ?? null; if (!was && this.user) { this.state = 'loading'; this.changed(); this.afterSignIn().catch((e: any) => console.error(e)).finally(() => { this.state = 'ready'; this.changed(); }); } else this.changed(); }); // giriste once bulut kaydi cekilir, sonra oyuna alinir (kayitli kulubu olan kurulum ekranini gormesin)
       this.state = 'ready';
-      if (this.user) await this.pull();
+      if (this.user) { this.claim(); await this.pull(); }
     } catch (e) { console.error('bulut', e); this.state = 'error'; }
     this.changed();
   },
   changed() { if (this.onChange) this.onChange(); },
+  // Yerel kayit baska bir hesabinsa o hesabin kaydi yeni hesaba tasinmaz: cihazdaki kayit silinir, giren hesabin buluttaki kaydi gelir.
+  // (Sahip bilgisi olmayan eski kurulumda yerel kayit, girili hesabin sayilir.)
+  claim() {
+    if (!this.user) return;
+    let own: string | null = null; try { own = localStorage.getItem(OWNER_KEY); } catch (e) {}
+    if (own && own !== this.user.id && store.db.account) wipe();
+    try { localStorage.setItem(OWNER_KEY, this.user.id); } catch (e) {}
+  },
   label(): string { if (!this.user) return '-'; const p = this.user.app_metadata?.provider || 'email'; return `${this.user.email || String(this.user.id).slice(0, 8)} · ${p === 'email' ? 'e-posta' : p}`; },
   async signInOAuth(provider: string) { if (!this.sb) return; const { error } = await this.sb.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin + location.pathname } }); if (error) toast(error.message, 'err'); },
   async signInEmail(email: string) { if (!this.sb) return; const { error } = await this.sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) toast(error.message, 'err'); else toast(t('login.email.sent'), 'ok'); },
@@ -51,8 +60,8 @@ export const CLOUD = {
   async resetRequest(email: string): Promise<string | null> { if (!this.sb) return t('cloud.error'); const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); return error ? this.errText(error) : null; },
   async resetWithCode(email: string, code: string, password: string): Promise<string | null> { if (!this.sb) return t('cloud.error'); const { error } = await this.sb.auth.verifyOtp({ email, token: code.replace(/\D/g, ''), type: 'recovery' }); if (error) return this.errText(error); const r = await this.sb.auth.updateUser({ password }); return r.error ? this.errText(r.error) : null; },
   async setPassword(password: string): Promise<string | null> { if (!this.sb || !this.user) return t('cloud.error'); const { error } = await this.sb.auth.updateUser({ password }); return error ? this.errText(error) : null; },
-  async signOut() { if (!this.sb) return; await this.sb.auth.signOut(); this.user = null; toast(t('cloud.signedout')); this.changed(); },
-  async afterSignIn() { const r = await this.pull(); if (!r) await this.push(); toast(t('cloud.linked', { u: this.label() }), 'ok'); },
+  async signOut() { if (!this.sb) return; clearTimeout(this._timer); await this.sb.auth.signOut(); this.user = null; try { localStorage.removeItem(OWNER_KEY); } catch (e) {} toast(t('cloud.signedout')); this.changed(); },
+  async afterSignIn() { this.claim(); const r = await this.pull(); if (!r) await this.push(); toast(t('cloud.linked', { u: this.label() }), 'ok'); },
   // bulut kaydi yereldekinden yeniyse (ya da yerel hesap yoksa) bulut kazanir
   async pull(): Promise<boolean> {
     if (!this.sb || !this.user) return false;
@@ -65,11 +74,14 @@ export const CLOUD = {
     return true;
   },
   schedulePush() { if (!this.sb || !this.user) return; clearTimeout(this._timer); this._timer = setTimeout(() => this.push(), 1500); },
-  async push() {
-    if (!this.sb || !this.user) return;
-    const { error } = await this.sb.from('saves').upsert({ profile: this.user.id, data: store.db, updated_at: new Date(store.db.updatedAt || Date.now()).toISOString() });
-    if (error) { console.error('push', error); this.lastErr = error.message; } else { this.lastPush = Date.now(); this.lastErr = ''; }
+  // donus: kayit buluta yazildi mi (cikis oncesi son kaydin gittiginden emin olmak icin)
+  async push(): Promise<boolean> {
+    if (!this.sb || !this.user) return false;
+    let error: any = null;
+    try { error = (await this.sb.from('saves').upsert({ profile: this.user.id, data: store.db, updated_at: new Date(store.db.updatedAt || Date.now()).toISOString() })).error; } catch (e: any) { error = e || { message: 'network' }; }
+    if (error) { console.error('push', error); this.lastErr = error.message || String(error); } else { this.lastPush = Date.now(); this.lastErr = ''; }
     this.changed();
+    return !error;
   },
   statusText(): string {
     if (this.state === 'off') return t('cloud.off'); if (this.state === 'loading') return t('cloud.loading'); if (this.state === 'error') return t('cloud.error');

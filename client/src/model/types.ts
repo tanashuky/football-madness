@@ -69,7 +69,7 @@ export type StaffKey = 'tactic' | 'physical' | 'psych' | 'physio' | 'fans' | 'ma
 export interface Loan { from: number; until: number; share: number; opt?: number }
 export interface LoanTerms { years: number; share: number; opt?: number }
 export interface CupState { kind: 'star' | 'cont'; season: number; round: number; alive: boolean; done: boolean; opps: LeagueTeam[]; home: boolean[]; log: { round: number; opp: string; gf: number; ga: number; pens: [number, number] | null; win: boolean }[] }
-export interface MatchModeState { elo: number; played: number; last: string | null }
+export interface MatchModeState { elo: number; played: number; last: string | null; setup?: TeamSetup } // setup: kullanicinin Mac Modu taktigi (takimdan bagimsiz; kadro kimlikleri p1..p18)
 export interface RewardEntry { t: number; src: 'career' | 'online'; kind: string; pp: number; boost?: number }
 export interface Rewards { pp: number; boosts: number; entries: RewardEntry[]; day: { d: string; pp: number; boosts: number }; season: { key: string; pp: number } }
 export interface Settings {

@@ -2,7 +2,7 @@
 // Her ekran bir fonksiyondur: ctx -> View. render() kabugu doldurur: sol gezinme seridi (tabs), ust serit (baslik, ikinci seviye
 // sekmeler = subs, gostergeler = chips), govde (yan yana panolar) ve sag alttaki ana dugme (foot); after() ile olaylar baglanir.
 import { Raw, $, html } from './html.js';
-import { onLang } from './i18n.js';
+import { onLang, t } from './i18n.js';
 
 export interface Tab { id: string; label: string | Raw; on?: boolean; badge?: number }
 export interface View {
@@ -13,6 +13,7 @@ export interface View {
   foot?: Raw | string; // ana dugme: her ekranda sag altta, ayni boyda
   after?: (root: HTMLElement) => void; cls?: string;
   bare?: boolean; // ust serit yok (acilis)
+  exit?: boolean; // ust seritte Cikis dugmesi (ana menu, ilk kulup kurulumu)
 }
 export type Screen = (ctx: any) => View;
 const SCREENS: Record<string, Screen> = {};
@@ -77,6 +78,7 @@ export function render() {
   // ust serit: geri, baslik, ikinci seviye sekmeler, gostergeler
   const title = $('aTitle')!; if (v.title instanceof Raw) title.innerHTML = v.title.s; else title.textContent = v.title || ''; title.hidden = !v.title;
   ($('aBack') as HTMLButtonElement).hidden = v.back === false || !parentOf();
+  const ex = $('aExit'); if (ex) { ex.hidden = !v.exit; const lab = ex.querySelector('span'); if (lab) lab.textContent = t('exit.title'); ex.setAttribute('aria-label', t('exit.title')); }
   const subs = $('aSubs')!;
   if (v.subs && v.subs.length) {
     subs.hidden = false;

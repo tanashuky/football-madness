@@ -35,6 +35,12 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - [x] maç ekranı: renk uyumu, forma deseni disklerde, radar güvenli alanda
 - [x] denemeler; `main` (56fbc4d); `ios.yml` (iPhone yataya kilit, e8aa4a7) → TestFlight 1.0 (7) yüklendi
 
+## 18 Aralık sabahı: ilk deneme kritikleri (bitti)
+- [x] Ana menüde çarkın altında kırmızı "Çıkış" (oyundan çıkış; onay sorar). iPhone paketinde uygulamayı ana ekrana gönderir, tarayıcıda sekmeyi kapatmayı dener, kapanmazsa kısa not gösterir.
+- [x] "Hesaptan çık": Profil'de ve Ayarlar > Hesap'ta; ilk kurulum sihirbazında üst şeritte (yanlış hesapla giren için). Çıkmadan önce kayıt hesaba yazılır, yazılamazsa çıkılmaz; çıkınca cihazdaki kayıt silinir (ayarlar kalır).
+- [x] Maç Modu maç odasında "Kadro" ve "Detaylı taktik": kariyerdeki kadro ve taktik tahtası (Kolay, Orta, Derin) aynen açılır. Maç Modu'nun taktik kurulumu kayıtta `mm.setup` olarak durur.
+- [x] iPhone: telefon hangi yana çevrilirse ekran o yatay yöne döner; dönme kilidi açıkken de (`client/ios/AppDelegate.swift`, ivmeölçerden okur).
+
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
 - Güvenli alan (çentik, köşe yuvarlağı, alt çizgi) `--sil/--sir/--sib` değişkenlerinden okunur; içerik ve ana düğme bu alanın içinde kalır, sol şeridin zemini kenara kadar uzar.
@@ -50,9 +56,12 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
 - `season.cjs`: iki tam sezon (sezon sonu, yeni sezon, transfer dönemi, kupa maçı, müze).
 - `states.cjs`: transfer dönemi açık, teklifler, sezon sonu, İngilizce, dik telefon, masaüstü, tablet, giriş pencereleri; sahte bulutla kayıt → doğrulama → kurulum → eşitleme → çıkış → başka cihazdan giriş; yazı ölçeği %130 + yüksek kontrast.
 - `matchstates.cjs`: Team play göstergeleri, duraklatma, taktik paneli sekmeleri, çıkış onayı, devre arası, tekrar izleme. `kb.cjs`: ekran klavyesi taklidi. `en15.cjs`: İngilizce + çentikli telefon.
-- Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da yön kilidi, gerçek klavye davranışı, gerçek hesapla giriş.
+- `mmtac.cjs`: Maç Modu odası → hızlı seçimler → taktik tahtası (talimat, görev, durum kuralı, rotasyon) → kadro takası → maç → rapor.
+  `exit.cjs`: oyundan çıkış (onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
+- Son koşuda hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar
+- "Çıkış" App Store sürümünde iPhone'da gizlenebilir (Apple, uygulamanın kendini kapatmasını istemiyor; karar kullanıcıda).
 - Hesap silme (gerçek hesapla denenmeden yayınlanmaz). Başarımlar (yer tutucu). İlk girişte ipucu balonları. Ses.
 - Maç Modu yıldız ve hat güçleri öneri değerlerdir (`model/templates.ts`, `MM_LEVEL`).
 - İngilizcede oyun anlayışı, özellik ve durum kuralı adları Türkçe kalıyor (eskiden beri; veri adları çevrilmedi).
