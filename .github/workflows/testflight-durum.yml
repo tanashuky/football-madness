@@ -1,0 +1,28 @@
+# TestFlight'a yuklenen son paketlerin Apple tarafindaki islenme durumunu okur (yalniz okuma; derleme ve yukleme yapmaz).
+# "Upload succeeded" paketin Apple'a ulastigini soyler; paketin gecerli sayilip test icin hazir oldugu burada gorulur.
+# Gunluge yalniz surum, paket numarasi, durum ve zaman yazilir. Elle baslatilir.
+name: testflight-durum
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Son paketlerin durumu
+        run: |
+          for v in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8; do if [ -z "${!v}" ]; then echo "::error::Gizli degisken eksik: $v"; exit 1; fi; done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/key.p8"
+          rc=0; node client/tools/ascbuilds.mjs "$RUNNER_TEMP/keys/key.p8" || rc=$?
+          rm -rf "$RUNNER_TEMP/keys"
+          exit $rc

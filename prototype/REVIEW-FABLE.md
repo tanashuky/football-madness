@@ -675,3 +675,13 @@ Kullanıcı mesajları (09:00, 09:10, 09:24):
 - "Uygulama 25 sn sonra çalışmıyor" alarmı yanlıştı: yeni açılmış simülatörde ilk uygulama açılışı yaklaşık bir dakika sürüyor. Sabit bekleme yerine süreç ve kayıt satırı görünene kadar bekleniyor.
 - iOS 26.5'teki ilk ekran görüntüsü boş (koyu zemin) çıktı: yavaş simülatörde sayfa çizilmeden alınmıştı. Ekran görüntüsü artık sayfa denetiminden sonra alınıyor ve asıl kanıt sayfa denetimi.
 - İptal edilen çalışmaların günlüğü GitHub'dan okunamıyor; takılan adımı görmek için adımlara süre sınırı konup çalışmanın kendiliğinden bitmesi beklenmeli.
+
+**Yayın:** `main` 3af2bca; `ios-testflight` 14. çalışma (itmeyle başladı) başarılı: simülatör denemeleri geçti, `ARCHIVE SUCCEEDED` (`DTSDKName iphoneos27.1`, Xcode 27.1, en düşük iOS 15.0), `Upload succeeded` (19 Aralık 13:23 TSİ) → TestFlight 1.0 (14). İçerik 1.0 (13) ile aynı (web dosyaları değişmedi); değişen yalnız kabuk ve derleme aracı. Çalışma 11 dk 45 sn sürdü (eski hat yaklaşık 4,5 dk; fark simülatör denemesi: açılış 2,5 dk, kurulum 1,3 dk, ilk uygulama açılışı 1,5 dk).
+
+**Apple tarafındaki durum:** `.github/workflows/testflight-durum.yml` (elle) son paketlerin işlenme durumunu App Store Connect'ten okur (`client/tools/ascbuilds.mjs`; yalnız sürüm, paket numarası, durum, zaman yazar). "Upload succeeded" paketin ulaştığını söyler; geçerli sayılıp test için hazır olduğu buradan görülür.
+
+**Gerçek telefonda kullanıcının bakacağı (simülatörde denenemeyenler):** ivmeölçerle dönme (simülatörde ivmeölçer yok; dönüş yolu doğrudan denendi), klavye ve giriş, güncellemeden sonra hesabın ve kaydın yerinde durması (adres aynı olduğu için beklenen bu; gerçek güncellemede denenmedi), iOS 26'dan eski sürümler.
+
+**Geri dönüş:** `gh workflow run ios.yml -f xcode=26` aynı içeriği eski araçla paketleyip sıradaki numarayla yükler.
+
+**Açık kalanlar:** açılış görseli Capacitor'ın varsayılanı (özelleştirilmedi; mağaza öncesi bakılacak). Katlanır iPhone'da yerleşim görülmedi. Capacitor sürümü sabit (8.7.1); 8.7.1 şablonu sahne temsilcisini her role atıyor, bizim `AppDelegate` yalnız pencere rolüne atıyor (Capacitor geçiş notundaki düzeltilmiş biçim).
