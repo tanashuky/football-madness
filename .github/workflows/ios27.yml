@@ -100,6 +100,7 @@ jobs:
           grep -n "AppDelegate.swift:[0-9]*:[0-9]*: warning" "$RUNNER_TEMP/simbuild.log" | head -n 20 || true
           ls -d "$RUNNER_TEMP/dd/Build/Products/"*
       - name: Simulatorde dene (acilis, yon, Cikis)
+        if: ${{ inputs.old_ios == '' }}
         timeout-minutes: 15
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)

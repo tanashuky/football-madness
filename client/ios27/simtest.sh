@@ -59,7 +59,7 @@ if wait_alive 150; then note "acilis: uygulama basladi (pid $(pid_of), $(date +%
 sleep 25
 if is_alive; then note "acilis: 25 sn sonra da calisiyor ($(date +%T))"; else bad "acilis: uygulama acildiktan sonra kapandi"; fi
 if lines launch | grep -q -E "UIScene life cycle|failed to launch"; then bad "acilis: sistem acilis hatasi bildirdi"; lines launch | grep -E "UIScene life cycle|failed to launch" | head -n 3; fi
-shot launch
+[ "$MODE" = "all" ] || shot launch
 
 if [ "$MODE" = "all" ]; then
   # ---- 2) yon ----
@@ -72,6 +72,10 @@ if [ "$MODE" = "all" ]; then
   if lines rotate | grep -q "FMTEST state .*url=capacitor://localhost"; then note "adres: capacitor://localhost (kayitlar yerinde kalir)"; else bad "adres: beklenen capacitor://localhost degil"; fi
   # oyunun web gorunumu tek olmali (ikincisi oyunu iki kez calistirir)
   if lines rotate | grep -q -E "FMTEST windows .*webviews=1([^0-9]|$)"; then note "web gorunumu: tek"; else bad "web gorunumu sayisi 1 degil"; fi
+  # oyunun kodu paketin icinde basladi mi (window.FM acilisin sonunda kurulur): eksik dosya ya da acilis hatasi burada yakalanir
+  if lines rotate | grep -q 'FMTEST page .*"fm":"object"'; then note "sayfa: oyun kodu basladi"; else bad "sayfa: oyun kodu baslamadi (window.FM yok)"; fi
+  # ekran goruntusu sayfa cizildikten sonra alinir (yavas simulatorde acilisin ilk saniyelerinde ekran bos gorunuyor)
+  shot launch
 
   # ---- 3) cikis ----
   launch exit exit

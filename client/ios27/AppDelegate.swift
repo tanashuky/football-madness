@@ -207,6 +207,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
             NSLog("FMTEST state orientation=%d bridge=%d root=%@ url=%@", current.rawValue, self.bridgeReady ? 1 : 0, root, url)
             // pencereler: oyunun web gorunumu tek olmali (ikinci bir web gorunumu oyunu iki kez calistirir)
             NSLog("FMTEST windows %@ webviews=%d", self.describeWindows(), self.webViewCount())
+            // sayfa: oyunun kodu basladi mi (window.FM acilisin sonunda kurulur), hangi ekranda, gorunum boyutu ne
+            let probe = "JSON.stringify({ready: document.readyState, fm: typeof window.FM, screen: (window.FM && window.FM.R && window.FM.R.screen) || '', "
+                + "w: window.innerWidth, h: window.innerHeight, text: ((document.body && document.body.innerText) || '').length})"
+            self.bridgeController?.webView?.evaluateJavaScript(probe) { result, error in
+                NSLog("FMTEST page %@ err=%@", String(describing: result ?? "yok"), String(describing: error))
+            }
             if mode == "rotate" {
                 let want: UIInterfaceOrientation = current == .landscapeLeft ? .landscapeRight : .landscapeLeft
                 self.apply(want)
