@@ -28,5 +28,5 @@ for (const b of res.data) {
   const a = b.attributes; const rel = b.relationships || {};
   const pre = rel.preReleaseVersion && rel.preReleaseVersion.data ? inc.get('preReleaseVersions:' + rel.preReleaseVersion.data.id) : null;
   const beta = rel.buildBetaDetail && rel.buildBetaDetail.data ? inc.get('buildBetaDetails:' + rel.buildBetaDetail.data.id) : null;
-  console.log(`${pre ? pre.version : '?'} (${a.version}) | ${a.processingState} | ${beta ? beta.internalBuildState : '?'} | ${(a.uploadedDate || '').slice(0, 16)} | ${a.minOsVersion || '?'}${a.expired ? ' | suresi doldu' : ''}`);
+  console.log(`${pre ? pre.version : '?'} (${a.version}) | ${a.processingState} | ${beta ? beta.internalBuildState : '?'} | ${a.uploadedDate ? new Date(a.uploadedDate).toISOString().slice(0, 16) : '?'} | ${a.minOsVersion || '?'}${a.expired ? ' | suresi doldu' : ''}`);
 }
