@@ -682,6 +682,8 @@ Kullanıcı mesajları (09:00, 09:10, 09:24):
 
 **Gerçek telefonda kullanıcının bakacağı (simülatörde denenemeyenler):** ivmeölçerle dönme (simülatörde ivmeölçer yok; dönüş yolu doğrudan denendi), klavye ve giriş, güncellemeden sonra hesabın ve kaydın yerinde durması (adres aynı olduğu için beklenen bu; gerçek güncellemede denenmedi), iOS 26'dan eski sürümler.
 
-**Geri dönüş:** `gh workflow run ios.yml -f xcode=26` aynı içeriği eski araçla paketleyip sıradaki numarayla yükler.
+**Geri dönüş:** `gh workflow run ios.yml -f xcode=26` aynı içeriği eski araçla paketleyip sıradaki numarayla yükler. Geçişten sonra denendi (`-f xcode=26 -f upload=false`, 15. çalışma): `build26` Xcode 26.3 ile derledi (`ARCHIVE SUCCEEDED`), yükleme atlandı, `build` işi çalışmadı. 15 numara bu denemede harcandı; sıradaki paket 1.0 (16) olur.
+
+**Apple'ın yanıtı (testflight-durum, 19 Aralık 13:26 TSİ):** `1.0 (14) | VALID | IN_BETA_TESTING`; paket işlendi ve iç testte.
 
 **Açık kalanlar:** açılış görseli Capacitor'ın varsayılanı (özelleştirilmedi; mağaza öncesi bakılacak). Katlanır iPhone'da yerleşim görülmedi. Capacitor sürümü sabit (8.7.1); 8.7.1 şablonu sahne temsilcisini her role atıyor, bizim `AppDelegate` yalnız pencere rolüne atıyor (Capacitor geçiş notundaki düzeltilmiş biçim).
