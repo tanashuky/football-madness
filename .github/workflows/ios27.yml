@@ -100,17 +100,10 @@ jobs:
           grep -n "AppDelegate.swift:[0-9]*:[0-9]*: warning" "$RUNNER_TEMP/simbuild.log" | head -n 20 || true
           ls -d "$RUNNER_TEMP/dd/Build/Products/"*
       - name: Simulatorde dene (acilis, yon, Cikis)
+        timeout-minutes: 15
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
           bash client/ios27/simtest.sh "$SIM_UDID" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim"
-      - name: Katlanir iPhone simulatorunde acilis (varsa)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
-          PICK=$(xcrun simctl list devices available -j | python3 client/ios27/picksim.py 27 Duo) || { echo "katlanir iPhone simulatoru yok; adim atlandi"; exit 0; }
-          echo "secilen simulator: $(echo "$PICK" | cut -f 2,3)"
-          bash client/ios27/simtest.sh "$(echo "$PICK" | cut -f 1)" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim" "duo-" launch
       - name: Eski iOS surumlerinde dene (istege bagli)
         if: ${{ !cancelled() && inputs.old_ios != '' }}
         continue-on-error: true
@@ -144,6 +137,16 @@ jobs:
           echo "---- arsivdeki uygulama ----"; du -sh "$APPDIR"
           /usr/libexec/PlistBuddy -c "Print :DTSDKName" -c "Print :DTXcode" -c "Print :DTPlatformVersion" -c "Print :MinimumOSVersion" "$APPDIR/Info.plist"
           plutil -extract UIApplicationSceneManifest json -o - "$APPDIR/Info.plist"; echo
+      - name: Katlanir iPhone simulatorunde acilis (varsa)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          xcrun simctl list devices available | grep -i -E "^-- |duo" || true
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
+          PICK=$(xcrun simctl list devices available -j | python3 client/ios27/picksim.py 27 Duo) || { echo "katlanir iPhone simulatoru yok; adim atlandi"; exit 0; }
+          echo "secilen simulator: $(echo "$PICK" | cut -f 2,3)"
+          bash client/ios27/simtest.sh "$(echo "$PICK" | cut -f 1)" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim" "duo-" launch
       - name: Ekran goruntuleri
         if: always()
         uses: actions/upload-artifact@v4
