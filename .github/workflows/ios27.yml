@@ -104,10 +104,24 @@ jobs:
         run: |
           APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
           bash client/ios27/simtest.sh "$SIM_UDID" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim"
+      - name: Eski iOS simulatorunu indir (istege bagli)
+        if: ${{ !cancelled() && inputs.old_ios != '' }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          OLD_IOS: ${{ inputs.old_ios }}
+        run: |
+          xcrun simctl shutdown all >/dev/null 2>&1 || true
+          for V in $OLD_IOS; do
+            echo "==== iOS $V indiriliyor ($(date +%T)) ===="
+            xcodebuild -downloadPlatform iOS -buildVersion "$V" 2>&1 | tail -n 4 || echo "::warning::iOS $V simulatoru indirilemedi"
+            echo "bitti ($(date +%T))"
+          done
+          xcrun simctl list runtimes | grep -i "ios" || true
       - name: Eski iOS surumlerinde dene (istege bagli)
         if: ${{ !cancelled() && inputs.old_ios != '' }}
         continue-on-error: true
-        timeout-minutes: 30
+        timeout-minutes: 20
         env:
           OLD_IOS: ${{ inputs.old_ios }}
         run: |
@@ -115,12 +129,10 @@ jobs:
           RC=0
           for V in $OLD_IOS; do
             echo "==== iOS $V ===="
-            xcodebuild -downloadPlatform iOS -buildVersion "$V" 2>&1 | tail -n 4 || { echo "::warning::iOS $V simulatoru indirilemedi"; RC=1; continue; }
             INFO=$(xcrun simctl list runtimes -j | python3 client/ios27/pickruntime.py "$V") || { echo "::warning::iOS $V calisma zamani bulunamadi"; RC=1; continue; }
             echo "calisma zamani: iOS $(echo "$INFO" | cut -f 4), cihaz: $(echo "$INFO" | cut -f 3)"
             UD=$(xcrun simctl create "fm-ios-$V" "$(echo "$INFO" | cut -f 2)" "$(echo "$INFO" | cut -f 1)") || { echo "::warning::iOS $V simulatoru olusturulamadi"; RC=1; continue; }
             bash client/ios27/simtest.sh "$UD" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim" "ios$V-" all || { echo "::warning::iOS $V denemesinde hata"; RC=1; }
-            xcrun simctl shutdown "$UD" >/dev/null 2>&1 || true
           done
           exit $RC
       - name: Cihaz icin arsivle (yukleme yok)

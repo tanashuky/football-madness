@@ -32,9 +32,12 @@ syslog() { # son dakikalarda uygulamayla ilgili sistem kayitlari; sorgunun kendi
 }
 lines() { cat "$OUT/$PRE$1.log" "$OUT/$PRE$1.sys" 2>/dev/null | grep -v "eventMessage CONTAINS"; }
 
-note "simulator aciliyor"
+# Ayni anda tek simulator calissin: GitHub makinesinin bellegi iki simulatore yetmiyor (ikincisi acilirken takiliyor).
+xcrun simctl shutdown all >/dev/null 2>&1 || true
+note "simulator aciliyor ($(date +%T))"
 xcrun simctl boot "$UDID" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1 || true
+note "simulator acildi ($(date +%T))"
 xcrun simctl install "$UDID" "$APP" || { bad "uygulama simulatore kurulamadi"; exit 1; }
 
 # ---- 1) acilis ----
@@ -75,6 +78,8 @@ if [ "$MODE" = "all" ]; then
 fi
 
 xcrun simctl terminate "$UDID" "$BID" >/dev/null 2>&1 || true
+xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
+note "denemeler bitti ($(date +%T))"
 if [ "$MODE" = "all" ]; then for n in launch exit-after; do emit "$n"; done; else emit launch; fi
 if [ "$FAIL" = 0 ]; then note "SIMULATOR DENEMELERI GECTI"; else note "SIMULATOR DENEMELERINDE HATA VAR"; fi
 exit "$FAIL"
