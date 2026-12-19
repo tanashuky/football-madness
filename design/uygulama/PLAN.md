@@ -78,6 +78,7 @@ iPhone hattı (19 Aralık 2026'dan beri): Xcode 27 + Capacitor 8.7.1; paket yük
 - `facilities.cjs` (`SIZE`, `LANG2=en`): altı tesis kalemi (stadyum, altyapı, antrenman tesisi, otopark, kafe, taraftar mağazası): kilit, tek inşaat, gelir ve antrenman etkileri, finans satırları, botlar.
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
 - `matchstates.cjs` 667×375 ve 800×360'ta `INSETS=0,0,0` ile koşulur (çentiksiz telefonlar).
+- Öneri çizimleri: `node design/uygulama/oneri.cjs [ad,…]` (yerel sunucu açıkken) → `shots2/oneri-<ad>.png`; gerçek istemcinin gövdesini öneri ekranıyla değiştirir. 19 Aralık akşamı önerisi (aylık ödeme, ekipler, tesis ağaçları) onay bekliyor, oyuna işlenmedi.
 - Son koşuda (19 Aralık sabahı; onay pencereleri, oyun saati, canlı sayaçlar, 90 dakika ölçeği, kariyerde hava; yayın `17400da`, TestFlight 1.0 (13)) hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar

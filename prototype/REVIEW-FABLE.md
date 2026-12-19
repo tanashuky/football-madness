@@ -687,3 +687,24 @@ Kullanıcı mesajları (09:00, 09:10, 09:24):
 **Apple'ın yanıtı (testflight-durum, 19 Aralık 13:26 TSİ):** `1.0 (14) | VALID | IN_BETA_TESTING`; paket işlendi ve iç testte.
 
 **Açık kalanlar:** açılış görseli Capacitor'ın varsayılanı (özelleştirilmedi; mağaza öncesi bakılacak). Katlanır iPhone'da yerleşim görülmedi. Capacitor sürümü sabit (8.7.1); 8.7.1 şablonu sahne temsilcisini her role atıyor, bizim `AppDelegate` yalnız pencere rolüne atıyor (Capacitor geçiş notundaki düzeltilmiş biçim).
+
+## Öneri (onay bekliyor): aylık ödeme, ekipler, tesis ağaçları (19 Aralık, akşam)
+
+Kullanıcının 19 Aralık 21:21 mesajı üzerine hazırlandı. **Oyuna hiçbir şey işlenmedi**; "başla" bekleniyor.
+
+**İstenenler:** giderler aylık hesaplansın ve maaşlar bu gözle denetlensin; ekipte "kur / yükselt / kov" akışı (seviye düşürme yok, kovulursa baştan), bütçe yetmiyorsa yükseltme yok, ay sonunda ödenmezse ekip etkisi her ödenmeyen hafta bir seviye düşsün (etkisini hesapla); tesisler ana tesis + dallı ağaç olsun (stadyumda finans ve taraftar dalı, altyapıda ekoller).
+
+**Koddan çıkanlar (öneriye girdi):**
+- Ekip maaşı bugün haftalık 160–1.280 FM, işe alma ücreti hedef seviyenin 2 haftalığı, her seviye doğrudan seçilebiliyor; kasa eksiye düşünce hiçbir şey olmuyor (`setStaff`, `afterWeek`).
+- `client/tests/career-sim.mjs` ile iki 16 sezonluk kariyer (6 takım, politika `old`, tohum 7 ve 21): sezon geliri 14–18 bin FM → 35–51 bin FM; futbolcu maaşı haftada 640 → 1.850–2.290 FM (gelirin %40–48'i); gelirinin %20'sini ekiplere ayıran kulüpte ekip ortalaması 0,3 → 0,8–1,0. Yani bugünkü ekip fiyatı dürüst oynayan için ulaşılmaz, sonuçsuz borçlanan için bedava.
+- Motorda iç saha etkisi var (`homeBonus`: %1 + %4 × doluluk × (0,5 + 0,05 × stadyum seviyesi)) ama istemci `TM` ve `stadium` alanlarını hiç doldurmuyor; etki herkes için sabit %2,6. Öneride Tribün dalı bu formülü besliyor.
+- "Taraftar grupları" bugün bir ekip türü (`fans`); öneride stadyumun Tribün dalına taşınıyor.
+
+**Üretilenler:**
+- Tasarım dokümanı, Metrik sekmesi: "Öneri: aylık ödeme, ekipler ve tesis ağaçları (19 Aralık 2026)" (aylık ödeme, maaş denetimi tablosu, ekip tabloları, ödenmeyen ay kuralı, üç ağacın düğüm tabloları, iç saha formülü, denge, mevcut kayıtlar, açık sorular). Görsel Stil ve Ses sekmesindeki onay bekleyenler satırı yenilendi.
+- Tasarım tuvali: iki yeni satır, sekiz çizim (Ekipler, Yükseltme onayı, Ödenmeyen ay, Finans: ay sonu ödemesi; Tesisler, Stadyum ağacı, Altyapı ekolleri, Antrenman tesisi ağacı).
+- `design/uygulama/oneri.cjs`: çizimleri üretir. Gerçek istemciyi açar, gövdeyi öneri ekranının HTML'iyle değiştirir (oyunun kendi stili), 844×390 @2x görüntü alır. Pano: `design/oneri-ekipler-ve-tesis-agaclari.png`.
+
+**Önerinin benim eklediğim kısımları (kullanıcı söylemedi, onayına sunuldu):** bir ay = 4 lig maçı ve sezon sonunda yarım ay; aynı ekip ayda en çok bir seviye; bütçe şartı = ücretten sonra kasada 2 aylık toplam gider; etkin seviyesi 0 olan ekip bir hafta daha ödenmezse ayrılır; borçluyken takım morali haftada −3 ve yeni harcama yok; ekip ve bakım rakamlarında bugünkü haftalık tutar aylık tutar olur (futbolcu maaşı ×4, ekonomi aynı); ekiplerin 4–5. seviyesi antrenman tesisi binalarına bağlı; altyapı ve antrenman tesisi gövde fiyatları düşer; Zemin dalı (hava etkisine bağlı); Tarama ağı dalı.
+
+**Denetlenmeyenler:** yeni kurallar simülasyona işlenmedi; geri ödeme süreleri ve "16 sezonda yaklaşık 100 milyon € boşalır, 28 düğüm 96,6 milyon € tutar" dengesi mevcut simülasyonun gelir ve seyirci rakamlarından elle hesaplandı. Uygulamadan önce `career-sim.mjs` yeni kurallarla çalıştırılacak.
