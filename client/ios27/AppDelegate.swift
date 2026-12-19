@@ -172,6 +172,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
     #if targetEnvironment(simulator)
     private var selfTestStarted = false
 
+    private func countWebViews(_ view: UIView) -> Int {
+        return (view is WKWebView ? 1 : 0) + view.subviews.reduce(0) { $0 + countWebViews($1) }
+    }
+
+    private var allWindows: [UIWindow] {
+        return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+    }
+
+    private func webViewCount() -> Int {
+        return allWindows.reduce(0) { $0 + countWebViews($1) }
+    }
+
+    private func describeWindows() -> String {
+        let parts = allWindows.map { w -> String in
+            let root = w.rootViewController.map { String(describing: type(of: $0)) } ?? "-"
+            return "\(type(of: w))/\(root)/key=\(w.isKeyWindow ? 1 : 0)/hidden=\(w.isHidden ? 1 : 0)/web=\(countWebViews(w))"
+        }
+        return "scenes=\(UIApplication.shared.connectedScenes.count) [" + parts.joined(separator: " ; ") + "]"
+    }
+
     private func selfTest() {
         guard !selfTestStarted, let mode = ProcessInfo.processInfo.environment["FM_SELFTEST"], !mode.isEmpty else { return }
         selfTestStarted = true
@@ -184,8 +204,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
             let current = self.mainWindow?.windowScene?.interfaceOrientation ?? .unknown
             let root = self.mainWindow?.rootViewController.map { String(describing: type(of: $0)) } ?? "yok"
             let url = self.bridgeController?.webView?.url?.absoluteString ?? "yok"
-            let windows = self.mainWindow?.windowScene?.windows.count ?? -1
-            NSLog("FMTEST state orientation=%d bridge=%d root=%@ url=%@ windows=%d", current.rawValue, self.bridgeReady ? 1 : 0, root, url, windows)
+            NSLog("FMTEST state orientation=%d bridge=%d root=%@ url=%@", current.rawValue, self.bridgeReady ? 1 : 0, root, url)
+            // pencereler: oyunun web gorunumu tek olmali (ikinci bir web gorunumu oyunu iki kez calistirir)
+            NSLog("FMTEST windows %@ webviews=%d", self.describeWindows(), self.webViewCount())
             if mode == "rotate" {
                 let want: UIInterfaceOrientation = current == .landscapeLeft ? .landscapeRight : .landscapeLeft
                 self.apply(want)
