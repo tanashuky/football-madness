@@ -21,14 +21,14 @@ const [W, H] = (process.env.SIZE || '852x393').split('x').map(Number); const LAN
   await pg.screenshot({ path: `${DIR}/shots2/fac-0-${W}${LANG === 'en' ? '-en' : ''}.png` });
   // para ver; stadyum 2 yap
   await pg.evaluate(() => { window.FM.store.db.career.fm = 400000; }); await fac(); await sleep(250);
-  await pg.click('[data-up="stadium"]'); await sleep(250); cs = await cards();
+  await pg.click('[data-up="stadium"]'); await sleep(200); await pg.click('#mOk'); await sleep(250); cs = await cards();
   const busy1 = await K();
   ok('stadyum inşaatı başladı; tek inşaat kuralı: diğer düğmeler kapalı', (!!busy1.stadium.busyUntil || busy1.stadium.level === 2) && (busy1.stadium.level === 2 || cs.filter((c) => c.f !== 'stadium').every((c) => c.dis !== false)), JSON.stringify(cs.map((c) => [c.f, c.dis])));
   await sleep(400); await fac(); await sleep(350); cs = await cards(); let k1 = await K();
   ok('stadyum 2 oldu; eklentilerin 1. seviyesi açıldı', k1.stadium.level === 2 && cs.slice(3).every((c) => c.dis === false && c.up), JSON.stringify(cs.slice(3).map((c) => [c.f, c.btn, c.dis])));
   await pg.screenshot({ path: `${DIR}/shots2/fac-1-${W}${LANG === 'en' ? '-en' : ''}.png` });
   // sirayla: otopark, kafe, magaza, antrenman tesisi 1
-  for (const f of ['parking', 'cafe', 'shop', 'training']) { await fac(); await sleep(200); await pg.click(`[data-up="${f}"]`); await sleep(150); if (f === 'cafe') await pg.screenshot({ path: `${DIR}/shots2/fac-busy-${W}${LANG === 'en' ? '-en' : ''}.png` }); await sleep(450); await fac(); await sleep(250); }
+  for (const f of ['parking', 'cafe', 'shop', 'training']) { await fac(); await sleep(200); await pg.click(`[data-up="${f}"]`); await sleep(200); await pg.click('#mOk'); await sleep(150); if (f === 'cafe') await pg.screenshot({ path: `${DIR}/shots2/fac-busy-${W}${LANG === 'en' ? '-en' : ''}.png` }); await sleep(450); await fac(); await sleep(250); }
   k1 = await K(); cs = await cards();
   ok('otopark, kafe, mağaza ve antrenman tesisi 1. seviyede', ['parking', 'cafe', 'shop', 'training'].every((f) => k1[f].level === 1 && !k1[f].busyUntil), JSON.stringify(k1));
   ok('eklentilerin 2. seviyesi stadyum 4 ister', cs.slice(3).every((c) => c.dis === true && /4/.test(c.btn)), cs.slice(3).map((c) => c.btn).join(' | '));

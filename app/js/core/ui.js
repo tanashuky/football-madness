@@ -1,5 +1,6 @@
 // Ortak arayuz parcalari: bildirim (toast), onay penceresi, yan pano, panolar (lay/pane), kart, secim denetimleri.
 // Tarayicinin hazir kutucugu / renk secicisi kullanilmaz: az secenekli secimler yan yana dugme (segc), ac-kapa secimler temali kutucuk (chk).
+import { fmtLeft, gameNow } from '../model/clock.js';
 import { $, Raw, esc, html, raw } from './html.js';
 import { t } from './i18n.js';
 export function toast(msg, kind = '') {
@@ -9,6 +10,30 @@ export function toast(msg, kind = '') {
     $('toasts').appendChild(el);
     setTimeout(() => el.classList.add('out'), 1900);
     setTimeout(() => el.remove(), 2300);
+}
+// canli geri sayim: metni main.ts'teki saniyelik sayac gunceller (oyun saatine gore, saniyesine kadar)
+export const cd = (until) => html `<span class="cd" data-until="${until}">${fmtLeft(until - gameNow(), true)}</span>`;
+// bitmis isler (insaat, antrenman, scout) icin bildirim
+export function announceDone(done) { for (const d of done)
+    toast(t('done.' + d.split(':')[0]) + (d.startsWith('fac:') ? ': ' + t('fac.' + d.slice(4)) : ''), 'ok'); }
+// odeme / geri alinamaz islem onayi (karar 19 Aralik 2026): para cikan, surekli gider baslatan ya da geri alinamayan her islem once sorulur.
+// rows: [etiket, deger] satirlari (ne odenecek, haftalik gider, sure); note: geri alinamazlik ya da kural uyarisi.
+export function confirmPay(title, rows, note = '', okLabel = t('btn.confirm'), danger = false) {
+    return new Promise((res) => {
+        const m = $('modal');
+        m.innerHTML = String(html `<div class="box pay" role="dialog" aria-modal="true"><h3>${title}</h3>${rows.length ? html `<div class="payrows">${rows.map(([a, b]) => html `<div><span>${a}</span><b>${b}</b></div>`)}</div>` : ''}${note ? html `<p class="muted small">${note}</p>` : ''}<div class="row end"><button class="btn ghost" id="mNo">${t('btn.cancel')}</button><button class="btn ${danger ? 'danger' : 'prim'}" id="mOk">${okLabel}</button></div></div>`);
+        m.hidden = false;
+        const done = (v) => { m.hidden = true; m.innerHTML = ''; document.removeEventListener('keydown', key); res(v); };
+        const key = (e) => { if (e.key === 'Escape')
+            done(false); if (e.key === 'Enter')
+            done(true); };
+        document.addEventListener('keydown', key);
+        $('mNo').onclick = () => done(false);
+        $('mOk').onclick = () => done(true);
+        m.onclick = (e) => { if (e.target === m)
+            done(false); };
+        $('mOk').focus();
+    });
 }
 // onay penceresi: Promise<boolean>; Enter/Escape calisir. Onay dugmesi sagda (sag basparmak).
 export function confirmBox(msg, okLabel = t('btn.ok'), danger = false) {

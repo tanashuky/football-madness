@@ -20,7 +20,16 @@ jobs:
         run: cp prototype/src/engine.ts server/supabase/functions/verify-match/engine.ts
       - name: Edge Function deploy
         working-directory: server
-        run: supabase functions deploy verify-match --project-ref "$PROJECT_REF" --yes
+        run: |
+          supabase functions deploy verify-match --project-ref "$PROJECT_REF" --yes
+          supabase functions deploy time --project-ref "$PROJECT_REF" --no-verify-jwt --yes
+      - name: Oyun saati fonksiyonu yanit veriyor mu (yalniz durum ve alan adi yazilir)
+        run: |
+          sleep 5
+          code=$(curl -s -o /tmp/time.json -w "%{http_code}" -H "Origin: https://tanashuky.github.io" -D /tmp/time.hdr "https://$PROJECT_REF.supabase.co/functions/v1/time" || true)
+          echo "durum: $code"
+          grep -i -c "access-control-allow-origin" /tmp/time.hdr | sed 's/^/cors basligi: /' || true
+          python3 -c "import json,time; j=json.load(open('/tmp/time.json')); d=abs(j['t']/1000-time.time()); print('t alani var; calistiricinin saatinden fark (sn):', round(d,1)); assert d < 120" 
       - name: Migrasyonlar (varsa)
         if: ${{ env.SUPABASE_DB_PASSWORD != '' }}
         working-directory: server

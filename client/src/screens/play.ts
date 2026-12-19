@@ -6,7 +6,7 @@ import { toast } from '../core/ui.js';
 import { t } from '../core/i18n.js';
 import * as sim from '../match/sim.js';
 import { buildReport, type Report } from '../model/report.js';
-import { applyMyResult } from '../model/career.js';
+import { applyMyResult, weekWeather } from '../model/career.js';
 import { applyCupResult } from '../model/cup.js';
 import { afterWeek, applyCards, fixLineup, injure } from '../model/manage.js';
 import { track } from '../model/missions.js';
@@ -29,7 +29,8 @@ export function startMatchFlow(c: RoomCtx, me: TeamIn, opp: TeamIn, home: boolea
   const minutes = c.minutes || s.minutes;
   // esitlik: kupada uzatma + penaltilar; Mac Modu'nda maca giriste secilir (beraberlik / altin gol / penaltilar)
   const ko: { knockout: boolean; tie?: TieMode; weather?: Weather } = c.cup ? { knockout: true } : c.kind === 'mm' && (c.tie === 'golden' || c.tie === 'pens') ? { knockout: true, tie: c.tie } : { knockout: false };
-  if (c.kind === 'mm' && c.weather && c.weather !== 'clear') ko.weather = c.weather; // hava yalniz Mac Modu'nda secilir; kariyerde acik hava
+  if (c.kind === 'mm' && c.weather && c.weather !== 'clear') ko.weather = c.weather; // Mac Modu'nda hava secilir
+  if (c.kind === 'career' && store.db.career) { const w = weekWeather(store.db.career, !!c.cup); if (w !== 'clear') ko.weather = w; } // kariyerde haftanin havasi rastlantisal
   const finish = (st: MatchState, inst: boolean) => { const rep = buildReport(st, side, c.kind, inst, minutes); afterMatch(c, rep); go('report', { rep, c }, false); };
   if (instant) { P.clockRate = 90 / minutes; P.dt = 0.1; P.playSpeed = 1; const st = simulate(teams[0], teams[1], seed, ko); P.clockRate = 6; clearReplay(); finish(st, true); return; }
   try { validateTeam(teams[0], teams[0].name); validateTeam(teams[1], teams[1].name); } catch (e: any) { console.error(e); toast(t('match.startFail') + ': ' + (e && e.message ? e.message : e), 'err'); return; }

@@ -2,3 +2,7 @@ project_id = "hukoepbvntsksefzguxl"
 
 [functions.verify-match]
 verify_jwt = true
+
+# oyun saati: kimlik istemez (yalniz saat doner)
+[functions.time]
+verify_jwt = false

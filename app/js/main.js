@@ -2,11 +2,14 @@
 import { $, html } from './core/html.js';
 import { money, fmtNum, setLang, t } from './core/i18n.js';
 import { back, bindNav, go, R, render, home } from './core/router.js';
-import { load, store } from './core/store.js';
+import { load, save, store } from './core/store.js';
 import { CLOUD } from './core/cloud.js';
+import { initClock } from './core/clock.js';
+import { fmtLeft, gameNow } from './model/clock.js';
+import { tick } from './model/manage.js';
 import { installErrorBox } from './core/errors.js';
 import { installFit } from './core/fit.js';
-import { closeSheet, infoBox, tag } from './core/ui.js';
+import { announceDone, closeSheet, infoBox, tag } from './core/ui.js';
 import { seasonDone } from './model/career.js';
 import * as sim from './match/sim.js';
 import './screens/auth.js';
@@ -94,14 +97,35 @@ function init() {
             go('login', {}); // oturum dusmus: giris ekranina
     };
     CLOUD.init();
+    initClock(); // oyun saati: sunucuya esitlenir (cihaz saati degistirilse de sayaclar etkilenmez)
     if ('serviceWorker' in navigator && location.protocol === 'https:')
         navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
     // acilis: bu cihazda kayit ve oturum varsa dogrudan oyuna (cevrimdisi da calisir); yoksa acilis ekrani
     go(store.db.account && (CLOUD.hasStoredSession() || !CLOUD.cfg()) ? 'home' : 'login', {}, false);
-    // sayaclar: Kariyer ekrani acikken 20 sn'de bir yenilenir (bir alana yazilirken, pencere ya da yan pano acikken degil)
-    setInterval(() => { if (R.screen !== 'career' || sim.isOn() || !$('modal').hidden || !$('sheet').hidden)
-        return; const ae = document.activeElement; if (ae && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'))
-        return; render(); }, 20000);
+    // sayaclar: saniyede bir canli guncellenir (oyun saatine gore). Suresi dolan is (insaat, antrenman, scout) hangi ekranda olunursa olunsun islenir ve
+    // bildirilir; mac sirasinda bekler. Ekran, bir alana yazilirken ya da pencere / yan pano acikken yeniden cizilmez.
+    setInterval(() => {
+        const n = gameNow();
+        for (const el of document.querySelectorAll('.cd[data-until]')) {
+            const v = fmtLeft(+el.dataset.until - n, true);
+            if (el.textContent !== v)
+                el.textContent = v;
+        }
+        const k = store.db.career;
+        if (!k || sim.isOn())
+            return;
+        const done = tick(k, n);
+        if (!done.length)
+            return;
+        save();
+        announceDone(done);
+        if ((R.screen !== 'career' && R.screen !== 'renew') || !$('modal').hidden || !$('sheet').hidden)
+            return;
+        const ae = document.activeElement;
+        if (ae && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT'))
+            return;
+        render();
+    }, 1000);
     window.FM = { store, go, sim, CLOUD, R };
 }
 init();

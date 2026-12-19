@@ -1,5 +1,6 @@
 // Cok dillilik: anahtar -> metin; {ad} yer tutuculari params ile dolar. Dil degisince dinleyiciler (router) ekrani yeniden cizer.
 // Secenek listeleri "Etiket|A|B|C" bicimindedir: opts(key) ile parcalanir.
+import { setDurUnits } from '../model/clock.js';
 import { tr } from '../i18n/tr.js';
 import { en } from '../i18n/en.js';
 
@@ -9,7 +10,8 @@ const DICTS: Record<Lang, Record<string, string>> = { tr, en };
 let lang: Lang = 'tr';
 const listeners = new Set<() => void>();
 
-export function setLang(l: Lang) { if (l === lang || !DICTS[l]) return; lang = l; document.documentElement.lang = l; listeners.forEach((f) => f()); }
+const units = () => setDurUnits(lang === 'en' ? ['d', 'h', 'm', 's'] : ['g', 's', 'dk', 'sn']); // sure kisaltmalari dile gore
+export function setLang(l: Lang) { if (l === lang || !DICTS[l]) return; lang = l; document.documentElement.lang = l; units(); listeners.forEach((f) => f()); }
 export function getLang(): Lang { return lang; }
 export function onLang(f: () => void) { listeners.add(f); return () => listeners.delete(f); }
 export function t(key: string, params?: Record<string, string | number>): string {

@@ -4,12 +4,12 @@ import { $, html, raw, type Raw } from '../core/html.js';
 import { t, fmtNum, fmtDate, money } from '../core/i18n.js';
 import { go, home, register, render, type Tab, type View } from '../core/router.js';
 import { store, save, takePendingDemoSquad } from '../core/store.js';
-import { bindSeg, card, confirmBox, infoBtn, kv, lay, openSheet, pane, segVal, segc, tag, toast } from '../core/ui.js';
+import { announceDone, bindSeg, card, cd, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, segVal, segc, tag, toast } from '../core/ui.js';
 import { crestSvg, type Badge } from '../core/crest.js';
 import { DIFFS } from '../model/templates.js';
 import { closeSeason, form, newCareer, nextFixture, order, rank, seasonDone, skipWeek, weekSeed, STADIUM_CAP } from '../model/career.js';
 import type { Career, League } from '../model/types.js';
-import { CAFE_SPEND, FAC_KEYS, FAC_MAX, INTENSITY, PARK_DEMAND, SESSIONS_PER_DAY, TRAIN_FAT, TRAIN_GAIN, academyUpkeep, facUpkeep, shopIncome, trainFatK, trainingUpkeep, STAFF, building, coachWages, fmtLeft, playerWages, setStaff, staffWage, staffWages, ts, sessionsToday, startTraining, startUpgrade, tick, tmNeutral, trainMs, upgradeInfo, useBoost, type FacKey, type TrainKind } from '../model/manage.js';
+import { CAFE_SPEND, FAC_KEYS, FAC_MAX, INTENSITY, PARK_DEMAND, SESSIONS_PER_DAY, TRAIN_FAT, TRAIN_GAIN, academyUpkeep, facUpkeep, shopIncome, trainFatK, trainingUpkeep, upkeepAt, STAFF, building, coachWages, fmtLeft, playerWages, setStaff, staffWage, staffWages, ts, sessionsToday, startTraining, startUpgrade, tick, tmNeutral, trainMs, upgradeInfo, useBoost, type FacKey, type TrainKind } from '../model/manage.js';
 import { DOCTRINES } from '../engine.js';
 import { ROUNDS, cupDue } from '../model/cup.js';
 import { track } from '../model/missions.js';
@@ -40,7 +40,7 @@ export const onCareerTab = (id: string) => go('career', { tab: id }, false);
 const LAST: Record<string, string> = {}; // sekmeye donunce son acik ikinci seviye sekme
 const formTags = (f: ('W' | 'D' | 'L')[]) => f.length ? html`${f.map((x) => tag(x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'), x === 'W' ? 'g' : x === 'L' ? 'r' : ''))}` : html`<span class="muted">–</span>`;
 
-const left = (until: number) => fmtLeft(until - Date.now());
+const left = (until: number) => cd(until); // canli geri sayim (oyun saati)
 const boostBtn = (what: string) => (store.db.rewards.boosts > 0 ? html`<button class="btn sm ghost" data-boost="${what}">⚡ ${t('mng.boost')}</button>` : html``);
 const ledgerText = (x: string) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, (ROUNDS as readonly string[]).indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
 
@@ -147,7 +147,7 @@ function matchTab(k: Career, sub: string): Part {
 register('career', (c) => {
   const k = store.db.career; if (!k) { go('home', {}, false); return { html: '' }; }
   const tab: string = c.tab || 'match';
-  const done = tick(k); if (done.length) { save(); setTimeout(() => { for (const d of done) toast(t('done.' + d.split(':')[0]) + (d.startsWith('fac:') ? ': ' + t('fac.' + d.slice(4)) : ''), 'ok'); }, 50); }
+  const done = tick(k); if (done.length) { save(); setTimeout(() => announceDone(done), 50); }
   const defSub = tab === 'club' ? 'sum' : tab === 'match' ? 'fixture' : '';
   let sub: string = c.sub || LAST[tab] || defSub; if (tab === 'match' && sub === 'cup' && !k.cup) sub = 'fixture';
   const part: Part = tab === 'club' ? clubTab(k, sub) : tab === 'team' ? teamTab(k, c) : tab === 'renew' ? renewView(k) : matchTab(k, sub);
@@ -156,9 +156,18 @@ register('career', (c) => {
     const ag = $('sAgain'); if (ag) ag.onclick = () => { const r = rank(k.league); const cs = closeSeason(k); const youths = cs.youths; setTimeout(() => { toast(t('fin.prize.toast', { fm: money(cs.prize), n: cs.scouts }), 'ok'); for (const x of cs.left.slice(0, 5)) { const [a, n] = x.split('|'); toast(t('se.' + a, { name: n }), a === 'left' || a === 'back' ? '' : 'ok'); } if (youths.length) toast(t('academy.new', { n: youths.length }), 'ok'); toast(t('cup.entered', { cup: t('cup.' + k.cup!.kind) }), 'ok'); }, 400); if (r === 1) { const pp = grantCareer(store.db.rewards, 'title'); if (pp) toast(t('report.reward', { pp }), 'ok'); } save(); toast(t('career.season', { n: k.league.season }), 'ok'); render(); };
     const root = $('aBody')!; const re = (msg?: string, kind: '' | 'ok' | 'err' = 'ok') => { save(); if (msg) toast(msg, kind); render(); };
     const fail = (r: string) => toast(t('mng.err.' + r), 'err');
-    for (const b of root.querySelectorAll<HTMLElement>('[data-up]')) b.onclick = () => { const r = startUpgrade(k, b.dataset.up as FacKey); if (r === 'ok') re(t('fac.started')); else fail(r); };
-    for (const b of root.querySelectorAll<HTMLElement>('[data-boost]')) b.onclick = () => { if (useBoost(k, store.db.rewards, b.dataset.boost as any)) re(t('mng.boosted')); };
-    for (const el of root.querySelectorAll<HTMLSelectElement>('.stf')) el.onchange = () => { const r = setStaff(k, el.dataset.k as any, +el.value); if (r === 'ok') re(t('toast.saved')); else { if (r === 'fm') fail('fm'); render(); } };
+    // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
+    for (const b of root.querySelectorAll<HTMLElement>('[data-up]')) b.onclick = async () => { const f = b.dataset.up as FacKey; const u = upgradeInfo(k, f); if (!u) return; const upk = upkeepAt(f, u.to);
+      const rows: [string, string][] = [[t('pay.cost'), money(u.cost)], [t('pay.time'), fmtLeft(u.ms)]]; if (upk) rows.push([t('pay.weekly'), money(upk)]); rows.push([t('pay.cash'), money(k.fm - u.cost)]);
+      if (!(await confirmPay(`${t('fac.' + f)} → ${t('fac.level', { n: u.to })}`, rows, t('pay.note.build')))) return;
+      const r = startUpgrade(k, f); if (r === 'ok') re(t('fac.started')); else fail(r); };
+    for (const b of root.querySelectorAll<HTMLElement>('[data-boost]')) b.onclick = async () => { if (!(await confirmPay(t('mng.boost'), [[t('pay.boost.left'), String(store.db.rewards.boosts)]], t('pay.note.boost')))) return; if (useBoost(k, store.db.rewards, b.dataset.boost as any)) re(t('mng.boosted')); };
+    for (const el of root.querySelectorAll<HTMLSelectElement>('.stf')) el.onchange = async () => { const sk = el.dataset.k as (typeof STAFF)[number]; const lv = +el.value, cur = k.staff[sk]; if (lv === cur) return;
+      const title = `${t('staff.' + sk)} → ${lv ? t('fac.level', { n: lv }) : t('fac.none')}`; const wages: [string, string] = [t('pay.wage'), `${money(staffWage(cur))} → ${money(staffWage(lv))}`];
+      const yes = lv > cur ? await confirmPay(title, [[t('pay.fee.sign'), money(2 * staffWage(lv))], wages, [t('pay.cash'), money(k.fm - 2 * staffWage(lv))]], t('pay.note.staff.up'))
+        : await confirmPay(title, [wages], t('pay.note.staff.down'), t('btn.confirm'), true);
+      if (!yes) { render(); return; } // vazgecildi: secim eski seviyeye doner
+      const r = setStaff(k, sk, lv); if (r === 'ok') re(t('toast.saved')); else { if (r === 'fm') fail('fm'); render(); } };
     if (tab === 'team') {
       bindSeg(root, (kk, v) => { if (kk === 'trKind') go('career', { ...c, tk: v }, false); else if (kk === 'trLv') go('career', { ...c, tl: +v }, false); });
       const tp = $('trPick'); if (tp) tp.onclick = () => {

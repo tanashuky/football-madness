@@ -65,9 +65,13 @@ const [W, H] = (process.env.SIZE || '852x393').split('x').map(Number); const LAN
   await pg.evaluate(() => { const k = window.FM.store.db.career; window.FM.go('career', { tab: 'match' }); }); await sleep(300);
   const play = await pg.$('#cPlay, [data-go="room"]'); if (play) { await play.click(); await sleep(300); }
   if ((await scr()) === 'room') {
-    ok('kariyer maç odasında hava satırı yok', await pg.evaluate((n) => ![...document.querySelectorAll('.drow span')].some((e) => e.textContent.trim() === n), LANG === 'en' ? 'Weather' : 'Hava'));
+    const NAMES = LANG === 'en' ? { clear: 'Clear', rain: 'Rain', snow: 'Snow', wind: 'Windy', heat: 'Hot' } : { clear: 'Açık', rain: 'Yağmurlu', snow: 'Karlı', wind: 'Rüzgârlı', heat: 'Sıcak' };
+    const cw = await pg.evaluate(async () => { const C = await import('./js/model/career.js'); const k = window.FM.store.db.career; const cnt = {}; const sv = [k.league.season, k.league.week];
+      for (let s = 1; s <= 100; s++) for (let w = 0; w < 10; w++) { k.league.season = s; k.league.week = w; const x = C.weekWeather(k); cnt[x] = (cnt[x] || 0) + 1; } [k.league.season, k.league.week] = sv; const a = C.weekWeather(k), b = C.weekWeather(k); return { now: a, same: a === b, cnt, cup: C.weekWeather(k, true) }; });
+    ok('kariyer: haftanın havası hep aynı sonucu verir; 1000 haftada oranlar %50/20/12/10/8 dolayında', cw.same && Math.abs(cw.cnt.clear - 500) < 70 && Math.abs(cw.cnt.rain - 200) < 55 && Math.abs(cw.cnt.wind - 120) < 45 && Math.abs(cw.cnt.heat - 100) < 45 && Math.abs(cw.cnt.snow - 80) < 40, JSON.stringify(cw.cnt));
+    ok('kariyer maç odasında haftanın havası yazıyor', await pg.evaluate((n) => [...document.querySelectorAll('.drow')].some((e) => e.textContent.includes(n)), NAMES[cw.now]), NAMES[cw.now]);
     await pg.click('#rStart'); await pg.waitForSelector('#mPause'); await sleep(700);
-    ok('kariyer maçı açık havada', await pg.evaluate(() => window.FM.sim.state().weather === 'clear' && !document.getElementById('mWx')));
+    ok('kariyer maçı haftanın havasıyla başlar', await pg.evaluate((w) => window.FM.sim.state().weather === w && (w === 'clear') === !document.getElementById('mWx'), cw.now), cw.now);
     await pg.evaluate(() => window.FM.sim.exit());
   } else console.log('   (kariyer maç odası açılamadı: ' + (await scr()) + ')');
   await br.close(); console.log(fails ? `BAŞARISIZ: ${fails}` : 'HEPSİ GEÇTİ', '· sayfa hataları:', errs.length ? [...new Set(errs)].slice(0, 6) : 'yok');

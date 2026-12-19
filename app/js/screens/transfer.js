@@ -4,9 +4,9 @@ import { $, html, raw } from '../core/html.js';
 import { t, money } from '../core/i18n.js';
 import { go, register, render } from '../core/router.js';
 import { store, save } from '../core/store.js';
-import { card, chk, confirmBox, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
+import { card, cd, chk, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
 import { FREE_WAGE } from '../model/manage.js';
-import { ROSTER_MAX, SCOUTS, fmtLeft, marketValue, overpaid, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
+import { ROSTER_MAX, SCOUTS, fmtLeft, marketValue, overpaid, scoutCost, scoutMs, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
 import { acceptBid, acceptCounter, buyNow, canDeal, declineBid, findMarket, listPlayer, market, nextWeek, offerOf, promoteYouth, quickSell, sendOffer, skipWindow, unlist, withdrawOffer } from '../model/transfer.js';
 import { track } from '../model/missions.js';
 import { CLAUSES, LOAN_FEES, clauseWage, exerciseOption, loanFee, maxYears, payClause, releasePlayer, renew, renewDemand } from '../model/contracts.js';
@@ -63,7 +63,7 @@ export function bindWindowBar(k) {
         s.onclick = async () => { if (await confirmBox(t('tw.skip.confirm'), t('tw.skip')))
             say(skipWindow(k)); };
 }
-const left = (until) => fmtLeft(until - Date.now());
+const left = (until) => cd(until); // canli geri sayim (oyun saati)
 const poolRows = (k) => {
     const f = V.f;
     const all = market(k);
@@ -152,43 +152,81 @@ export function bindRenew(root, k, re, fail) {
             s.k = b.dataset.sort;
             s.d = COLS[s.k].num ? -1 : 1;
         } render(); };
+    // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
     for (const b of root.querySelectorAll('[data-scout]'))
-        b.onclick = () => { const r = startScout(k, +b.dataset.scout, ($('scPos').value || '')); if (r === 'ok') {
-            track(store.db, { t: 'scout' });
-            re(t('scout.started'));
-        }
-        else
-            fail(r); };
+        b.onclick = async () => {
+            const i = +b.dataset.scout;
+            const free = i === 0 && k.scoutFree > 0;
+            const pos = ($('scPos').value || '');
+            const rows = [[t('pay.cost'), free ? `${t('pay.free')} (${k.scoutFree})` : money(scoutCost(i))], [t('pay.time'), fmtLeft(scoutMs())]];
+            if (!free)
+                rows.push([t('pay.cash'), money(k.fm - scoutCost(i))]);
+            if (!(await confirmPay(t('scout.' + SCOUTS[i].id), rows, t('pay.note.scout'))))
+                return;
+            const r = startScout(k, i, pos);
+            if (r === 'ok') {
+                track(store.db, { t: 'scout' });
+                re(t('scout.started'));
+            }
+            else
+                fail(r);
+        };
+    const askSign = (p) => confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), money(p.wage || wageFor(p.gg))]], t('pay.note.sign'));
     const ss = $('scSign');
     if (ss)
-        ss.onclick = () => { if (canDeal(k) && signFound(k))
+        ss.onclick = async () => { const f = k.scout.found; if (!f || !canDeal(k) || !(await askSign(f)))
+            return; if (signFound(k))
             re(t('scout.signed')); };
     const sd = $('scDrop');
     if (sd)
         sd.onclick = () => { k.scout.found = null; re(); };
     for (const b of root.querySelectorAll('[data-cacc]'))
-        b.onclick = () => { const r = acceptCounter(k, b.dataset.cacc); if (r === 'ok') {
-            track(store.db, { t: 'market' });
-            re(t('mng.bought'));
-        }
-        else
-            fail(r); };
+        b.onclick = async () => {
+            const o = k.tw.offers.find((x) => x.id === b.dataset.cacc);
+            if (!o)
+                return;
+            if (!(await confirmPay(`${t('pl.buy')}: ${o.name}`, [[t('pay.fee.transfer'), money(o.counter || 0)], [t('pay.cash'), money(k.fm - (o.counter || 0))]], t('pay.note.sign'))))
+                return;
+            const r = acceptCounter(k, o.id);
+            if (r === 'ok') {
+                track(store.db, { t: 'market' });
+                re(t('mng.bought'));
+            }
+            else
+                fail(r);
+        };
     for (const b of root.querySelectorAll('[data-owd]'))
         b.onclick = () => { withdrawOffer(k, b.dataset.owd); re(); };
     for (const b of root.querySelectorAll('[data-bacc]'))
-        b.onclick = () => { const r = acceptBid(k, b.dataset.bacc); if (r === 'ok') {
-            track(store.db, { t: 'sale' });
-            re(t('mng.sold'));
-        }
-        else
-            fail(r); };
+        b.onclick = async () => {
+            const l = k.tw.listings.find((x) => x.id === b.dataset.bacc);
+            const p = k.roster.find((x) => x.id === b.dataset.bacc);
+            if (!l || !l.offer || !p)
+                return;
+            if (!(await confirmPay(`${t(l.loan ? 'loan.out' : 'mng.sell')}: ${p.name}`, [[t('pay.offer'), money(l.offer.amount)], [t('pay.buyer'), l.offer.club]], t(l.loan ? 'pay.note.loanout' : 'pay.note.sale'), t('btn.confirm'), !l.loan)))
+                return;
+            const r = acceptBid(k, l.id);
+            if (r === 'ok') {
+                track(store.db, { t: 'sale' });
+                re(t('mng.sold'));
+            }
+            else
+                fail(r);
+        };
     for (const b of root.querySelectorAll('[data-bdec]'))
         b.onclick = () => { declineBid(k, b.dataset.bdec); re(); };
     for (const b of root.querySelectorAll('[data-unl]'))
         b.onclick = () => { unlist(k, b.dataset.unl); re(); };
     for (const b of root.querySelectorAll('[data-promo]'))
-        b.onclick = () => { if (promoteYouth(k, b.dataset.promo))
-            re(k.tw.open ? t('youth.promoted') : t('youth.promoted.nocup')); };
+        b.onclick = async () => {
+            const y = k.youth.find((x) => x.id === b.dataset.promo);
+            if (!y)
+                return;
+            if (!(await confirmPay(`${t('youth.promote')}: ${y.name}`, [[t('pay.wage'), money(y.wage || wageFor(y.gg))]], t('pay.note.sign'))))
+                return;
+            if (promoteYouth(k, y.id))
+                re(k.tw.open ? t('youth.promoted') : t('youth.promoted.nocup'));
+        };
 }
 const dr = (lab, val) => html `<div class="drow"><span>${lab}</span><b>${val}</b></div>`;
 // ---- futbolcu sayfasi: kimlik | kiyas ve ek islemler | islemler (ana dugme sag altta) ----
@@ -282,28 +320,51 @@ register('player', (c) => {
             const back = (msg) => { save(); toast(msg, 'ok'); go('career', { tab: 'renew' }); };
             const fail = (r) => toast(t('mng.err.' + r), 'err');
             const sg = () => ({ y: +($('sgY')?.value || 3), c: +($('sgC')?.value || 3) });
+            // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
+            const seasons = (n) => t('pay.seasons', { n });
+            const wageRow = [t('pay.wage'), money(Math.round((p.wage || wageFor(p.gg)) * (it && it.ti < 0 ? FREE_WAGE : 1)))];
             const pb = $('pBuy');
-            if (pb)
-                pb.onclick = () => { const r = buyNow(k, p.id, sg().y, sg().c); if (r === 'ok') {
-                    track(store.db, { t: 'market' });
-                    back(t('mng.bought'));
-                }
-                else
-                    fail(r); };
+            if (pb && it)
+                pb.onclick = async () => {
+                    const y = sg().y, cl = sg().c;
+                    const fee = it.ask || 0;
+                    if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
+                        return;
+                    const r = buyNow(k, p.id, y, cl);
+                    if (r === 'ok') {
+                        track(store.db, { t: 'market' });
+                        back(t('mng.bought'));
+                    }
+                    else
+                        fail(r);
+                };
             const po = $('pOffer');
             if (po && it)
-                po.onclick = () => { const amt = Math.round(((it.ti < 0 ? it.ask : marketValue(p)) * +$('pOfferPct').value) / 1000) * 10; if (sendOffer(k, p.id, amt, sg().y, sg().c) === 'ok') {
-                    track(store.db, { t: 'market' });
-                    save();
-                    toast(t('pl.offer.sent'), 'ok');
-                    render();
-                } };
+                po.onclick = async () => {
+                    const amt = Math.round(((it.ti < 0 ? it.ask : marketValue(p)) * +$('pOfferPct').value) / 1000) * 10;
+                    const y = sg().y, cl = sg().c;
+                    if (!(await confirmPay(`${t('pl.offer')}: ${p.name}`, [[t('pay.offer'), money(amt)], wageRow, [t('pay.years'), seasons(y)]], t('pay.note.offer'))))
+                        return;
+                    if (sendOffer(k, p.id, amt, y, cl) === 'ok') {
+                        track(store.db, { t: 'market' });
+                        save();
+                        toast(t('pl.offer.sent'), 'ok');
+                        render();
+                    }
+                };
             const pc = $('pCounter');
             if (pc)
-                pc.onclick = () => { const r = acceptCounter(k, p.id); if (r === 'ok')
-                    back(t('mng.bought'));
-                else
-                    fail(r); };
+                pc.onclick = async () => {
+                    const o = k.tw.offers.find((x) => x.id === p.id);
+                    const fee = o && o.counter ? o.counter : 0;
+                    if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.fee.transfer'), money(fee)], wageRow, [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
+                        return;
+                    const r = acceptCounter(k, p.id);
+                    if (r === 'ok')
+                        back(t('mng.bought'));
+                    else
+                        fail(r);
+                };
             const pq = $('pQuick');
             if (pq)
                 pq.onclick = async () => { if (!(await confirmBox(t('mng.sell.confirm', { name: p.name, fm: money(sellPrice(p)) }), t('mng.sell'), true)))
@@ -336,7 +397,8 @@ register('player', (c) => {
                 pu.onclick = () => { unlist(k, p.id); save(); render(); };
             const ps = $('pSign');
             if (ps)
-                ps.onclick = () => { if (canDeal(k) && signFound(k))
+                ps.onclick = async () => { if (!canDeal(k) || !(await confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), money(p.wage || wageFor(p.gg))]], t('pay.note.sign'))))
+                    return; if (signFound(k))
                     back(t('scout.signed')); };
             const pcl = $('pClause');
             if (pcl && it)
@@ -349,27 +411,43 @@ register('player', (c) => {
                     fail(r); };
             const plo = $('pLoan');
             if (plo)
-                plo.onclick = () => { const x = readTerms('lr', v0); if (sendLoanOffer(k, p.id, x.fee, x.terms) === 'ok') {
-                    save();
-                    toast(t('loan.sent', { fm: money(x.fee) }), 'ok');
-                    render();
-                } };
+                plo.onclick = async () => {
+                    const x = readTerms('lr', v0);
+                    if (!(await confirmPay(`${t('loan.req')}: ${p.name}`, [[t('pay.loanfee'), money(x.fee)], [t('pay.wage'), money(Math.round(((p.wage || 0) * x.terms.share) / 100))], [t('pay.years'), seasons(x.terms.years)]], t('pay.note.offer'))))
+                        return;
+                    if (sendLoanOffer(k, p.id, x.fee, x.terms) === 'ok') {
+                        save();
+                        toast(t('loan.sent', { fm: money(x.fee) }), 'ok');
+                        render();
+                    }
+                };
             const pop = $('pOpt');
             if (pop)
-                pop.onclick = () => { const r = exerciseOption(k, p.id); if (r === 'ok') {
-                    save();
-                    toast(t('mng.bought'), 'ok');
-                    render();
-                }
-                else
-                    fail(r); };
+                pop.onclick = async () => {
+                    const fee = (p.loan && p.loan.opt) || 0;
+                    if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.option'), money(fee)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
+                        return;
+                    const r = exerciseOption(k, p.id);
+                    if (r === 'ok') {
+                        save();
+                        toast(t('mng.bought'), 'ok');
+                        render();
+                    }
+                    else
+                        fail(r);
+                };
             const prn = $('pRenew');
             if (prn)
-                prn.onclick = () => { if (renew(k, p.id, +$('cnY').value, +$('cnC').value)) {
-                    save();
-                    toast(t('con.renewed'), 'ok');
-                    render();
-                } };
+                prn.onclick = async () => {
+                    const y = +$('cnY').value, cl = +$('cnC').value;
+                    if (!(await confirmPay(`${t('con.renew')}: ${p.name}`, [[t('pay.wage'), `${money(p.wage || 0)} → ${money(renewDemand(k, p, cl))}`], [t('pay.years'), seasons(y)]], t('pay.note.renew'))))
+                        return;
+                    if (renew(k, p.id, y, cl)) {
+                        save();
+                        toast(t('con.renewed'), 'ok');
+                        render();
+                    }
+                };
             const pll = $('pLoanList');
             if (pll)
                 pll.onclick = () => { const x = readTerms('lo', v0); if (listLoan(k, p.id, x.fee, x.terms) === 'ok') {

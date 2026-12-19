@@ -8,7 +8,7 @@ import { bindSeg, card, pane, segc, stars, stepper, tag, toast } from '../core/u
 import { crestSvg } from '../core/crest.js';
 import { DIFFS, MM_ORDER, botTeamIn, mmRoster, mmStrength, mmTeamIn, mmUserTeamIn, tplById } from '../model/templates.js';
 import { botLeagueTeamIn } from '../model/bots.js';
-import { applyMyResult, form } from '../model/career.js';
+import { applyMyResult, form, weekWeather } from '../model/career.js';
 import { MATCH_MIN, matchLineup, unavailable } from '../model/manage.js';
 import { applyCupResult } from '../model/cup.js';
 import { avgGG, ensureLineup, reslot, userTeamIn } from '../model/club.js';
@@ -117,7 +117,7 @@ register('room', (c) => {
         <div class="row"><button class="btn sm" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('team.squad')}</button><button class="btn sm" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('team.tactics')}</button></div>`, 'grow');
     return { title: html `${t('room.title')}<span class="fx"><em>${label}</em>${crestSvg(a[0], 18)}${a[1]} – ${b[1]}${crestSvg(b[0], 18)}</span>`, tabs: c.kind === 'career' ? careerTabs('match') : undefined, onTab: onCareerTab,
         html: html `<div class="lay room">${pane('', card(t('room.opp'), html `<div class="idc">${crestSvg(oppB, 40)}<div><div class="nm" style="font-size:1.25em">${opp.name}</div>${mm ? stars(mmStrength(c.tpl).stars) : ''}</div></div>
-        <div style="margin-top:8px">${dr(t('squad.gg'), String(avgGG(opp)))}${dr(t('tactics.formation.short'), opp.formation)}${dr(t('tactics.doctrine.short'), DOCTRINES[opp.tactic.doctrine].label)}${dr(t('mm.diff'), t('diff.' + c.diff))}${mm ? dr(t('mm.weather'), t('wx.' + (c.weather || 'clear'))) : ''}${c.kind === 'career' && k && !c.cup ? dr(t('career.form'), form(k.league, c.oppIdx).map((x) => (x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'))).join(' ') || '–') : ''}</div>`, 'grow', c.cup ? t('cup.knockout') : ''))}
+        <div style="margin-top:8px">${dr(t('squad.gg'), String(avgGG(opp)))}${dr(t('tactics.formation.short'), opp.formation)}${dr(t('tactics.doctrine.short'), DOCTRINES[opp.tactic.doctrine].label)}${dr(t('mm.diff'), t('diff.' + c.diff))}${dr(t('mm.weather'), t('wx.' + (mm ? c.weather || 'clear' : k ? weekWeather(k, !!c.cup) : 'clear')))}${c.kind === 'career' && k && !c.cup ? dr(t('career.form'), form(k.league, c.oppIdx).map((x) => (x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'))).join(' ') || '–') : ''}</div>`, 'grow', c.cup ? t('cup.knockout') : ''))}
       ${pane('fix', mid, c.kind === 'career' ? html `<div class="pfoot"><button class="btn" id="rSim">${t('room.instant')}</button></div>`
             : html `<div class="pfoot"><button class="btn" id="rSquad" data-go="squad" data-ctx='${JSON.stringify({ from: c })}'>${t('team.squad')}</button><button class="btn" id="rTactics" data-go="tactics" data-ctx='${JSON.stringify({ from: c })}'>${t('room.tactics.full')}</button></div>`)}
       ${pane('', card(t('mm.mode'), html `${segc('', 'mode', [['sim', t('mode.sim')], ['team', t('mode.team')]], s.mode)}<div style="height:10px"></div>${segc(t('room.camera'), 'cam', [['full', t('cam.full')], ['length', t('cam.tall')], ['near', t('cam.near')]], s.cam)}`, 'grow', t('room.mode.team') + ' ' + t('room.mode.sim')))}</div>`,

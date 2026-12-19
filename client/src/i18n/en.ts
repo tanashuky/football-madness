@@ -2,6 +2,13 @@
 export const en: Record<string, string> = {
   'app.name': 'Football Madness',
   'nav.back': 'Back', 'nav.home': 'Main menu',
+  'btn.confirm': 'Confirm',
+  'pay.cost': 'You pay', 'pay.weekly': 'Weekly upkeep', 'pay.wage': 'Weekly wage', 'pay.time': 'Duration', 'pay.cash': 'Cash left', 'pay.fee.sign': 'Signing fee', 'pay.fee.transfer': 'Transfer fee', 'pay.offer': 'Offer', 'pay.buyer': 'Buyer',
+  'pay.years': 'Contract', 'pay.seasons': '{n} seasons', 'pay.loanfee': 'Loan fee', 'pay.option': 'Option fee', 'pay.free': 'Free search', 'pay.boost.left': 'Boosts you have',
+  'pay.note.build': 'Construction cannot be cancelled once it starts. Nothing else can be built until it ends.', 'pay.note.staff.up': 'The signing fee is not refunded, even if you lower the level later. The wage is paid every match week.',
+  'pay.note.staff.down': 'The signing fee you paid does not come back. Raising the level again costs a new fee.', 'pay.note.boost': 'Uses one boost and cuts 4 hours. This cannot be undone.',
+  'pay.note.scout': 'A search cannot be cancelled once it starts.', 'pay.note.coach': 'The wage is paid every match week. You can let the coach go at any time.', 'pay.note.sign': 'The wage is paid every match week for the whole contract. This cannot be undone.',
+  'pay.note.offer': 'If the offer is accepted, the amount leaves your cash. You can withdraw it until the answer arrives.', 'pay.note.sale': 'A sale cannot be undone.', 'pay.note.loanout': 'The player leaves your squad for the loan period.', 'pay.note.renew': 'The new wage applies at once. This cannot be undone.',
   'btn.ok': 'OK', 'btn.cancel': 'Cancel', 'btn.save': 'Save', 'btn.continue': 'Continue', 'btn.start': 'Start', 'btn.delete': 'Delete', 'btn.close': 'Close', 'btn.apply': 'Apply',
   'toast.saved': 'Saved',
   'sys.offline': 'No connection · Career is playable', 'sys.online': 'Connected', 'sys.soon': 'Coming soon', 'sys.soon.desc': 'This section opens in the next release.',

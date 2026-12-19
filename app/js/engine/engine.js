@@ -60,7 +60,7 @@ export const P = {
     reactMate: 0.25, // hedeflenmemis takim arkadasinin tepki suresi
     tackleRate: 0.22, // temas mesafesinde mudahale denemesi (1/s), baskiyla artar
     accel: 12, // oyuncu ivmesi (m/s2): durdugu yerden tam hiza ~0,6 s, 180 derece donus hiz kaybi
-    sprintDrain: 0.12, // sprintte (insan ve bot) saniye basina kondisyon kaybi
+    sprintDrain: 0.12, // sprintte (insan ve bot) saniye basina kondisyon kaybi, 15 dakikalik olcekte; baska surede sprintLoss olcekler
     contestWin: 0.25, // sahipsiz top mucadelesi penceresi (s): bu kadar yakin yetisenler mucadele eder
     contestLate: 0.8, // pencere icinde gec kalanin agirlik kaybi (penceren sonunda)
     contestTackle: 1.25, // pencerede Mudahale basanin agirlik carpani
@@ -1336,7 +1336,9 @@ export const WEATHER = {
     rain: { fric: 0.88, rest: 0.9, skid: 1.05, wind: 0, ctrl: 1.3, ctrlV: 3, sigma: 1.06, speed: 0.98, accel: 0.92, drain: 1.05, injury: 1.25 }, // islak zemin: top kayar, kontrol zor
     snow: { fric: 1.3, rest: 0.6, skid: 0.85, wind: 0, ctrl: 1.2, ctrlV: 1, sigma: 1.06, speed: 0.95, accel: 0.9, drain: 1.1, injury: 1.1 }, // agir zemin: top tutar, kosu yavas
     wind: { fric: 1, rest: 1, skid: 1, wind: 8, ctrl: 1, ctrlV: 0, sigma: 1.03, speed: 1, accel: 1, drain: 1, injury: 1 }, // havadaki top suruklenir (falsoya eklenir ya da onu keser)
-    heat: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1.25, injury: 0.85 }, // sicak: kondisyon hizli duser
+    // sicak: kondisyon hizli duser. Sakatlik riski kondisyona bagli oldugu icin yorgunluk tek basina riski ~%80 artirir; dogrudan carpan bunu dengeler ki
+    // sicak, yagmur ve kardan daha cok sakatlik cikarmasin (kullanici istegi: sakatlik yagmur ve karda artar; karar 19 Aralik 2026)
+    heat: { fric: 1, rest: 1, skid: 1, wind: 0, ctrl: 1, ctrlV: 0, sigma: 1, speed: 1, accel: 1, drain: 1.25, injury: 0.65 },
 };
 export const WEATHER_LIST = ['clear', 'rain', 'snow', 'wind', 'heat'];
 export function weatherOf(kind, seed) {
@@ -1354,6 +1356,10 @@ let WX = weatherOf('clear', 0); // gecerli macin havasi: her adimin basinda (ve 
 const WIND_K = 0.18; // ruzgarin havadaki topa ivmesi: hiz (m/s) x bu (8 m/s ruzgar ~1,4 m/s2; guclu bir falso kadar: 2 s havada kalan top ~3 m suruklenir)
 // oyuncular zemine kismen uyum saglar: pas siddetini hesaplarken surtunme farkinin yarisini hesaba katarlar
 const planFric = () => P.ballFric * (1 + (WX.fric - 1) * 0.5);
+// Sprint kaybi mac saatine gore islenir (karar 19 Aralik 2026: oyun metrikleri, mac suresi ne secilirse secilsin 90 dakika uzerinden calisir).
+// P.sprintDrain 15 dakikalik olcekteki (saat hizi 6) saniye basina kayiptir; baska surede saat hiziyla olceklenir: kisa macta saniye basina
+// daha cok, macin tamaminda ayni toplam. (Temel kondisyon dususu ve sakatlik zaten mac saatine gore isliyordu.)
+const sprintLoss = (dt) => P.sprintDrain * (P.clockRate / 6) * WX.drain * dt;
 // ---------- Top fizigi ----------
 const G = 9.81;
 // bir adim ileri: havada yercekimi ve hafif direnc, yerde ustel surtunme, inişte sekme, falso yana ivme
@@ -2002,7 +2008,7 @@ function updateAnchorsAndMove(st) {
                     ty = carrier.y;
                     urg = inp.sprint ? 1 : 0.8;
                     if (inp.sprint)
-                        p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
+                        p.k = Math.max(0, p.k - sprintLoss(st.dt));
                 }
                 else if (mag > 0.15) {
                     const k = Math.min(1, mag);
@@ -2038,7 +2044,7 @@ function updateAnchorsAndMove(st) {
                         urg = (inp.sprint ? 1.0 : 0.72) * k;
                     }
                     if (inp.sprint)
-                        p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * st.dt);
+                        p.k = Math.max(0, p.k - sprintLoss(st.dt));
                 }
             }
             // ver-kac (karar 18 Aralik): kullanici kendi pasi yoldayken Ara'ya bastiysa pasi veren ileri kosar; ofsayt cizgisini gecmez,
@@ -2092,7 +2098,7 @@ function updateAnchorsAndMove(st) {
             }
             const sp = p.speedBase * kf(p.k) * urg * (p.injured ? 0.5 : 1);
             if (urg >= 0.98 && p.pos !== 'GK' && !(ctl && ctl.player === p))
-                p.k = Math.max(0, p.k - P.sprintDrain * WX.drain * dt); // botun tam hiz kosusu da kondisyon yakar
+                p.k = Math.max(0, p.k - sprintLoss(dt)); // botun tam hiz kosusu da kondisyon yakar
             moves.set(p, moveToward(p, tx, ty, sp, dt, p.pos === 'GK' ? P.accel * 2.5 : nearGuard(guard, p) ? P.accel * 4 : P.accel)); // kaleci patlayici; duran top cemberinde sert fren
             face(p, st.ball.x - p.x, st.ball.y - p.y, 0.3);
         }
@@ -3597,7 +3603,7 @@ function userCarrier(st, c, ctl) {
     // top surme: joystick yonunde; sprint (dis halka) belirgin hizli ama top one acilir ve kondisyon yakar
     const sp = c.speedBase * kf(c.k) * (inp.sprint ? 1.0 : 0.66) * Math.min(1, mag);
     if (inp.sprint)
-        c.k = Math.max(0, c.k - P.sprintDrain * WX.drain * st.dt);
+        c.k = Math.max(0, c.k - sprintLoss(st.dt));
     const [nx, ny, vx, vy] = moveToward(c, c.x + dx * 4, c.y + dy * 4, sp, st.dt);
     c.x = clamp(nx, 0.5, L - 0.5);
     c.y = clamp(ny, 0.5, W - 0.5);

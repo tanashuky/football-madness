@@ -597,3 +597,47 @@ Kullanıcı hava paketi sürerken yazdı (22:33): "beni bekleme, 3. çalışmay�
 **Yayın:** `main` 75e345a; `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `ios-testflight` 12. çalışma başarılı, paket TestFlight'a 1.0 (12) olarak yüklendi (18 Aralık 23:54 TSİ). 1.0 (12) hava durumunu da içerir. Bu paketten önce 13 betik ve 5 boyutta ekran görüntüleri hatasız geçti.
 
 **Sırada (kullanıcı kararı bekleyenler):** tesis ve hava değerlerinin onayı; yeni tesislerin TS'ye girmesi; gelişine penceresinin bütün tuşlara yayılması; online duraklatma hakkı; App Store sürümünde iPhone'da "Çıkış"; 1. madde (vuruş kontrolü, güç barı) için yeni geri bildirim.
+
+## 19 Aralık sabahı: onay pencereleri, oyun saati, canlı sayaçlar, 90 dakika ölçeği, hava düzeltmeleri
+
+Kullanıcı mesajları (09:00, 09:10, 09:24):
+- "Tesisler kafama yatmadı… başka kurgu yapalım, bırak bence yukardaki tesis güncellemelerini ve kontrollerini." → **tesis dengesi işi durduruldu** (uzun kariyer simülasyonu, maliyet incelemesi, TS'ye ekleme). Yeni kurgu kullanıcıdan bekleniyor. Mevcut eklentiler ve antrenman tesisi oyunda duruyor; kaldırılıp kaldırılmayacağı soruldu.
+- "sayaçları düzeltmemiz lazım. Bunların bizim oyunumuzun global saatine göre belirlenmesi lazım (ki cihaz saati değiştirilerek manipüle edilmesinler)" · "ekranda saniyelerine kadar canlı görülebilmeliler."
+- "ekipler ekranında. oyunun ekonomisi kolay olmamalı! ben ligde 3. maçımdayım, son seviye taktik antrenman ekibi… getirebiliyorum." → kural önerisi gönderildi, **karar bekliyor** (aşağıda).
+- "bizde kaydet ya da onayla gibi bir süreç koymamışız… parayı aldı benden. sonra yok'a tıkladım, gitti… param da gitti, geri gelmedi."
+- "maç süresi kısaldığında, yorgunluk düşmüyor… oyun metrikleri her zaman 90 dakika üzerinden çalışmalı."
+- Önceki mesajdan: sıcakta sakatlık sorusu, kariyer/online'da havanın rastlantısal olması beklentisi, İngilizcede süre kısaltmaları.
+
+**1. Onay pencereleri** (`core/ui.ts` `confirmPay`): para çıkan, sürekli gider başlatan ya da geri alınamayan her işlem önce sorulur; pencere ödenecek tutarı, haftalık gideri, süreyi ve kasada kalanı satır satır, altında kuralı yazar. Kapsam: inşaat, güçlendirme, ekip (yükseltme ve gönderme; göndermede kırmızı düğme ve "imza ücreti geri gelmez"), kişisel antrenör (yalnız yükseltirken), scout, scout imzası, serbest imza / satın alma, teklif, karşı teklifi kabul, gelen teklifi kabul, kiralık isteme, opsiyon, sözleşme uzatma, altyapıdan kadroya alma. Vazgeçince hiçbir şey değişmez, seçim kutusu eski değerine döner. Sorulmayanlar: bilet fiyatı, antrenörü bırakma, satış listesine koyma, antrenman başlatma (para kaybı yok).
+   Kullanıcının olayı: ekip seçim kutusunda "Seviye 5 · 1.280.000 €" haftalık maaştır; seçer seçmez 2 haftalık maaş (2.560.000 €) imza ücreti kesiliyordu ve "Yok"a dönünce iade edilmiyordu. Kural aynı (iade yok), ama artık iki yönde de soruluyor.
+
+**2. Oyun saati** (`model/clock.ts`, `core/clock.ts`, `server/supabase/functions/time`):
+- Model artık `Date.now()` yerine `gameNow()` kullanır (inşaat, antrenman, scout, günlük seans sınırı, görevler, günlük ödül sınırı, defter zamanı). İstemci açılışta sunucu saatini alır ve arada `performance.now()` ile ilerler; cihaz saatini değiştirmek etkilemez.
+- Eşitleme: açılışta, uygulama öne gelince, bağlantı gelince, 10 dakikada bir. Sunucu tarafı yeni bir Edge Function (`time`, kimlik istemez, yalnız saat döner); `supabase-deploy` iş akışı yayınlar ve yanıt verdiğini denetler.
+- Çevrimdışı: saat son bilinen oyun saatinden sürer, yalnız uygulama açıkken ilerler; bağlantı gelince gerçek saate atlar.
+- Güvenlik ağı: o cihazda sunucu saati hiç alınamadıysa eski davranış (cihaz saati). Fonksiyon yayınlanamazsa sayaçlar bozulmaz, yalnız koruma devreye girmez.
+- Oyun günü 00:00 TSİ (UTC+3), hafta pazartesi; cihazın saat dilimi değiştirilerek günlük sınırlar yenilenemez. Türkiye'deki oyuncu için gün anahtarları öncekiyle aynı (sayaç sıfırlanmaz).
+- Kayıt eşitlemesinin `updatedAt` damgası cihaz saatinde bırakıldı (istenmedi; ayrı iş).
+
+**3. Canlı sayaçlar:** `cd(until)` öğeleri saniyede bir güncellenir (2g 03:14:08 · 3:14:08 · 14:08). Süresi dolan iş hangi ekranda olunursa olunsun işlenir ve bildirilir (maçta bekler); 20 saniyelik ekran yenileme kaldırıldı. Süre kısaltmaları dile göre (g/s/dk/sn · d/h/m/s).
+
+**4. 90 dakika ölçeği:** incelemede temel kondisyon düşüşü ve sakatlık zaten maç saatine bağlıydı; **sprint kaybı gerçek saniyeye bağlıydı** (kısa maçta toplamı az). `sprintLoss` saat hızıyla ölçekler (15 dakikalık ölçek referans). Maç sonu kondisyon (bot-bot): 4 dk 46,8 · 6 dk 47,5 · 10 dk 47,4 · 15 dk 47,3 (önce 4 dk 52,2). 15 dakikalık ölçekte sonuçlar yayındaki motorla birebir aynı (`CR=6 tests/same.ts`); 10 dakikalık ölçek değişti (bot lig maçları). Gol, şut, faul gibi olay sayıları oynanan süreyle orantılı kalır; bu ayrı bir konu.
+   Not: kullanıcının cümlesi "yorgunluk düşmüyor" idi; bunu "kısa maçta futbolcular yeterince yorulmuyor" diye okudum. Kadro ekranındaki haftalık yorgunluk (+9 oynayan, −8 toparlanma) süreden bağımsız, ona dokunulmadı.
+
+**5. Sıcakta sakatlık:** önceki ayarda en çok sakatlık sıcakta çıkıyordu (+%54; yağmur +%36, kar +%32), çünkü kondisyon hızlı düşüyor ve risk kondisyona bağlı. Kullanıcı kar ve yağmur demişti. Doğrudan çarpan 0,85 → 0,65; yeni ölçüm (150 maç): 0,31 sakatlık (+%11), kondisyon 44,5.
+
+**6. Kariyerde rastlantısal hava:** `weekWeather(c)` kariyerin başlangıç anı + sezon + haftadan türetir; o haftanın bütün maçları aynı havada (kullanıcının maçı, botların maçları, anında simülasyon). Maç odasında yazar. Oranlar öneri: açık 50, yağmurlu 20, rüzgârlı 12, sıcak 10, karlı 8. Online için karar belgeye yazıldı.
+
+**Açık kararlar (kullanıcıya soruldu):**
+- Ekipler: şu an her seviye doğrudan seçilebiliyor ve **kasa eksiye düşünce hiçbir şey olmuyor** (maaş fren değil). Öneri: sırayla tek seviye, aynı ekip için 4 maç haftası bekleme, imza için kasada imza + 8 haftalık toplam gider, kasa eksideyse hafta sonunda en pahalı ekip bir seviye düşer.
+- Mevcut eklentiler ve antrenman tesisi: yeni kurguya kadar kalsın mı, kaldırılsın mı.
+
+**Araç:** `client/tests/career-sim.mjs` oyunun kendi model koduyla sezonlarca kariyer oynatır (sim oyuncu politikası, defter kategorileri). Tesis incelemesi için yazıldı, iş durdu; ekonomi kurgusu (ekipler, yeni tesis kurgusu) için kullanılabilir. Tek 2 sezonluk denemede ekip maaşlarının geliri nasıl yuttuğu görüldü.
+
+**Denemeler:** `design/uygulama/confirm.cjs` (852×393, 667×375, İngilizce), `clock.cjs` (sunucu 5 gün ileride, cihaz saati 30 gün ileri alınır, çevrimdışı açılış, hiç eşitlenmemiş kurulum, bulut kapalı, oyun günü New York saat diliminde, süre yazımı), `weather.cjs` (kariyer havası ve oranlar), `facilities.cjs` ve `flows.cjs` onayla güncellendi. Motor: `tests/same.ts` (`CR=6`), `tie.ts`, `user.ts`, `wxphys.ts`.
+
+**Bilinen sınırlar:**
+- `time` fonksiyonuna bu ortamdan erişemiyorum; uçtan uca denetim iş akışındaki istekle yapılıyor (durum kodu ve `t` alanı). Telefonda gerçek davranışı kullanıcı görecek.
+- iPhone'da uygulama arka plandayken `performance.now()` durabilir; öne gelince yeniden eşitlenir, çevrimdışıysa arka planda geçen süre sayılmaz.
+- Teknik bilgisi olan biri kaydı ya da ağ isteğini yine de değiştirebilir; hedef cihaz saatini değiştirme hilesi.
+

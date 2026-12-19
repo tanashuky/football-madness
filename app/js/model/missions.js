@@ -1,3 +1,6 @@
+// Gorevler (Kariyer, Surum 1): her gun 3 gorev (1 sabit giris + 2 degisen), her hafta 3 gorev. Gunluk gorev odulu guclendirmedir
+// (gunde en fazla 2, odul defteri tavani); giris 50 FM; haftalik gorev 300 FM x Kariyer gelir carpani. Sezon pasi puani Surum 2'de eklenecek.
+import { gameDate, gameDayKey, gameNow } from './clock.js';
 import { CAREER_K, addLedger } from './career.js';
 import { grantBoost } from './rewards.js';
 export const DAILY_POOL = ['train', 'analysis', 'market', 'match'];
@@ -5,11 +8,12 @@ export const WEEKLY_POOL = [
     { id: 'win2', goal: 1, cat: 'match' }, { id: 'clean', goal: 1, cat: 'match' }, { id: 'awaywin', goal: 1, cat: 'match' },
     { id: 'train3', goal: 3, cat: 'dev' }, { id: 'youth2', goal: 2, cat: 'dev' }, { id: 'sale', goal: 1, cat: 'eco' }, { id: 'scout', goal: 1, cat: 'eco' },
 ];
-const dayKey = (now) => { const d = new Date(now); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const weekKey = (now) => { const d = new Date(now); const day = (d.getDay() + 6) % 7; const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day); return `${mon.getFullYear()}-${mon.getMonth() + 1}-${mon.getDate()}`; };
+// gun ve hafta oyun saatine gore doner (00:00 TSI, hafta pazartesi baslar); cihazin saati ya da saat dilimi degistirilerek yenilenmez
+const dayKey = (now) => gameDayKey(now);
+const weekKey = (now) => gameDate(now).week;
 export const emptyMissions = () => ({ day: '', daily: [], week: '', weekly: [], streak: 0 });
 // gun / hafta degistiyse yeni gorevler; giris gorevi oyunu acinca tamamlanir
-export function roll(db, now = Date.now()) {
+export function roll(db, now = gameNow()) {
     const m = db.missions;
     const dk = dayKey(now), wk = weekKey(now);
     if (m.day !== dk) {

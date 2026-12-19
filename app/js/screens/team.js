@@ -5,7 +5,7 @@ import { $, html, raw } from '../core/html.js';
 import { t, money, opts as iopts } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
 import { save } from '../core/store.js';
-import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast } from '../core/ui.js';
+import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast, confirmPay } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
 import { mmLast, mmSave, teamSrc } from './teamsrc.js';
@@ -51,7 +51,17 @@ register('squad', (c) => {
             }
             const cs = $('sqCoach');
             if (cs)
-                cs.onchange = () => { rp(sel).coach = +cs.value; save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); };
+                cs.onchange = async () => {
+                    const lv = +cs.value, cur = rp(sel).coach || 0; // surekli gider baslatan secim once sorulur
+                    if (lv > cur && !(await confirmPay(`${rp(sel).name}: ${t('coach.' + lv)}`, [[t('pay.wage'), `${money(coachWage(cur))} → ${money(coachWage(lv))}`]], t('pay.note.coach')))) {
+                        go('squad', { sel }, false);
+                        return;
+                    }
+                    rp(sel).coach = lv;
+                    save();
+                    toast(t('toast.saved'), 'ok');
+                    go('squad', { sel }, false);
+                };
             const r = $('sqReset');
             if (r)
                 r.onclick = () => { delete tt.lineup; save(); go('squad', {}, false); };

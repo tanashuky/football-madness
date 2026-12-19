@@ -5,7 +5,7 @@ import { $, html, raw, type Raw } from '../core/html.js';
 import { t, money, opts as iopts } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
 import { store, save } from '../core/store.js';
-import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast } from '../core/ui.js';
+import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast, confirmPay } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn, type AppPlayer } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
 import { mmLast, mmSave, teamSrc } from './teamsrc.js';
@@ -33,7 +33,9 @@ register('squad', (c) => {
       pane('', cardHtml)),
     after: () => {
       if (c.swap && c.target && c.target !== c.swap) { const lu = tt.lineup!; const bringIn = lu.includes(c.swap) && !lu.includes(c.target) ? c.target : lu.includes(c.target) && !lu.includes(c.swap) ? c.swap : null; if (bringIn && injOf(bringIn)) { toast(t('inj.cant'), 'err'); go('squad', { sel: c.swap }, false); return; } swapPlayers(tt, c.swap, c.target); save(); toast(t('squad.updated'), 'ok'); go('squad', { sel: c.target }, false); return; }
-      const cs = $('sqCoach') as HTMLSelectElement | null; if (cs) cs.onchange = () => { rp(sel!).coach = +cs.value; save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); };
+      const cs = $('sqCoach') as HTMLSelectElement | null; if (cs) cs.onchange = async () => { const lv = +cs.value, cur = rp(sel!).coach || 0; // surekli gider baslatan secim once sorulur
+        if (lv > cur && !(await confirmPay(`${rp(sel!).name}: ${t('coach.' + lv)}`, [[t('pay.wage'), `${money(coachWage(cur))} → ${money(coachWage(lv))}`]], t('pay.note.coach')))) { go('squad', { sel }, false); return; }
+        rp(sel!).coach = lv; save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); };
       const r = $('sqReset'); if (r) r.onclick = () => { delete tt.lineup; save(); go('squad', {}, false); };
       const nb = $('sqNumOk'); if (nb) nb.onclick = () => { const res = setShirtNumber(roster, sel!, +($('sqNum') as HTMLInputElement).value); if (res.err === 'range') toast(t('squad.number.err.range'), 'err'); else if (res.err === 'taken') toast(t('squad.number.err.taken', { n: res.taken!.num, name: res.taken!.name }), 'err'); else { save(); toast(t('toast.saved'), 'ok'); go('squad', { sel }, false); } };
     } };

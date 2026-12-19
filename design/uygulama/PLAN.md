@@ -72,6 +72,8 @@ Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `m
   `exit.cjs`: oyundan çıkış (çark girişi, sahnedeki onay, tarayıcı notu, iPhone köprüsü) ve hesaptan çıkış (Profil, Ayarlar, kurulum; yazma hatası; iki hesabın kaydının karışmaması).
 - `mmtie.cjs`: Maç Modu süre ve beraberlik seçenekleri; `teamplay.cjs`: gerçek tuş basışlarıyla Team play (pas, çift basış, ver-kaç); `matchstates.cjs`: maç menüsü.
 - `weather.cjs` (`SIZE`, `LANG2=en`): Maç Modu'nda hava seçimi, dört havada maç görünümü, karda kırmızı top, rapor ve tekrar; `wxplay.cjs`: Team play'de rüzgârlı orta önizlemesi.
+- `confirm.cjs` (`SIZE`, `LANG2=en`): para çıkan işlemlerde onay penceresi (ekip, inşaat, güçlendirme, scout, imza, antrenör); `clock.cjs`: oyun saati (sunucu saati, cihaz saati değişimi, çevrimdışı, oyun günü), canlı geri sayım, süre birimleri.
+- `client/tests/career-sim.mjs`: oyunun model koduyla uzun kariyer simülasyonu (`--seasons`, `--policy`, `--days`, `--seed`).
 - `facilities.cjs` (`SIZE`, `LANG2=en`): altı tesis kalemi (stadyum, altyapı, antrenman tesisi, otopark, kafe, taraftar mağazası): kilit, tek inşaat, gelir ve antrenman etkileri, finans satırları, botlar.
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
 - `matchstates.cjs` 667×375 ve 800×360'ta `INSETS=0,0,0` ile koşulur (çentiksiz telefonlar).

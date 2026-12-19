@@ -1,3 +1,6 @@
+// Kariyer yonetimi: tesis insaati, antrenman, scout, transfer havuzu, altyapi, yaslanma. Formuller Metrik sekmesindeki Online tablosu x Kariyer carpani
+// (maliyet x0,8, sure x0,6). Sayaclar gercek zamanlidir ve cihazda tutulur; tick() her ekran ciziminde biten isleri uygular.
+import { fmtLeft, gameDayKey, gameNow } from './clock.js';
 import { CAREER_K, addLedger } from './career.js';
 export const HOUR = 3600e3, DAY = 24 * HOUR, WEEK = 7 * DAY;
 // test/gelistirme: localStorage 'fm.timeScale' sureleri boler (ornegin 100000)
@@ -49,7 +52,7 @@ export function upgradeInfo(c, f) {
 }
 // tek insaat kurali: alti kalemin hepsi ayni sirayi paylasir
 export const building = (c) => FAC_KEYS.find((f) => !!c.facilities[f].busyUntil) || null;
-export function startUpgrade(c, f, now = Date.now()) {
+export function startUpgrade(c, f, now = gameNow()) {
     const u = upgradeInfo(c, f);
     if (!u)
         return 'max';
@@ -66,6 +69,7 @@ export function startUpgrade(c, f, now = Date.now()) {
 export const academyUpkeep = (c) => (c.facilities.academy.level > 0 ? cost(ACADEMY[c.facilities.academy.level].upkeep) : 0);
 export const trainingUpkeep = (c) => (c.facilities.training.level > 0 ? cost(TRAINING[c.facilities.training.level].upkeep) : 0);
 export const facUpkeep = (c) => academyUpkeep(c) + trainingUpkeep(c);
+export const upkeepAt = (f, lv) => (f === 'academy' ? cost(ACADEMY[lv]?.upkeep || 0) : f === 'training' ? cost(TRAINING[lv]?.upkeep || 0) : 0); // onay penceresi icin: o seviyenin haftalik bakimi
 // eklenti gelirleri: otopark talep carpani, kafe mac basina (seyirciye gore), magaza haftalik (taraftar moraline gore)
 export const parkK = (lv) => 1 + PARK_DEMAND * lv;
 export const cafeIncome = (lv, att) => Math.round(att * CAFE_SPEND * lv * CAREER_K.income);
@@ -213,13 +217,13 @@ export function gainMult(v) { const pts = [[0, 1], [40, 0.8], [70, 0.5], [90, 0.
         const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
         return y0 + ((y1 - y0) * (v - x0)) / (x1 - x0);
     } return 0.2; }
-const dayKey = (now) => { const d = new Date(now); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-export function sessionsToday(c, now = Date.now()) { if (c.train.day !== dayKey(now)) {
+const dayKey = (now) => gameDayKey(now); // oyun gunu (00:00 TSI), cihazin saat dilimine bakmaz
+export function sessionsToday(c, now = gameNow()) { if (c.train.day !== dayKey(now)) {
     c.train.day = dayKey(now);
     c.train.count = 0;
 } return c.train.count; }
 export function trainMs(kind, level) { return dur((kind === 'rest' ? 4 : INTENSITY[level].hours) * HOUR); }
-export function startTraining(c, kind, level, players = [], now = Date.now()) {
+export function startTraining(c, kind, level, players = [], now = gameNow()) {
     if (c.train.job)
         return 'busy';
     if (sessionsToday(c, now) >= SESSIONS_PER_DAY)
@@ -326,7 +330,8 @@ export const ROSTER_MIN = 11, ROSTER_MAX = 25, MATCH_MIN = 7; // kadro 11'in alt
 export const SCOUTS = [{ id: 'std', cost: 3000, gg: [45, 60], traitP: 0.4, force: false }, { id: 'good', cost: 8000, gg: [55, 70], traitP: 0.4, force: false }, { id: 'elite', cost: 20000, gg: [65, 78], traitP: 1, force: true }];
 export const SCOUT_HOURS = 8; // oneri: dokumanda sure yok; Kariyer carpaniyla ~4,8 saat
 export const scoutCost = (i) => cost(SCOUTS[i].cost);
-export function startScout(c, i, pos, now = Date.now()) {
+export const scoutMs = () => dur(SCOUT_HOURS * HOUR);
+export function startScout(c, i, pos, now = gameNow()) {
     if (c.scout.job || c.scout.found)
         return 'busy';
     if (i === 0 && c.scoutFree > 0)
@@ -363,7 +368,7 @@ export function sell(c, id, price) {
     return 'ok';
 }
 // ---------- zaman: biten isler, pasif toparlanma ----------
-export function tick(c, now = Date.now()) {
+export function tick(c, now = gameNow()) {
     const done = [];
     ensureWages(c);
     ensureContracts(c);
@@ -504,4 +509,4 @@ export function gate(c, oppIdx, rankNow) {
         c.gates.length = 10;
     return { att, fm, cafe };
 }
-export function fmtLeft(ms) { const s = Math.max(0, Math.ceil(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}g ${h}s` : h ? `${h}s ${m}dk` : m ? `${m}dk` : `${s}sn`; }
+export { fmtLeft, gameNow };

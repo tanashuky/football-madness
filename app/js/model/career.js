@@ -7,6 +7,7 @@ import { STADIUM_CAP, afterWeek, fixLineup, gate, paySponsor, seasonPrize, seaso
 import { openWindow } from './transfer.js';
 import { seasonEndContracts } from './contracts.js';
 import { botLeagueTeamIn, botsSeasonTurn, botsWeekly } from './bots.js';
+import { gameNow } from './clock.js';
 import { newCup } from './cup.js';
 export { STADIUM_CAP };
 export const CAREER_K = { income: 1.25, cost: 0.8, time: 0.6 };
@@ -40,10 +41,10 @@ export function newCareer(club, o, seed) {
     const roster = seed?.roster && seed.roster.length >= 11 ? seed.roster : newRoster(club);
     const team = seed?.team ? { ...newTeamSetup(), ...seed.team } : newTeamSetup();
     const c = {
-        startedAt: Date.now(), diff: o.diff, minutes: o.minutes, roster, team, league: newLeague(club, team, o.size, o.diff),
+        startedAt: gameNow(), diff: o.diff, minutes: o.minutes, roster, team, league: newLeague(club, team, o.size, o.diff),
         fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 }, parking: { level: 0 }, cafe: { level: 0 }, shop: { level: 0 } }, tm: 52,
         stats: { played: 0, won: 0, drawn: 0, lost: 0, seasons: 1 }, trophies: [], history: [],
-        metrics: { U: 55, T: 55, F: 55, M: 70 }, train: { day: '', count: 0, job: null, last: null }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: Date.now(),
+        metrics: { U: 55, T: 55, F: 55, M: 70 }, train: { day: '', count: 0, job: null, last: null }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: gameNow(),
         staff: { tactic: 0, physical: 0, psych: 0, physio: 0, fans: 0, manager: 0 }, scoutFree: 0, news: [], cup: null,
         tw: { open: false, kind: 'pre', week: 1, weeks: 4, closing: false, offers: [], listings: [], midDone: false }, youth: [], ticket: 1, gates: [],
     };
@@ -111,6 +112,24 @@ else {
     B.pts++;
 } }
 export const BOT_MINUTES = 10;
+// Haftanin havasi (karar 19 Aralik 2026): kariyerde hava rastlantisaldir. Kariyerin baslangic anindan, sezondan ve haftadan turetilir (ayni hafta
+// hep ayni havayi verir); o haftanin butun maclari (kullanicinin maci ve botlarin kendi maclari) ayni havada oynanir. Kupa turu ayri cekilir.
+// Oranlar oneridir (yuzde): acik 50, yagmurlu 20, ruzgarli 12, sicak 10, karli 8.
+export const WEATHER_ODDS = [['clear', 50], ['rain', 20], ['wind', 12], ['heat', 10], ['snow', 8]];
+export function weekWeather(c, cup = false) {
+    const l = c.league;
+    let h = (Math.floor((c.startedAt || 0) / 1000) | 0) ^ Math.imul(l.season, 0x9e3779b1) ^ Math.imul(l.week + 1 + (cup ? 1000 + (c.cup ? c.cup.round : 0) : 0), 0x7f4a7c15);
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    h ^= h >>> 16;
+    let r = (h >>> 0) % 100;
+    for (const [w, p] of WEATHER_ODDS) {
+        if (r < p)
+            return w;
+        r -= p;
+    }
+    return 'clear';
+}
 // haftanin diger maclari aninda simule edilir (deterministik tohum)
 function simOthers(c, skipMine) {
     const l = c.league;
@@ -122,12 +141,12 @@ function simOthers(c, skipMine) {
         // kullanicinin kendi maci simule edilirse (hafta atlama) kariyerin suresiyle
         P.clockRate = 90 / (x === 0 || y === 0 ? c.minutes : BOT_MINUTES);
         P.dt = 0.1;
-        const st = simulate(A, B, weekSeed(l, x));
+        const st = simulate(A, B, weekSeed(l, x), { weather: weekWeather(c) });
         P.clockRate = 6;
         record(l, x, y, st.stats[0].goals, st.stats[1].goals);
     }
 }
-export function addLedger(c, text, fm) { c.fm = Math.round(c.fm + fm); c.ledger.unshift({ t: Date.now(), text, fm: Math.round(fm) }); if (c.ledger.length > 40)
+export function addLedger(c, text, fm) { c.fm = Math.round(c.fm + fm); c.ledger.unshift({ t: gameNow(), text, fm: Math.round(fm) }); if (c.ledger.length > 40)
     c.ledger.length = 40; }
 // kendi macimin sonucu: tablo, istatistik, gelir, taraftar morali; donus: { fm, rank }
 export function applyMyResult(c, oppIdx, home, goals) {
