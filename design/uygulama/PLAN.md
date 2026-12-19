@@ -79,6 +79,7 @@ iPhone hattı (19 Aralık 2026'dan beri): Xcode 27 + Capacitor 8.7.1; paket yük
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
 - `matchstates.cjs` 667×375 ve 800×360'ta `INSETS=0,0,0` ile koşulur (çentiksiz telefonlar).
 - Öneri çizimleri: `node design/uygulama/oneri.cjs [ad,…]` (yerel sunucu açıkken) → `shots2/oneri-<ad>.png`; gerçek istemcinin gövdesini öneri ekranıyla değiştirir. 19 Aralık akşamı önerisi (aylık ödeme, ekipler, tesis ağaçları) onay bekliyor, oyuna işlenmedi.
+- 20 Aralık önerisi (zaman, antrenman takvimi, tutar denetimi; onay bekliyor, oyuna işlenmedi): `node design/uygulama/oneri2.cjs [zaman,sezon,takvim,dilim,rapor,online]` çizimleri üretir; `python3 design/uygulama/hafta-hesabi.py` haftalık program rakamlarını verir; tempo karşılaştırması `node client/tests/career-sim.mjs --seasons 8 --policy all --size 6 --minutes 4 --seed 7 --days 0.05|1|7 --json çıktı.json`.
 - Son koşuda (19 Aralık sabahı; onay pencereleri, oyun saati, canlı sayaçlar, 90 dakika ölçeği, kariyerde hava; yayın `17400da`, TestFlight 1.0 (13)) hepsi hatasız geçti. Gerçek cihazda bakılamayanlar: iPhone'da iki yöne dönme ve "Çıkış" (Swift kodu yalnız GitHub'da derlenir), gerçek klavye davranışı, gerçek hesapla giriş.
 
 ## Bilerek yapılmayanlar

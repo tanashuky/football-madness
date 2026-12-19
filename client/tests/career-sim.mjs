@@ -2,7 +2,8 @@
 // Amac: tesislerin (stadyum, eklentiler, altyapi, antrenman tesisi) maliyetini ve getirisini uzun kariyerde gormek.
 // Kullanim: node client/tests/career-sim.mjs --seasons 15 --policy all|old|none --size 6 --diff 2 --minutes 10 --days 1 --seed 7 [--json cikti.json]
 //   policy: all = alti tesis kalemi (en ucuz once) · old = yalniz stadyum ve altyapi · none = hic insaat yok
-//   days: bir lig haftasi kac gercek gun surer (insaat sureleri gercek zamanlidir; 1 = gunde bir mac)
+//   days: bir lig haftasi kac gercek gun surer (insaat sureleri gercek zamanlidir; 1 = gunde bir mac; 0.05 = bir aksamda bir sezon, 7 = haftada bir mac)
+//   --json ciktisinda her sezon icin antrenman degerleri (met: U, T, F) ve ortalama yorgunluk (fat) da yazilir (tempo karsilastirmasi, 20 Aralik 2026)
 // Sim oyuncu: maclari motor oynar (Total simulation), ilk 11'i ve bilet fiyatini en iyi secer, gunde bir takim + bir kisisel antrenman yapar,
 // sozlesmeleri menajer tavsiyesine gore uzatir, kadroyu 18'in altina dusurmez, her donem kasasinin en cok %20'siyle bir takviye alir,
 // ekipleri stadyum seviyesine gore kiralar, tesisleri 6 haftalik gider kadar yedek birakarak alir.
@@ -86,7 +87,7 @@ for (let s = 0; s < SEASONS; s++) {
   while (!C.seasonDone(c.league)) playWeek();
   for (const p of K.expiring(c)) if (K.adviseRenew(c, p) || c.roster.length <= 17) K.renew(c, p.id, K.defaultYears(p), 2);
   const me = c.league.table[0]; const xi = (c.team.lineup || []).map((id) => c.roster.find((p) => p.id === id)).filter(Boolean);
-  const snap = { tm: Math.round(c.tm), gg: +mean(xi.map((p) => p.gg)).toFixed(1), wk: weeklyCosts(), ts: M.ts(c), fac: Object.fromEntries(M.FAC_KEYS.map((f) => [f, c.facilities[f].level])), staff: { ...c.staff }, n: c.roster.length, botGG: +mean(c.league.teams.filter((t) => !t.me).map((t) => t.gg)).toFixed(1), botStad: +mean(c.league.teams.filter((t) => !t.me).map((t) => t.stad || 1)).toFixed(1) };
+  const snap = { met: { U: +c.metrics.U.toFixed(1), T: +c.metrics.T.toFixed(1), F: +c.metrics.F.toFixed(1) }, fat: Math.round(mean(c.roster.map((p) => p.fatigue))), tm: Math.round(c.tm), gg: +mean(xi.map((p) => p.gg)).toFixed(1), wk: weeklyCosts(), ts: M.ts(c), fac: Object.fromEntries(M.FAC_KEYS.map((f) => [f, c.facilities[f].level])), staff: { ...c.staff }, n: c.roster.length, botGG: +mean(c.league.teams.filter((t) => !t.me).map((t) => t.gg)).toFixed(1), botStad: +mean(c.league.teams.filter((t) => !t.me).map((t) => t.stad || 1)).toFixed(1) };
   const season = c.league.season; const r = C.closeSeason(c); now += 3 * M.DAY; drain();
   const inc = Object.entries(acc).filter(([, v]) => v > 0).reduce((a, [, v]) => a + v, 0), exp = Object.entries(acc).filter(([, v]) => v < 0).reduce((a, [, v]) => a + v, 0);
   weeklyIncome = inc / c.league.fixtures.length;

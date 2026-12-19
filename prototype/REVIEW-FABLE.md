@@ -708,3 +708,30 @@ Kullanıcının 19 Aralık 21:21 mesajı üzerine hazırlandı. **Oyuna hiçbir 
 **Önerinin benim eklediğim kısımları (kullanıcı söylemedi, onayına sunuldu):** bir ay = 4 lig maçı ve sezon sonunda yarım ay; aynı ekip ayda en çok bir seviye; bütçe şartı = ücretten sonra kasada 2 aylık toplam gider; etkin seviyesi 0 olan ekip bir hafta daha ödenmezse ayrılır; borçluyken takım morali haftada −3 ve yeni harcama yok; ekip ve bakım rakamlarında bugünkü haftalık tutar aylık tutar olur (futbolcu maaşı ×4, ekonomi aynı); ekiplerin 4–5. seviyesi antrenman tesisi binalarına bağlı; altyapı ve antrenman tesisi gövde fiyatları düşer; Zemin dalı (hava etkisine bağlı); Tarama ağı dalı.
 
 **Denetlenmeyenler:** yeni kurallar simülasyona işlenmedi; geri ödeme süreleri ve "16 sezonda yaklaşık 100 milyon € boşalır, 28 düğüm 96,6 milyon € tutar" dengesi mevcut simülasyonun gelir ve seyirci rakamlarından elle hesaplandı. Uygulamadan önce `career-sim.mjs` yeni kurallarla çalıştırılacak.
+
+## Öneri (onay bekliyor): zaman, antrenman takvimi, tutar denetimi (20 Aralık, gece)
+
+Kullanıcının 20 Aralık 01:07 mesajı üzerine. **Oyuna hiçbir şey işlenmedi** (yalnız simülasyon aracının JSON çıktısına iki alan eklendi); "başla" bekleniyor.
+
+**Kullanıcının söyledikleri:** 19 Aralık çizimleri beğenildi (ekranlar, dallar, ekol kombinasyonları); stadyumda doktrin mi serbest mi emin değil; tutarlar absürt geliyor, denetlendi mi; kariyerde antrenman "çortluyor", takvim gibi bir haftalık program önerdi (dilimlere antrenman, yoğunluk, dinlenme; maç ve etkinlikler işaretli); online'da ay gerçek ay, kariyerde 4 hafta = 4 maç; oyundaki zaman kavramına bakıp yorum ve akış istedi.
+
+**Koddan çıkanlar:**
+- Kariyerde üç ayrı saat var. Gerçek saat: antrenman seansı (`startTraining`, günde 2, `SESSIONS_PER_DAY`), inşaat (`busyUntil`), scout, pasif toparlanma (`tick`, saatte 0,25), görevler. Lig haftası: `afterWeek` (maaş, bakım, sakatlık, taraftar morali). Transfer haftası: `nextWeek` ("Sonraki hafta" düğmesi; sezon başı 4, devre arası 2).
+- Uyum, taktik ve fizik (`metrics.U/T/F`) yalnız antrenmanla değişiyor, kendiliğinden gerilemiyor. Dokümandaki maç kaynaklı değişimler (galibiyette uyum +2, fiziksel antrenmansız hafta −1 gibi) istemciye hiç işlenmemiş.
+- Dokümanda (Sistem Akışları) online için "haftalık plan şablonu" kararı zaten var; istemcide yok.
+- Tempo deneyi (`client/tests/career-sim.mjs --seasons 8 --policy all --size 6 --minutes 4 --seed 7`, `--days` 0.05 / 1 / 7): aynı 80 maçın sonunda stadyum 2 / 4 / 5, altyapı 1 / 2 / 3, uyum-taktik-fizik 61-66-59 / 76-79-73 / 100-100-98, kasa 62,4 / 41,8 / 26,6 milyon €. Tek tohum; eğilimi gösterir.
+- Yeni kulüp (6 takım): kasa 8.788 FM, 18 futbolcu, maaş 301 FM/hafta (sezonda 3.010), sezon geliri 14–18 bin FM; yani zorunlu gider gelirin beşte biri.
+
+**Öneri (ayrıntı tasarım dokümanında, Metrik: "Öneri: zaman, antrenman takvimi ve tutar denetimi"):** tek takvim (gün, hafta, 4 haftalık ay, sezon); kariyerde takvimi kullanıcı ("Maça git" = 1 hafta), online'da gerçek saat ilerletir; kariyer sezonu 4 hafta hazırlık + lig + 2 hafta devre arası = 12 / 16 / 20 hafta; antrenman haftalık programla (6 gün × 2 dilim); inşaat, scout, dinlenme, sakatlık kariyerde takvime bağlanır; aylık tutar = haftalık × 2,5; ekipler 40–320 bin €/ay ve 3. seviyeden itibaren binaya bağlı; stadyum ağacında dalların hepsi yapılabilir.
+
+**Benim eklediğim kurallar (kullanıcı söylemedi, onayına sunuldu):** hazırlık ve devre arası haftalarının aya sayılması; uyum, taktik ve fiziğin haftada 1 puan gerilemesi; takvim günü başına 6 yorgunluk toparlanma; kariyerde inşaatın takvime geçmesi (canlı sayaç yalnız online'da kalır: 19 Aralık sabahı istenen sayaçla çelişen yer burası, kullanıcıya açıkça soruldu); ekiplerin 3. seviyesinin de binaya bağlanması; kişisel antrenörde kontenjan.
+
+**Tutar denetimi:** oyundaki rakamlar gerçek futbol kaynaklarıyla karşılaştırıldı (kaynaklar dokümanda). Sezon toplamları İngiltere 3. ligi ölçeğinde; haftalık görünen rakamlar sezon 10 maç olduğu için şişkin; gerçekten oransız olanlar ekipler, kişisel antrenör, scout ücreti, stadyumun ilk ve son seviyeleri.
+
+**Üretilenler:**
+- Tasarım tuvali: iki yeni satır, altı çizim (Zaman: bugün ve tek takvim; Kariyer: bir sezon, bir hafta; Haftalık program, kariyer; Dilim seçimi; Hafta raporu; Haftalık program, online).
+- `design/uygulama/oneri2.cjs`: çizimleri üretir (dört uygulama ekranı gerçek istemcinin çerçevesinde, iki akış çizimi aynı stil dosyasıyla bağımsız sayfa). Pano: `design/oneri-zaman-ve-antrenman-takvimi.png`.
+- `design/uygulama/hafta-hesabi.py`: çizimdeki ve dokümandaki haftalık program rakamları (oyunun antrenman formülleri + önerinin iki kuralı).
+- `client/tests/career-sim.mjs`: `--json` çıktısına sezon sonu antrenman değerleri (`met`) ve ortalama yorgunluk (`fat`) eklendi.
+
+**Denetlenmeyenler:** yeni takvim ve fiyatlar simülasyona işlenmedi. Haftalık denge tablosu tek kulüp, ekipsiz ve tesissiz, 60 haftalık düz hesap; maç etkisi (yorgunluğun güce etkisi) içinde yok. "İnşaatların hepsi yaklaşık 110 hafta" toplamı düğüm sürelerinin haftaya yuvarlanmış tahmini. Gerçek dünya rakamları İngiltere ligleri içindir; Türkiye için ayrıca bakılmadı.
