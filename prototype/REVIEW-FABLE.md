@@ -641,3 +641,6 @@ Kullanıcı mesajları (09:00, 09:10, 09:24):
 - iPhone'da uygulama arka plandayken `performance.now()` durabilir; öne gelince yeniden eşitlenir, çevrimdışıysa arka planda geçen süre sayılmaz.
 - Teknik bilgisi olan biri kaydı ya da ağ isteğini yine de değiştirebilir; hedef cihaz saatini değiştirme hilesi.
 
+**Yayın:** `main` 17400da; `client-build` aynı çıktıyı üretti, Pages yayını başarılı; `supabase-deploy` başarılı: `time` fonksiyonu dağıtıldı, denetim adımı "durum: 200", "cors basligi: 1", "t alani var; calistiricinin saatinden fark (sn): 0.0" yazdı. `ios-testflight` 13. çalışma başarılı ("ARCHIVE SUCCEEDED", "Upload succeeded"), paket TestFlight'a 1.0 (13) olarak yüklendi (19 Aralık 10:06 TSİ).
+
+**Yayın öncesi denemeler (hepsi geçti):** confirm ×3 (852×393, 667×375, 667×375 İngilizce), clock, weather, facilities, flows, season (iki sezon), states, en15, kb, mmtac, exit, mmtie, matchstates ×2, teamplay, ekran turu beş boyutta (844×390, 667×375, 800×360, 932×430, 852×393 çentikli). Motor: `CR=6 same.ts` yayındaki motorla aynı, `tie.ts` 0 hata, `wxphys.ts` geçti.
