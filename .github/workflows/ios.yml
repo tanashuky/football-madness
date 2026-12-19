@@ -2,9 +2,33 @@
 # Gizli degiskenler (depo ayarlarinda): ASC_ISSUER_ID, ASC_KEY_ID, ASC_KEY_P8 (App Store Connect API anahtari).
 # Elle baslatilir (Actions > ios-testflight > Run workflow) ya da bu dosya / client/ios degisince calisir.
 # Web istemcisi degisince kendiliginden calismaz: uygulama, paketlendigi andaki app/ dosyalarini tasir.
+#
+# Derleme araci (19 Aralik 2026): Xcode 27 / iOS 27 SDK, Capacitor 8.5+ (sahne yasam dongusu). Apple, Nisan 2027'den sonra yalniz
+# iOS 27 SDK ile derlenen paketleri kabul edecek (ITMS-90725). iOS 27 SDK ile derlenen uygulama sahne yasam dongusunu kullanmak
+# zorunda (yoksa iOS 27'de acilmaz); Xcode 27 yalniz Apple islemcili makinelerde calisir (xcode-27 etiketi).
+# Yuklemeden once paket iOS simulatorunde denenir (acilis, yon, Cikis); deneme gecmezse TestFlight'a yuklenmez.
+# Elle baslatirken secenekler:
+#   xcode=26     eski hat (Intel makine, Xcode 26, Capacitor 7). Yalniz geri donus icindir; Nisan 2027'den sonra Apple kabul etmez.
+#   upload=false yalniz derle ve simulatorde dene, TestFlight'a yukleme.
+#   old_ios      ayrica denenecek eski iOS surumleri (simulator indirilir; or. "26.5").
+# Iki hat ayni is akisinda durur ki paket numarasi (calisma numarasi) tek sirada ilerlesin.
 name: ios-testflight
 on:
   workflow_dispatch:
+    inputs:
+      xcode:
+        description: 'Derleme araci (26 yalniz geri donus icin)'
+        type: choice
+        options: ['27', '26']
+        default: '27'
+      upload:
+        description: "TestFlight'a yukle"
+        type: boolean
+        default: true
+      old_ios:
+        description: 'Ayrica denenecek eski iOS surumleri (bosluklu, or. "26.5"; yalniz Xcode 27 hattinda)'
+        required: false
+        default: ''
   push:
     branches: [main]
     paths: ['.github/workflows/ios.yml', 'client/ios/**']
@@ -13,7 +37,171 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15-intel # arm64 Mac makinelerinde kapasite sorunu vardi
+    if: ${{ github.event_name == 'push' || inputs.xcode != '26' }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      # push ile calisinca girdi yoktur: yukleme aciktir
+      UPLOAD: ${{ github.event_name == 'push' || inputs.upload }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      # makinenin varsayilan Xcode'u kullanilir (GitHub kararli surumu varsayilan yapar); ana surum 27 olmali
+      - name: Xcode 27
+        run: |
+          sw_vers | tr '\n' ' '; echo; uname -m
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          V=$(xcodebuild -version | head -n 1 | awk '{print $2}')
+          case "$V" in 27|27.*) ;; *) echo "::error::Varsayilan Xcode 27 degil: $V"; exit 1 ;; esac
+          xcodebuild -showsdks | grep -i "iphone" || true
+      - name: Anahtar ve uygulama kimligi
+        run: |
+          for v in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8; do if [ -z "${!v}" ]; then echo "::error::Gizli degisken eksik: $v"; exit 1; fi; done
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+          node client/ios/asc.mjs "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
+      - name: Web dosyalari
+        run: |
+          mkdir -p ios-build/www
+          cp -R app/. ios-build/www/
+          cp -R icons ios-build/www/icons
+          sed -i '' 's#\.\./icons/#icons/#g' ios-build/www/index.html
+      - name: Capacitor projesi
+        working-directory: ios-build
+        run: |
+          npm init -y > /dev/null
+          # Surum sabit: bu surum simulatorde ve telefonda dogrulandi; yukseltme bilerek yapilir (sablon degisebilir).
+          npm install @capacitor/core@8.7.1 @capacitor/cli@8.7.1 @capacitor/ios@8.7.1
+          npm ls --depth=0 2>/dev/null | grep -i capacitor || true
+          npx cap init "Football Madness" "$BUNDLE_ID" --web-dir www
+          # web gorunumunun zemini oyunun koyu rengi: acilista ve ekran donerken beyaz zemin gorunmez
+          node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.backgroundColor='#0a0f0c';fs.writeFileSync(f,JSON.stringify(c,null,2));"
+          npx cap add ios
+          # Sablon beklenen bicimde mi (Capacitor 8.5+): sahne temsilcisi, sahne bildirimi, acilis ekrani. Degisirse burada durur.
+          test -f ios/App/App/SceneDelegate.swift || { echo "::error::Sablonda SceneDelegate.swift yok (Capacitor 8.5+ bekleniyordu)"; exit 1; }
+          grep -q "SceneDelegateProxy" ios/App/App/SceneDelegate.swift || { echo "::error::Sablon SceneDelegate, SceneDelegateProxy kullanmiyor"; exit 1; }
+          grep -q "CAPBridgeViewController()" ios/App/App/SceneDelegate.swift || { echo "::error::Sablon SceneDelegate pencereyi kodla kurmuyor"; exit 1; }
+          grep -q "configurationForConnecting" ios/App/App/AppDelegate.swift || { echo "::error::Sablon AppDelegate'te sahne ayari yok"; exit 1; }
+          plutil -extract UIApplicationSceneManifest json -o /dev/null ios/App/App/Info.plist || { echo "::error::Info.plist'te sahne bildirimi yok"; exit 1; }
+          plutil -extract UILaunchStoryboardName raw -o /dev/null ios/App/App/Info.plist || { echo "::error::Info.plist'te acilis ekrani yok (iOS 27 SDK ister)"; exit 1; }
+          # uygulama temsilcisi: telefonun tutuldugu yatay yone donme (donme kilidi acik olsa da), "Cikis" koprusu, kenar efektini kapatma
+          cp ../client/ios/AppDelegate.swift ios/App/App/AppDelegate.swift
+          npx cap sync ios
+          cp ../client/ios/icon-1024.png ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          plutil -replace ITSAppUsesNonExemptEncryption -bool NO ios/App/App/Info.plist
+          # ivmeolcer yalniz ekranin yonu icin okunur; izin penceresi acmaz, aciklama App Store denetimi icin durur
+          plutil -replace NSMotionUsageDescription -string "Ekrani telefonu tuttugun yatay yone cevirmek icin kullanilir." ios/App/App/Info.plist
+          # Arayuz yalniz yatay cizildi: iPhone'da iki yatay yon de aciktir; hangisinin gosterilecegine AppDelegate.swift karar verir
+          # (telefon hangi yana cevrildiyse o). iPad anahtari (UISupportedInterfaceOrientations~ipad) degismez: App Store, coklu gorev icin dort yonu de ister.
+          plutil -replace UISupportedInterfaceOrientations -json '["UIInterfaceOrientationLandscapeRight","UIInterfaceOrientationLandscapeLeft"]' ios/App/App/Info.plist
+          plutil -extract UISupportedInterfaceOrientations json -o - ios/App/App/Info.plist; echo
+          # Sablonun SceneDelegate sinifi pencereyi kodla kurar; sahne bildirimindeki film seridi kalirsa iOS her acilista
+          # kullanilmayan ikinci bir web denetleyicisi olusturur (Capacitor 8.5 gecis notu): anahtar varsa kaldirilir.
+          plutil -remove UIApplicationSceneManifest.UISceneConfigurations.UIWindowSceneSessionRoleApplication.0.UISceneStoryboardFile ios/App/App/Info.plist || true
+          plutil -extract UIApplicationSceneManifest json -o - ios/App/App/Info.plist; echo
+          # en dusuk iOS hedefi 15 olmali (Apple Nisan 2027'den itibaren istiyor; Capacitor 8 varsayilani)
+          grep -o "IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*" ios/App/App.xcodeproj/project.pbxproj | sort | uniq -c
+          if grep -o "IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*" ios/App/App.xcodeproj/project.pbxproj | grep -v -q "= 15.0"; then echo "::error::En dusuk iOS hedefi 15.0 degil"; exit 1; fi
+      - name: Simulator icin derle
+        working-directory: ios-build
+        run: |
+          set -o pipefail
+          PICK=$(xcrun simctl list devices available -j | python3 ../client/ios/picksim.py 27)
+          echo "secilen simulator: $(echo "$PICK" | cut -f 2,3)"
+          SIM_UDID=$(echo "$PICK" | cut -f 1)
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" -derivedDataPath "$RUNNER_TEMP/dd" build \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/simbuild.log" | tail -n 15 \
+            || { echo "---- derleme hatalari ----"; grep -n -E "error:|AppDelegate.swift:[0-9]+" "$RUNNER_TEMP/simbuild.log" | head -n 60; exit 1; }
+          grep -n "AppDelegate.swift:[0-9]*:[0-9]*: warning" "$RUNNER_TEMP/simbuild.log" | head -n 20 || true
+      # Yuklemeden once: uygulama aciliyor mu, arayuz obur yatay yone donuyor mu, "Cikis" ana ekrana gonderiyor mu
+      - name: Simulatorde dene (acilis, yon, Cikis)
+        timeout-minutes: 15
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
+          bash client/ios/simtest.sh "$SIM_UDID" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim"
+      - name: Eski iOS simulatorunu indir (istege bagli)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.old_ios != '' }}
+        continue-on-error: true
+        timeout-minutes: 25
+        env:
+          OLD_IOS: ${{ inputs.old_ios }}
+        run: |
+          xcrun simctl shutdown all >/dev/null 2>&1 || true
+          for V in $OLD_IOS; do
+            echo "==== iOS $V indiriliyor ($(date +%T)) ===="
+            xcodebuild -downloadPlatform iOS -buildVersion "$V" 2>&1 | tail -n 2 || echo "::warning::iOS $V simulatoru indirilemedi"
+            echo "bitti ($(date +%T))"
+          done
+          xcrun simctl list runtimes | grep -i "ios" || true
+      - name: Eski iOS surumlerinde dene (istege bagli)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.old_ios != '' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          OLD_IOS: ${{ inputs.old_ios }}
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -n 1)
+          RC=0
+          for V in $OLD_IOS; do
+            echo "==== iOS $V ===="
+            INFO=$(xcrun simctl list runtimes -j | python3 client/ios/pickruntime.py "$V") || { echo "::warning::iOS $V calisma zamani bulunamadi"; RC=1; continue; }
+            echo "calisma zamani: iOS $(echo "$INFO" | cut -f 4), cihaz: $(echo "$INFO" | cut -f 3)"
+            UD=$(xcrun simctl create "fm-ios-$V" "$(echo "$INFO" | cut -f 2)" "$(echo "$INFO" | cut -f 1)") || { echo "::warning::iOS $V simulatoru olusturulamadi"; RC=1; continue; }
+            # yeni indirilen calisma zamaninin ilk acilisi 10 dakikayi bulabiliyor: acilis siniri 15 dakika
+            bash client/ios/simtest.sh "$UD" "$APP" "$BUNDLE_ID" "$RUNNER_TEMP/sim" "ios$V-" all 900 || { echo "::warning::iOS $V denemesinde hata"; RC=1; }
+          done
+          exit $RC
+      # arsiv imzasiz alinir (gelistirme profili kayitli cihaz ister); dagitim imzasi yukleme adiminda Apple'in bulut sertifikasiyla atilir
+      - name: Arsivle
+        working-directory: ios-build
+        run: |
+          set -o pipefail
+          # tam cikti dosyaya yazilir; derleme hatasi olursa hata satirlari ayrica basilir (son 40 satirda gorunmeyebilir)
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" MARKETING_VERSION=1.0 2>&1 | tee "$RUNNER_TEMP/archive.log" | tail -n 40 \
+            || { echo "---- derleme hatalari ----"; grep -n -E "error:|AppDelegate.swift:[0-9]+" "$RUNNER_TEMP/archive.log" | head -n 60; exit 1; }
+          grep -n "AppDelegate.swift:[0-9]*:[0-9]*: warning" "$RUNNER_TEMP/archive.log" | head -n 20 || true
+          APPDIR=$(ls -d "$RUNNER_TEMP"/App.xcarchive/Products/Applications/*.app | head -n 1)
+          echo "---- arsivdeki uygulama (SDK, Xcode, en dusuk iOS) ----"
+          /usr/libexec/PlistBuddy -c "Print :DTSDKName" -c "Print :DTXcode" -c "Print :MinimumOSVersion" "$APPDIR/Info.plist"
+          case "$(/usr/libexec/PlistBuddy -c "Print :DTSDKName" "$APPDIR/Info.plist")" in iphoneos27*) ;; *) echo "::error::Paket iOS 27 SDK ile derlenmedi"; exit 1 ;; esac
+      - name: TestFlight'a yukle
+        if: ${{ env.UPLOAD == 'true' }}
+        working-directory: ios-build
+        run: |
+          set -o pipefail
+          cat > export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist export.plist -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -n 40
+      - name: Anahtari sil
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
+
+  # Eski hat (yalniz geri donus): Intel makine, Xcode 26, Capacitor 7, sahnesiz uygulama temsilcisi (client/ios/legacy).
+  # Yalniz elle, xcode=26 secilerek calisir. Yeni hatla derlenen pakette telefonda sorun cikarsa ayni icerik bununla yeniden paketlenir.
+  build26:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.xcode == '26' }}
+    runs-on: macos-15-intel # bu makinede Xcode 27 yok
     timeout-minutes: 45
     env:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -53,7 +241,7 @@ jobs:
           node -e "const fs=require('fs');const f='capacitor.config.json';const c=JSON.parse(fs.readFileSync(f,'utf8'));c.backgroundColor='#0a0f0c';fs.writeFileSync(f,JSON.stringify(c,null,2));"
           npx cap add ios
           # uygulama temsilcisi: telefonun tutuldugu yatay yone donme (donme kilidi acik olsa da) ve "Cikis" koprusu
-          cp ../client/ios/AppDelegate.swift ios/App/App/AppDelegate.swift
+          cp ../client/ios/legacy/AppDelegate.swift ios/App/App/AppDelegate.swift
           # Apple Nisan 2027'den itibaren en dusuk iOS 15 hedefi istiyor (Capacitor 7 varsayilani 14)
           sed -i '' "s/platform :ios, '14.0'/platform :ios, '15.0'/" ios/App/Podfile
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' ios/App/App.xcodeproj/project.pbxproj
@@ -79,6 +267,7 @@ jobs:
             || { echo "---- derleme hatalari ----"; grep -n -E "error:|AppDelegate.swift:[0-9]+" "$RUNNER_TEMP/archive.log" | head -n 60; exit 1; }
           grep -n "AppDelegate.swift:[0-9]*:[0-9]*: warning" "$RUNNER_TEMP/archive.log" | head -n 20 || true
       - name: TestFlight'a yukle
+        if: ${{ inputs.upload }}
         working-directory: ios-build
         run: |
           set -o pipefail

@@ -3,16 +3,18 @@ import WebKit
 import CoreMotion
 import Capacitor
 
-// Football Madness - iOS uygulama temsilcisi. Capacitor'in hazir dosyasinin yerine gecer (.github/workflows/ios.yml kopyalar).
-// Eklenen iki sey:
+// Football Madness - iOS uygulama temsilcisi (Xcode 27 / iOS 27 SDK, Capacitor 8.5+; sahne yasam dongusu).
+// Capacitor'in hazir AppDelegate dosyasinin yerine gecer; hazir SceneDelegate dosyasina dokunulmaz (pencereyi o kurar).
+// iOS 27 SDK ile derlenen uygulama sahne yasam dongusunu kullanmak zorundadir, yoksa iOS 27'de acilmaz.
+// Eklenen uc sey:
 //  1) Yon: arayuz yalniz yataydir ve telefon hangi yana cevrilirse o yone doner. Kontrol Merkezi'ndeki donme kilidi acikken iOS
 //     arayuzu kendiliginden cevirmez; bu yuzden telefonun durusu ivmeolcerden okunur ve donus uygulamadan istenir.
 //  2) Kopru: web tarafi window.webkit.messageHandlers.fmNative.postMessage({cmd:"exit"}) gonderince uygulama ana ekrana gonderilir
 //     (ana menudeki "Cikis"). iOS'ta uygulama kendini sonlandirmaz; arka planda kalir, yeniden acilinca kaldigi yerden surer.
-@UIApplicationMain
+//  3) Kenar efekti: iOS 26'dan beri kaydirma gorunumlerinin kenarina sistem bir bant cizebilir; iOS 27 SDK ile derlenince bu bant
+//     web gorunumunun ustune duz renk olarak binebiliyor. Oyun tam ekran cizildigi icin dort kenarda da kapatilir.
+@main
 class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
-
-    var window: UIWindow?
 
     private let motion = CMMotionManager()
     private var timer: Timer?
@@ -22,45 +24,45 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
     private var bridgeReady = false
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // Sahne yasam dongusunde applicationDidBecomeActive / applicationWillResignActive cagrilmaz; bu bildirimler ise gelir.
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(willResign), name: UIApplication.willResignActiveNotification, object: nil)
         return true
     }
 
-    func applicationDidBecomeActive(_ application: UIApplication) {
+    // Sahne ayari (Capacitor 8.5+ sablonundaki ile ayni): pencere sahnesini sablonun SceneDelegate sinifi yonetir.
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
+        if connectingSceneSession.role == .windowApplication {
+            configuration.delegateClass = SceneDelegate.self
+        }
+        return configuration
+    }
+
+    @objc private func becameActive() {
         attachBridge()
         startFollowingRotation()
+        #if targetEnvironment(simulator)
+        selfTest()
+        #endif
     }
 
-    func applicationWillResignActive(_ application: UIApplication) {
+    @objc private func willResign() {
         stopFollowingRotation()
-    }
-
-    func applicationDidEnterBackground(_ application: UIApplication) {
-    }
-
-    func applicationWillEnterForeground(_ application: UIApplication) {
-    }
-
-    func applicationWillTerminate(_ application: UIApplication) {
-    }
-
-    func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        return ApplicationDelegateProxy.shared.application(app, open: url, options: options)
-    }
-
-    func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
-        return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
     // MARK: - Pencere ve web gorunumu
 
     private var mainWindow: UIWindow? {
-        if let w = window { return w }
+        var fallback: UIWindow?
         for scene in UIApplication.shared.connectedScenes {
-            if let ws = scene as? UIWindowScene {
-                if let w = ws.windows.first(where: { $0.isKeyWindow }) ?? ws.windows.first { return w }
-            }
+            guard let ws = scene as? UIWindowScene else { continue }
+            guard let w = ws.windows.first(where: { $0.isKeyWindow }) ?? ws.windows.first else { continue }
+            if ws.activationState == .foregroundActive { return w }
+            if fallback == nil { fallback = w }
         }
-        return nil
+        return fallback
     }
 
     private var bridgeController: CAPBridgeViewController? {
@@ -79,6 +81,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
             return
         }
         webView.configuration.userContentController.add(self, name: "fmNative")
+        if #available(iOS 26.0, *) {
+            let scroll = webView.scrollView
+            scroll.topEdgeEffect.isHidden = true
+            scroll.bottomEdgeEffect.isHidden = true
+            scroll.leftEdgeEffect.isHidden = true
+            scroll.rightEdgeEffect.isHidden = true
+        }
         bridgeReady = true
     }
 
@@ -154,4 +163,70 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
             UIViewController.attemptRotationToDeviceOrientation()
         }
     }
+
+    // MARK: - Simulator denemesi
+    // Yalniz simulator derlemesinde bulunur (cihaz paketine girmez) ve yalniz FM_SELFTEST ortam degiskeni verilince calisir.
+    // GitHub'daki deneme adimi (client/ios/simtest.sh) uygulamayi bu degiskenle acar ve "FMTEST" satirlarini okur:
+    //   rotate: arayuzu obur yatay yone cevirmeyi ister (ivmeolcer simulatorde yoktur, donus yolu dogrudan denenir)
+    //   exit:   web tarafinin gonderdigi "Cikis" iletisini web gorunumunden gonderir (kopru ve ana ekrana donus)
+    #if targetEnvironment(simulator)
+    private var selfTestStarted = false
+
+    private func countWebViews(_ view: UIView) -> Int {
+        return (view is WKWebView ? 1 : 0) + view.subviews.reduce(0) { $0 + countWebViews($1) }
+    }
+
+    private var allWindows: [UIWindow] {
+        return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
+    }
+
+    private func webViewCount() -> Int {
+        return allWindows.reduce(0) { $0 + countWebViews($1) }
+    }
+
+    private func describeWindows() -> String {
+        let parts = allWindows.map { w -> String in
+            let root = w.rootViewController.map { String(describing: type(of: $0)) } ?? "-"
+            return "\(type(of: w))/\(root)/key=\(w.isKeyWindow ? 1 : 0)/hidden=\(w.isHidden ? 1 : 0)/web=\(countWebViews(w))"
+        }
+        return "scenes=\(UIApplication.shared.connectedScenes.count) [" + parts.joined(separator: " ; ") + "]"
+    }
+
+    private func selfTest() {
+        guard !selfTestStarted, let mode = ProcessInfo.processInfo.environment["FM_SELFTEST"], !mode.isEmpty else { return }
+        selfTestStarted = true
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            NSLog("FMTEST background")
+        }
+        NSLog("FMTEST start mode=%@", mode)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
+            guard let self = self else { return }
+            let current = self.mainWindow?.windowScene?.interfaceOrientation ?? .unknown
+            let root = self.mainWindow?.rootViewController.map { String(describing: type(of: $0)) } ?? "yok"
+            let url = self.bridgeController?.webView?.url?.absoluteString ?? "yok"
+            NSLog("FMTEST state orientation=%d bridge=%d root=%@ url=%@", current.rawValue, self.bridgeReady ? 1 : 0, root, url)
+            // pencereler: oyunun web gorunumu tek olmali (ikinci bir web gorunumu oyunu iki kez calistirir)
+            NSLog("FMTEST windows %@ webviews=%d", self.describeWindows(), self.webViewCount())
+            // sayfa: oyunun kodu basladi mi (window.FM acilisin sonunda kurulur), hangi ekranda, gorunum boyutu ne
+            let probe = "JSON.stringify({ready: document.readyState, fm: typeof window.FM, screen: (window.FM && window.FM.R && window.FM.R.screen) || '', "
+                + "w: window.innerWidth, h: window.innerHeight, text: ((document.body && document.body.innerText) || '').length})"
+            self.bridgeController?.webView?.evaluateJavaScript(probe) { result, error in
+                NSLog("FMTEST page %@ err=%@", String(describing: result ?? "yok"), String(describing: error))
+            }
+            if mode == "rotate" {
+                let want: UIInterfaceOrientation = current == .landscapeLeft ? .landscapeRight : .landscapeLeft
+                self.apply(want)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    let now = self.mainWindow?.windowScene?.interfaceOrientation ?? .unknown
+                    NSLog("FMTEST rotate want=%d now=%d %@", want.rawValue, now.rawValue, now == want ? "OK" : "FAIL")
+                }
+            } else if mode == "exit" {
+                guard let webView = self.bridgeController?.webView else { NSLog("FMTEST exit FAIL webview yok"); return }
+                webView.evaluateJavaScript("window.webkit.messageHandlers.fmNative.postMessage({cmd:'exit'}); 'sent'") { result, error in
+                    NSLog("FMTEST exit js=%@ err=%@", String(describing: result), String(describing: error))
+                }
+            }
+        }
+    }
+    #endif
 }

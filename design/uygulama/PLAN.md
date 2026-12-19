@@ -2,7 +2,8 @@
 
 Kullanıcı "başla, tüm arayüzü canlıya al" dedi ve yattı. Sabah deneyecek. İzin gerekmiyor.
 Dal: `yatay-arayuz` (ara kayıtlar buraya itilir; bitince `main`'e alınır). `main`'e yarım iş itilmez (Pages canlı).
-`ios.yml` YALNIZ en son değişir: o dosyaya dokunan itme TestFlight sürümünü kendiliğinden başlatır.
+`ios.yml` YALNIZ en son değişir: o dosyaya ya da `client/ios/**` altına dokunan itme TestFlight sürümünü kendiliğinden başlatır.
+iPhone hattı (19 Aralık 2026'dan beri): Xcode 27 + Capacitor 8.7.1; paket yüklenmeden önce iOS simülatöründe denenir (`client/ios/simtest.sh`: açılış, yön, Çıkış, tek web görünümü, adres). Yüklemeden denemek: `gh workflow run ios.yml -f upload=false`. Eski araca dönmek: `gh workflow run ios.yml -f xcode=26` (Nisan 2027'den sonra Apple kabul etmez). Günlükteki ekran görüntüleri `FMIMG-BEGIN … FMIMG-END` arasında base64 durur.
 
 ## Kararlar (kullanıcı onayladı)
 - Yalnız yatay; A · Stat gecesi renkleri; açıklama metni yok (bilgi düğmesi); onay düğmesi sağ altta, hep aynı boy/yer.
