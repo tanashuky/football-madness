@@ -183,7 +183,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, WKScriptMessageHandler {
             guard let self = self else { return }
             let current = self.mainWindow?.windowScene?.interfaceOrientation ?? .unknown
             let root = self.mainWindow?.rootViewController.map { String(describing: type(of: $0)) } ?? "yok"
-            NSLog("FMTEST state orientation=%d bridge=%d root=%@", current.rawValue, self.bridgeReady ? 1 : 0, root)
+            let url = self.bridgeController?.webView?.url?.absoluteString ?? "yok"
+            let windows = self.mainWindow?.windowScene?.windows.count ?? -1
+            NSLog("FMTEST state orientation=%d bridge=%d root=%@ url=%@ windows=%d", current.rawValue, self.bridgeReady ? 1 : 0, root, url, windows)
             if mode == "rotate" {
                 let want: UIInterfaceOrientation = current == .landscapeLeft ? .landscapeRight : .landscapeLeft
                 self.apply(want)

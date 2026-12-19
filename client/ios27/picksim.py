@@ -1,10 +1,11 @@
 # Kullanilabilir simulatorler arasindan bir iPhone secer. Girdi: `xcrun simctl list devices available -j` (stdin).
-# Kullanim: picksim.py [ana surum, or. 27]  ->  "<udid>\t<ad>\t<calisma zamani>"
+# Kullanim: picksim.py [ana surum, or. 27] [adda gecmesi gereken metin, or. Duo]  ->  "<udid>\t<ad>\t<calisma zamani>"
 import json
 import re
 import sys
 
 want = sys.argv[1] if len(sys.argv) > 1 else ''
+needle = sys.argv[2] if len(sys.argv) > 2 else ''
 devices = json.load(sys.stdin)['devices']
 
 
@@ -29,11 +30,13 @@ def score(name):
 
 for ver, key in runtimes:
     phones = [d for d in devices[key] if d.get('isAvailable', True) and d.get('name', '').startswith('iPhone')]
+    if needle:
+        phones = [d for d in phones if needle.lower() in d['name'].lower()]
     if not phones:
         continue
     best = max(phones, key=lambda d: score(d['name']))
     label = '%d.%d' % ver[:2] + ('.%d' % ver[2] if ver[2] else '')
     print('%s\t%s\tiOS %s' % (best['udid'], best['name'], label))
     sys.exit(0)
-sys.stderr.write('uygun simulator bulunamadi (istenen ana surum: %s)\n' % (want or 'en yeni'))
+sys.stderr.write('uygun simulator bulunamadi (istenen ana surum: %s, ad: %s)\n' % (want or 'en yeni', needle or 'farketmez'))
 sys.exit(1)
