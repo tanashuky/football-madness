@@ -54,7 +54,7 @@ iPhone hattı (19 Aralık 2026'dan beri): Xcode 27 + Capacitor 8.7.1; paket yük
 - [ ] Vuruş kontrolü (analogla yön + falso, güç barı): kullanıcı atladı, geri bildirim bekliyor.
 - [ ] 2. paket: hava durumu. 3. paket: tesisler (önce rakamlı öneri).
 
-## 20 Aralık sabaha karşı: tek takvim, haftalık program, aylık ödeme, ekip akışı, tesis ağaçları (bitti; `main` adf1fcf ve ardından ekol kartı düzeltmesi, TestFlight 1.0 (16))
+## 20 Aralık sabaha karşı: tek takvim, haftalık program, aylık ödeme, ekip akışı, tesis ağaçları (bitti; `main` ca682b9, TestFlight 1.0 (17))
 Kullanıcının 19 ve 20 Aralık önerilerine verdiği onay (20 Aralık 02:01) üzerine. Ayrıntı ve verilen kararlar `prototype/REVIEW-FABLE.md` sonunda.
 - Zaman: kariyerde tek takvim. "Maça git" bir haftadır (antrenman programı + 7 gün + maç); ay 4 hafta; sezon 4 hazırlık + lig + 2 devre arası (12 / 16 / 20 hafta). İnşaat ve scout takvimle ilerler; canlı sayaç kariyerde yok.
 - Model: `client/src/model/tree.ts` (düğümler, ekoller, süreler), `manage.ts` (hafta işleme, ay sonu, borç, ekip akışı, program, taşıma), `career.ts`, `transfer.ts`, `bots.ts`. Motor: `TeamIn.pitch`, `TeamIn.adaptMin`.
@@ -84,6 +84,7 @@ Kullanıcının 19 ve 20 Aralık önerilerine verdiği onay (20 Aralık 02:01) �
 - `weather.cjs` (`SIZE`, `LANG2=en`): Maç Modu'nda hava seçimi, dört havada maç görünümü, karda kırmızı top, rapor ve tekrar; `wxplay.cjs`: Team play'de rüzgârlı orta önizlemesi.
 - `confirm.cjs` (`SIZE`, `LANG2=en`): para çıkan işlemlerde onay penceresi (ekip kur / yükselt / kov, inşaat, güçlendirme, scout, imza, antrenör ve kontenjanı); `clock.cjs`: oyun saati (sunucu saati, cihaz saati değişimi, çevrimdışı, oyun günü), süre birimleri; kariyerde inşaatın saatle değil takvimle ilerlediği.
 - `takvim.cjs` (`SIZE`, `LANG2=en`): tek takvim ekranları (eski kaydın taşınması, Tesisler, üç ağaç, düğüm inşaatı, Ekipler ve borç görünümü, Finans, Haftalık program, dilim penceresi, şablon, bireysel seçim, Maça git, hafta raporu) ve taşma denetimi. Bakılan boyutlar: 852×393, 667×375, 740×360, 932×430, 1180×820; İngilizce 852×393 ve 667×375.
+- `karisik.cjs`: karışık sürüm denemesi. Taşınmış kayıt eski uygulamada (TestFlight 1.0 (14)) açılıp iş başlatılmışsa (süren inşaat, eklenti, taraftar ekibi, antrenman seansı, eski biçimli scout işi) yeni istemci çökmeden açılıyor, 20 ekran bozuk metin göstermiyor, dört hafta işleniyor. Kalıntılar yok sayılır (scout işi hariç: bir haftada sonuçlanır).
 - `client/tests/takvim-kurallar.mjs`: tek takvim kuralları derlenmiş model üzerinde (ay sonu ödemesi, borç, ekip akışı, inşaat sırası, düğüm ve ekol, etkiler, haftalık program, genç çıkışı, eski kayıt, sezon uzunluğu). `prototype/tests/pitch.ts`: motorun zemin ve uyum süresi girdileri.
 - `client/tests/career-sim.mjs`: oyunun model koduyla uzun kariyer simülasyonu, tek takvim kurallarıyla (`--seasons`, `--policy all|trunk|none`, `--plan balanced|load|light`, `--school`, `--staff`, `--size`, `--diff`, `--seed`, `--json`).
   Motor denemeleri `prototype/tests/` altında (`same.ts`, `user.ts`, `tie.ts`, `dur.ts`, `weather.ts`, `wxphys.ts`).
