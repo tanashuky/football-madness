@@ -22,6 +22,7 @@ export interface RosterPlayer {
   tg?: number; // bu sezon bireysel antrenmandan kazanilan GG (tavan icin)
   grow?: number; // altyapi ekolunden gelen gelisim: 21 yasina kadar her sezon sonunda eklenen GG (Hollanda ekolu)
   susp?: number; suspCup?: number; yel?: number; yelCup?: number; // ceza (mac) ve biriken sarilar, lig ve kupa ayri
+  ten?: number; // kulupte gecen takvim haftasi (alisma; yoksa 1 sezon sayilir). Kulup degistirince 0, altyapidan cikan 5
 }
 // Takimin taktik kurulumu (kadro ekrani + taktik tahtasi): kimlikler futbolcu id'sidir, motor numarayla calisir (userTeamIn cevirir)
 export interface TeamSetup {
@@ -48,12 +49,14 @@ export interface Career {
   roster: RosterPlayer[]; team: TeamSetup; league: League;
   fm: number; // Kariyer cuzdani (FM, tasinmaz)
   ledger: { t: number; text: string; fm: number }[]; // son hareketler (en cok 40)
-  facilities: { stadium: Facility; academy: Facility; training: Facility; parking?: Facility; cafe?: Facility; shop?: Facility }; // govde seviyeleri; parking/cafe/shop yalniz eski kayitlarda (dugume tasinir)
+  facilities: { stadium: Facility; academy: Facility; training: Facility; club: Facility; parking?: Facility; cafe?: Facility; shop?: Facility }; // govde seviyeleri; parking/cafe/shop yalniz eski kayitlarda (dugume tasinir)
   tm: number; // taraftar morali (doluluk)
   stats: { played: number; won: number; drawn: number; lost: number; seasons: number };
   trophies: { season: number; kind: 'league' | 'cup'; name: string }[];
   history: { season: number; rank: number; w: number; d: number; l: number }[];
-  metrics: { U: number; T: number; F: number; M: number }; // takim uyumu, taktik ve fiziksel kapasite, moral
+  metrics: { U: number; T: number; F: number; M: number }; // takim uyumu, taktik ve fiziksel kapasite (kural surumu 3: parcalardan hesaplanir, syncMetrics yazar), moral
+  shares: { U: number; T: number; F: number }; // antrenman payi (-10 .. +10): varsayilan programda 0'a, yuklenince +10'a, ihmalde -10'a yaklasir
+  grace?: number; // kasa ekside gecen cezasiz hafta sayaci (Finans ofisi: 2 hafta)
   train?: { day: string; count: number; job: null | { kind: string; level: number; players: string[]; until: number }; last: null | { kind: string; text: string; t: number } }; // yalniz eski kayitlarda (gercek zamanli seans)
   scout: { job: null | { tier: number; pos: string; until?: number; left?: number }; found: RosterPlayer | null }; // left: kalan takvim gunu
   pool: PoolItem[]; // transfer havuzu (dinamik: donem icinde her hafta degisir)
@@ -76,7 +79,7 @@ export interface Career {
   nodes: Record<string, number>; // yapilmis dugumler
   school: { id: string; tier: number } | null; // altyapi ekolu ve kademesi (1-3)
   staffAt: Record<string, number>; // ekibin son kuruldugu / yukseltildigi ay (cal.abs / 4): ayda bir seviye
-  acc: { pw: number; st: number; co: number; ua: number; ut: number }; // bu ay biriken gider: futbolcu, ekip, antrenor, altyapi ve antrenman tesisi bakimi
+  acc: { pw: number; st: number; co: number; ua: number; ut: number; uc?: number }; // bu ay biriken gider: futbolcu, ekip, antrenor, altyapi ve antrenman tesisi bakimi
   debt: number; owed?: boolean; // borclu gecen hafta sayisi (ekiplerin etkin seviyesini dusurur); owed: kasa odeme gununden beri ekside
   notes?: string[]; // ekranda bir kez gosterilecek bildirimler (ay sonu odemesi, borc, biten insaat): tick() verir ve siler
 }

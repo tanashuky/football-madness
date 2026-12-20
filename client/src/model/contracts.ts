@@ -54,7 +54,7 @@ export function payClause(c: Career, ti: number, id: string): 'ok' | 'fm' | 'ful
   if (!c.tw.open || c.tw.closing) return 'closed'; const tm = c.league.teams[ti]; const p = tm && tm.roster ? tm.roster.find((x) => x.id === id) : undefined; if (!p || !p.clause || p.loan) return 'no';
   if (c.roster.length >= ROSTER_MAX) return 'full'; if (c.fm < p.clause) return 'fm';
   const fee = p.clause; tm.roster!.splice(tm.roster!.indexOf(p), 1); tm.fm = (tm.fm || 0) + fee; tm.tb = (tm.tb || 0) + fee * 0.7; refreshGG(tm);
-  addLedger(c, `clause:${p.name}`, -fee); delete p.clause; p.num = freeNumber(c.roster); sign(c, p); c.roster.push(p); c.tw.offers = c.tw.offers.filter((o) => o.id !== id); return 'ok';
+  addLedger(c, `clause:${p.name}`, -fee); delete p.clause; p.num = freeNumber(c.roster); p.ten = 0; sign(c, p); c.roster.push(p); c.tw.offers = c.tw.offers.filter((o) => o.id !== id); return 'ok';
 }
 
 // ---------- kiralama ----------
@@ -73,7 +73,7 @@ export function loanVerdict(c: Career, ti: number, p: RosterPlayer, fee: number,
 export function loanIn(c: Career, ti: number, id: string, fee: number, terms: LoanTerms): boolean {
   const tm = c.league.teams[ti]; const p = tm.roster!.find((x) => x.id === id); if (!p || c.roster.length >= ROSTER_MAX || c.fm < fee) return false;
   tm.roster!.splice(tm.roster!.indexOf(p), 1); tm.fm = (tm.fm || 0) + fee; refreshGG(tm); if (fee) addLedger(c, `loanfee:${p.name}`, -fee);
-  p.loan = { from: ti, until: c.league.season + terms.years, share: terms.share, opt: terms.opt }; p.num = freeNumber(c.roster); p.fatigue = 20; c.roster.push(p); return true;
+  p.loan = { from: ti, until: c.league.season + terms.years, share: terms.share, opt: terms.opt }; p.num = freeNumber(c.roster); p.fatigue = 20; p.ten = 0; c.roster.push(p); return true;
 }
 // kiraya verdigim futbolcuya bot teklifi: mac kadrosuna girecekse ister; opsiyonu ancak makulse kabul eder
 export function loanBids(c: Career) {

@@ -236,6 +236,13 @@ function watchEvents(st: MatchState) {
   if (st.deadStart !== M.lastDead && M.team) ctl.onDead();
   M.lastDead = st.deadStart;
 }
+// ust seridin alt kenari (tuval pikseli): olcum saniyede bir yenilenir
+const HUD = { t: 0, v: 0 };
+function hudInset(): number {
+  const now = performance.now(); if (now - HUD.t < 1000 && HUD.t) return HUD.v; HUD.t = now;
+  const el = document.querySelector('.mTop') as HTMLElement | null; const r = el ? el.getBoundingClientRect() : null, cr = cv.getBoundingClientRect();
+  HUD.v = r && r.height > 0 && cr.height > 0 ? Math.max(0, Math.min(cv.height * 0.3, (r.bottom - cr.top + 4) * (cv.height / cr.height))) : 0; return HUD.v;
+}
 // ---------- cizim (demo sayfasindan tasindi; saha, oyuncular, efektler, top, pankartlar) ----------
 function draw(st: MatchState, alpha: number, now: number) {
   const Wc = cv.width, Hc = cv.height;
@@ -243,6 +250,8 @@ function draw(st: MatchState, alpha: number, now: number) {
   const PW = 105 + 2 * PADX, PH = 68 + 2 * PADY;
   let s: number, ox: number, oy: number;
   const C = M.cam;
+  // ust serit (skor, sure, dugmeler) sahanin ustune binmesin (20 Aralik 2026): gorus alani seridin altindan baslar
+  const topIn = hudInset();
   if (C.mode === 'smart') {
     s = Wc / C.w; const vh = Hc / s;
     const cdt = Math.min(0.05, (now - (C.lt || now)) / 1000); C.lt = now;
@@ -253,8 +262,9 @@ function draw(st: MatchState, alpha: number, now: number) {
     const cv0 = Math.hypot(C.vx, C.vy), vmax = 26; if (cv0 > vmax) { C.vx *= vmax / cv0; C.vy *= vmax / cv0; }
     C.cx += C.vx * cdt; C.cy += C.vy * cdt;
     ox = Math.max(-PADX, Math.min(105 + PADX - C.w, C.cx - C.w / 2));
-    oy = vh >= PH ? -PADY - (vh - PH) / 2 : Math.max(-PADY, Math.min(68 + PADY - vh, C.cy - vh / 2));
-  } else { s = Math.min(Wc / PW, Hc / PH); ox = -PADX - (Wc / s - PW) / 2; oy = -PADY - (Hc / s - PH) / 2; }
+    const ti = topIn / s, vis = vh - ti; // gorunen yukseklik (metre): seridin alti
+    oy = vis >= PH ? -PADY - (vis - PH) / 2 - ti : Math.max(-PADY - ti, Math.min(68 + PADY - vh, C.cy - ti - vis / 2));
+  } else { s = Math.min(Wc / PW, (Hc - topIn) / PH); ox = -PADX - (Wc / s - PW) / 2; oy = -PADY - ((Hc - topIn) / s - PH) / 2 - topIn / s; }
   const X = (x: number) => (x - ox) * s, Y = (y: number) => (y - oy) * s;
   const g1 = css('--grass'), g2 = css('--grass2');
   ctx.fillStyle = g2; ctx.fillRect(0, 0, Wc, Hc); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, 0, Wc, Hc);

@@ -1,13 +1,13 @@
 // Transfer sekmesi: Havuz (siralanabilir tablo + yandan acilan filtre) · Teklifler · Satis · Scout · Altyapi; futbolcu sayfasi ve kiyaslama.
 // Ikinci seviye sekmeler ust seritte; transfer donemi acikken ustte ince bir serit, kapaliyken tablo basliginda etiket.
 import { $, html, raw, type Raw } from '../core/html.js';
-import { t, money } from '../core/i18n.js';
+import { t, money, sg as sgn } from '../core/i18n.js';
 import { go, register, render, type View } from '../core/router.js';
 import { store, save } from '../core/store.js';
 import { card, cd, chk, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
 import type { Career, RosterPlayer } from '../model/types.js';
 import { FREE_WAGE } from '../model/manage.js';
-import { ROSTER_MAX, SCOUTS, SCOUT_WEEKS, eff, marketValue, monthly, overpaid, planId, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
+import { cohesionIf, ROSTER_MAX, SCOUTS, SCOUT_WEEKS, eff, marketValue, monthly, overpaid, planId, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
 import { leftText, weekToast } from './training.js';
 const mw = (u: number) => money(monthly(u)); // maas birimi -> aylik tutar (ekranda her yerde aylik maas gosterilir)
 import { acceptBid, acceptCounter, buyNow, canDeal, declineBid, findMarket, listPlayer, market, nextWeek, offerOf, promoteYouth, quickSell, sendOffer, skipWindow, unlist, withdrawOffer } from '../model/transfer.js';
@@ -224,15 +224,16 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
     const back = (msg: string) => { save(); toast(msg, 'ok'); go('career', { tab: 'renew' }); }; const fail = (r: string) => toast(t('mng.err.' + r), 'err');
     const sg = () => ({ y: +(($('sgY') as HTMLSelectElement | null)?.value || 3), c: +(($('sgC') as HTMLSelectElement | null)?.value || 3) });
     // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
+    const uRow = (q: RosterPlayer): [string, string] => [t('pay.cohesion'), sgn(cohesionIf(k, q))]; // yeni transfer sendromu: ilk 11'e girerse uyum ne kadar duser
     const seasons = (n: number) => t('pay.seasons', { n }); const wageRow: [string, string] = [t('pay.wage'), mw(Math.round((p.wage || wageFor(p.gg)) * (it && it.ti < 0 ? FREE_WAGE : 1)))];
     const pb = $('pBuy'); if (pb && it) pb.onclick = async () => { const y = sg().y, cl = sg().c; const fee = it.ask || 0;
-      if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
+      if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], uRow(p), [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
       const r = buyNow(k, p.id, y, cl); if (r === 'ok') { track(store.db, { t: 'market' }); back(t('mng.bought')); } else fail(r); };
     const po = $('pOffer'); if (po && it) po.onclick = async () => { const amt = Math.round(((it.ti < 0 ? it.ask! : marketValue(p)) * +($('pOfferPct') as HTMLSelectElement).value) / 1000) * 10; const y = sg().y, cl = sg().c;
       if (!(await confirmPay(`${t('pl.offer')}: ${p.name}`, [[t('pay.offer'), money(amt)], wageRow, [t('pay.years'), seasons(y)]], t('pay.note.offer')))) return;
       if (sendOffer(k, p.id, amt, y, cl) === 'ok') { track(store.db, { t: 'market' }); save(); toast(t('pl.offer.sent'), 'ok'); render(); } };
     const pc = $('pCounter'); if (pc) pc.onclick = async () => { const o = k.tw.offers.find((x) => x.id === p.id); const fee = o && o.counter ? o.counter : 0;
-      if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.fee.transfer'), money(fee)], wageRow, [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
+      if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.fee.transfer'), money(fee)], wageRow, uRow(p), [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
       const r = acceptCounter(k, p.id); if (r === 'ok') back(t('mng.bought')); else fail(r); };
     const pq = $('pQuick'); if (pq) pq.onclick = async () => { if (!(await confirmBox(t('mng.sell.confirm', { name: p.name, fm: money(sellPrice(p)) }), t('mng.sell'), true))) return; const r = quickSell(k, p.id); if (r === 'ok') { track(store.db, { t: 'sale' }); back(t('mng.sold')); } else fail(r); };
     const pl = $('pList'); if (pl) pl.onclick = () => { const v = sellPrice(p) / 0.9; if (listPlayer(k, p.id, Math.round((v * +($('pAskPct') as HTMLSelectElement).value) / 1000) * 10) === 'ok') { save(); toast(t('pl.listed'), 'ok'); render(); } };

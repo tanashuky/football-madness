@@ -1,5 +1,5 @@
 import { addLedger } from './career.js';
-import { FREE_WAGE, ROSTER_MAX, eff, fixLineup, freeNumber, genYouths, idleWeek, mkPlayer, sell, signFee } from './manage.js';
+import { FREE_WAGE, ROSTER_MAX, eff, has, fixLineup, freeNumber, genYouths, idleWeek, mkPlayer, sell, signFee } from './manage.js';
 import { loanBids, loanIn, loanOut, loanVerdict, sign, wantsClause } from './contracts.js';
 import { bidOnListings, botWeek, botsIncome, botsUpkeep, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
 export const FREE_SIZE = 14, WEEKS = { pre: 4, mid: 2 };
@@ -21,10 +21,12 @@ export function openWindow(c, kind) {
     if (kind === 'mid')
         genYouths(c); // devre arasi genc cikisi
 }
+// Hukuk birimi (Kulup binasi): serbest futbolcunun imza parasi -%10
+export const mySignFee = (c, p) => Math.round((signFee(p) * (has(c, 'hukuk') ? 0.9 : 1)) / 10) * 10;
 const replaceLeft = (c) => c.tw.open && !c.tw.closing && c.tw.weeks - c.tw.week >= 1;
 export function market(c) {
     ensureBots(c);
-    const out = c.pool.map((it) => ({ p: it.p, ti: -1, club: '', ask: signFee(it.p), listed: true }));
+    const out = c.pool.map((it) => ({ p: it.p, ti: -1, club: '', ask: mySignFee(c, it.p), listed: true }));
     c.league.teams.forEach((tm, ti) => { if (tm.me)
         return; for (const p of tm.roster || []) {
         const vd = verdict(c, ti, p, true);
@@ -35,7 +37,7 @@ export function market(c) {
 export function findMarket(c, id) {
     const it = c.pool.find((x) => x.p.id === id);
     if (it)
-        return { p: it.p, ti: -1, club: '', ask: signFee(it.p) };
+        return { p: it.p, ti: -1, club: '', ask: mySignFee(c, it.p) };
     for (let ti = 0; ti < c.league.teams.length; ti++) {
         const tm = c.league.teams[ti];
         if (tm.me)
@@ -60,6 +62,7 @@ function take(c, m, price, years, clauseK) {
         return false;
     addLedger(c, `${m.ti < 0 ? 'signfee' : 'buy'}:${p.name}`, -price);
     p.num = freeNumber(c.roster);
+    p.ten = 0;
     delete p.clause;
     sign(c, p, years, clauseK);
     c.roster.push(p);
@@ -328,6 +331,7 @@ export function promoteYouth(c, id) {
     if (!c.tw.open)
         p.reg = false;
     p.num = freeNumber(c.roster);
+    p.ten = 5; /* altyapidan cikan kulube alisik baslar (alisma 52) */
     sign(c, p);
     c.roster.push(p);
     return true;

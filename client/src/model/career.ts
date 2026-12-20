@@ -5,7 +5,7 @@ import { P, NAMES_A, NAMES_B, simulate, type Weather } from '../engine.js';
 import type { Career, Club, League, LeagueTeam, RosterPlayer, TableRow, TeamSetup } from './types.js';
 import { ensureLineup, newRoster, newTeamSetup } from './club.js';
 import { TEMPLATES, botTeamIn } from './templates.js';
-import { STADIUM_CAP, ensureWages, fixLineup, gate, has, newPlan, payday, paySponsor, seasonPrize, seasonTurn, weekEnd, weekStart } from './manage.js';
+import { STADIUM_CAP, seasonWeeks, syncMetrics, ensureWages, fixLineup, gate, has, newPlan, payday, paySponsor, seasonPrize, seasonTurn, weekEnd, weekStart } from './manage.js';
 import { openWindow } from './transfer.js';
 import { seasonEndContracts } from './contracts.js';
 import { botLeagueTeamIn, botsSeasonTurn, botsWeekly } from './bots.js';
@@ -34,14 +34,16 @@ export function newCareer(club: Club, o: { size: number; diff: number; minutes: 
   const team = seed?.team ? { ...newTeamSetup(), ...seed.team } : newTeamSetup();
   const c: Career = {
     startedAt: gameNow(), diff: o.diff, minutes: o.minutes, roster, team, league: newLeague(club, team, o.size, o.diff),
-    fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 } }, tm: 52,
+    fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 }, club: { level: 0 } }, tm: 52,
     stats: { played: 0, won: 0, drawn: 0, lost: 0, seasons: 1 }, trophies: [], history: [],
-    metrics: { U: 55, T: 55, F: 55, M: 70 }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: gameNow(),
+    metrics: { U: 55, T: 55, F: 55, M: 70 }, shares: { U: 0, T: 0, F: 0 }, grace: 0, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: gameNow(),
     staff: { tactic: 0, physical: 0, psych: 0, physio: 0, fans: 0, manager: 0 }, scoutFree: 0, news: [], cup: null,
     tw: { open: false, kind: 'pre', week: 1, weeks: 4, closing: false, offers: [], listings: [], midDone: false }, youth: [], ticket: 1, gates: [],
-    v: 2, cal: { w: 0, abs: 0 }, weekDone: false, plan: newPlan(), planInd: [], planKeep: true, report: null, build: null, nodes: {}, school: null, staffAt: {}, acc: { pw: 0, st: 0, co: 0, ua: 0, ut: 0 }, debt: 0, owed: false,
+    v: 3, cal: { w: 0, abs: 0 }, weekDone: false, plan: newPlan(), planInd: [], planKeep: true, report: null, build: null, nodes: {}, school: null, staffAt: {}, acc: { pw: 0, st: 0, co: 0, ua: 0, ut: 0, uc: 0 }, debt: 0, owed: false,
   };
-  ensureLineup(c.roster, c.team); ensureWages(c); // ilk 11 ve maaslar ilk haftadan itibaren hazir (hafta isleme, ay sonu odemesi)
+  ensureLineup(c.roster, c.team); ensureWages(c);
+  { const sw = seasonWeeks(c); c.roster.forEach((p, i) => { if (p.ten === undefined) p.ten = Math.round((((i * 7) % 11) * 2 * sw) / 10); }); syncMetrics(c); } // baslangic kadrosu 0-2 sezon arasina yayilir (kadro uyumu ~58)
+  // ilk 11 ve maaslar ilk haftadan itibaren hazir (hafta isleme, ay sonu odemesi)
   openWindow(c, 'pre'); paySponsor(c); // kariyer sezon basi transfer donemiyle baslar
   return c;
 }

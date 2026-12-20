@@ -6,7 +6,7 @@
 import { fmtLeft, gameNow } from './clock.js';
 import { CAREER_K, addLedger } from './career.js';
 import { ensureContracts } from './contracts.js';
-import { NODE, SCHOOL_TIER, STAFF_NODES, TREE_NODES, TRIBUNE, TRUNK_WEEKS } from './tree.js';
+import { NODE, SCHOOL_TIER, STAFF_FAC, STAFF_STADIUM, TREE_NODES, TRIBUNE, TRUNK_WEEKS } from './tree.js';
 export const HOUR = 3600e3, DAY = 24 * HOUR, WEEK = 7 * DAY;
 const cost = (fm) => Math.round(fm * CAREER_K.cost);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -18,10 +18,12 @@ export const STADIUM_CAP = [0, 5000, 10000, 15000, 20000, 25000, 32000, 40000, 4
 export const STADIUM_COST = [0, 0, 4000, 6800, 11600, 19700, 33400, 56800, 96600, 164100, 279000]; // hedef seviyeye gore (Online olcegi)
 // altyapi ve antrenman tesisi govde fiyatlari 20 Aralik'ta dusuruldu (Kariyer: 3.200 / 6.400 / 9.600 / 12.800 / 19.200 ve 3.200 / 4.800 / 8.000). Bakim AYLIKTIR.
 export const ACADEMY = [null, { cost: 4000, upkeep: 150, youth: 1, gg: [35, 45] }, { cost: 8000, upkeep: 300, youth: 2, gg: [35, 47] }, { cost: 12000, upkeep: 450, youth: 2, gg: [37, 49] }, { cost: 16000, upkeep: 600, youth: 3, gg: [38, 50] }, { cost: 24000, upkeep: 800, youth: 3, gg: [40, 52] }];
-export const TRAINING = [null, { cost: 4000, upkeep: 100 }, { cost: 6000, upkeep: 200 }, { cost: 10000, upkeep: 300 }];
-export const TRAIN_GAIN = 0.05, TRAIN_FAT = 0.05; // antrenman tesisi: seviye basina antrenman kazanci +%5, antrenman yorgunlugu -%5
-export const FAC_KEYS = ['stadium', 'academy', 'training'];
-export const FAC_MAX = { stadium: 10, academy: 5, training: 3 };
+export const TRAINING = [null, { cost: 4000, upkeep: 100 }, { cost: 6000, upkeep: 200 }, { cost: 10000, upkeep: 300 }, { cost: 16000, upkeep: 400 }, { cost: 24000, upkeep: 500 }]; // 4. ve 5. seviye 20 Aralik'ta eklendi (Kariyer 12.800 / 19.200; bakim 320 / 400)
+// Kulup binasi (dorduncu ana tesis, 20 Aralik): Kariyer 2.400 / 4.000 / 6.400 / 9.600 / 14.400; aylik bakim 60 / 120 / 180 / 240 / 320
+export const CLUB = [null, { cost: 3000, upkeep: 75 }, { cost: 5000, upkeep: 150 }, { cost: 8000, upkeep: 225 }, { cost: 12000, upkeep: 300 }, { cost: 18000, upkeep: 400 }];
+export const TRAIN_GAIN = 0.1, TRAIN_FAT = 0.05; // antrenman tesisi: seviye basina antrenman verimi +%10, antrenman yorgunlugu -%5
+export const FAC_KEYS = ['stadium', 'academy', 'training', 'club'];
+export const FAC_MAX = { stadium: 10, academy: 5, training: 5, club: 5 };
 export const has = (c, id) => !!(c.nodes && c.nodes[id]);
 export const tribune = (c) => TRIBUNE.filter((id) => has(c, id)).length; // Tribun dalinda yapilmis dugum sayisi (0-5)
 export const inDebt = (c) => c.fm < 0; // borcluyken yeni harcama yok (satis ve ekip kovma serbest)
@@ -29,7 +31,7 @@ export function upgradeInfo(c, f) {
     const to = c.facilities[f].level + 1;
     if (to > FAC_MAX[f])
         return null;
-    const price = f === 'stadium' ? STADIUM_COST[to] : f === 'academy' ? ACADEMY[to].cost : TRAINING[to].cost;
+    const price = f === 'stadium' ? STADIUM_COST[to] : f === 'academy' ? ACADEMY[to].cost : f === 'club' ? CLUB[to].cost : TRAINING[to].cost;
     return { to, cost: cost(price), weeks: TRUNK_WEEKS[f][to] };
 }
 // tek insaat kurali: govde yukseltmesi, dugum ve ekol ayni sirayi paylasir
@@ -78,28 +80,27 @@ export function startSchool(c, id) { const s = schoolInfo(c, id); if (!s)
 function finishBuild(c) {
     const b = c.build;
     c.build = null;
-    if (b.kind === 'fac') {
+    if (b.kind === 'fac')
         c.facilities[b.id].level = b.to;
-        return `fac:${b.id}`;
-    }
-    if (b.kind === 'node') {
+    else if (b.kind === 'node')
         c.nodes[b.id] = 1;
-        return `node:${b.id}`;
-    }
-    c.school = { id: b.id, tier: b.to };
-    return `school:${b.id}`;
+    else
+        c.school = { id: b.id, tier: b.to };
+    syncMetrics(c);
+    return `${b.kind}:${b.id}`;
 }
 export const weeksLeft = (b) => Math.max(1, Math.ceil(b.left / 7));
 // aylik bakim
 export const academyUpkeep = (c) => (c.facilities.academy.level > 0 ? cost(ACADEMY[c.facilities.academy.level].upkeep) : 0);
 export const trainingUpkeep = (c) => (c.facilities.training.level > 0 ? cost(TRAINING[c.facilities.training.level].upkeep) : 0);
-export const facUpkeep = (c) => academyUpkeep(c) + trainingUpkeep(c);
-export const upkeepAt = (f, lv) => (f === 'academy' ? cost(ACADEMY[lv]?.upkeep || 0) : f === 'training' ? cost(TRAINING[lv]?.upkeep || 0) : 0); // onay penceresi icin: o seviyenin aylik bakimi
+export const clubUpkeep = (c) => (c.facilities.club.level > 0 ? cost(CLUB[c.facilities.club.level].upkeep) : 0);
+export const facUpkeep = (c) => academyUpkeep(c) + trainingUpkeep(c) + clubUpkeep(c);
+export const upkeepAt = (f, lv) => (f === 'academy' ? cost(ACADEMY[lv]?.upkeep || 0) : f === 'training' ? cost(TRAINING[lv]?.upkeep || 0) : f === 'club' ? cost(CLUB[lv]?.upkeep || 0) : 0); // onay penceresi icin: o seviyenin aylik bakimi
 // antrenman tesisi carpanlari
-export const trainGainK = (c) => 1 + TRAIN_GAIN * c.facilities.training.level;
+export const trainGainK = (c) => 1 + 0.05 * c.facilities.training.level; // bireysel antrenman (GG) kazanci: seviye basina +%5
 export const trainFatK = (c) => 1 - TRAIN_FAT * c.facilities.training.level;
 // taraftar morali: notr = 50 + 2 x stadyum seviyesi (+3 Kale arkasi, +3 Dev ekran); her hafta farkin %10'u kadar yaklasir
-export const tmNeutral = (c) => 50 + 2 * c.facilities.stadium.level + (has(c, 'kalearkasi') ? 3 : 0) + (has(c, 'ekran') ? 3 : 0);
+export const tmNeutral = (c) => 50 + 2 * c.facilities.stadium.level + (has(c, 'kalearkasi') ? 3 : 0) + (has(c, 'ekran') ? 3 : 0) + (has(c, 'medya') ? 2 : 0);
 // doluluk = min(1; 0,35 + 0,65 x TM/100)
 export const occupancy = (c) => Math.min(1, 0.35 + (0.65 * c.tm) / 100);
 // ic saha etkisi: IS = 0,01 + 0,04 x doluluk x (0,5 + 0,1 x T), T = Tribun dugumleri (0-5). Motorun formulundeki "stadium" alanina 2 x T verilir.
@@ -142,28 +143,38 @@ export const STAFF = ['tactic', 'physical', 'psych', 'physio', 'manager']; // "f
 const STAFF_MONTH = [0, 50, 100, 175, 275, 400]; // Online olcegi; Kariyer AYLIK 40 / 80 / 140 / 220 / 320
 export const staffWage = (lv) => cost(STAFF_MONTH[lv] || 0);
 export const staffFee = (lv) => 2 * staffWage(lv); // kurulum ya da yukseltme ucreti: yeni seviyenin 2 ayligi
-export const staffWages = (c) => STAFF.reduce((a, k) => a + staffWage(c.staff[k] || 0), 0);
+export const staffWages = (c) => Math.round(STAFF.reduce((a, k) => a + staffWage(c.staff[k] || 0), 0) * (has(c, 'ik') ? 0.9 : 1)); // Insan kaynaklari: -%10
 // etkin seviye: borclu gecen her hafta bir seviye dusurur (satin alinan seviye durur, borc kapaninca etki geri gelir)
 export const eff = (c, k) => Math.max(0, (c.staff[k] || 0) - (c.debt || 0));
 export const monthNow = (c) => Math.floor(c.cal.abs / 4);
-export const staffNode = (k, lv) => (lv >= 3 ? (STAFF_NODES[k] || [])[lv - 3] || null : null);
+export function staffReqs(c, k, to) {
+    const m = STAFF_FAC[k];
+    const out = [];
+    const add = (f, lv) => { if (lv > 0)
+        out.push({ f, lv, ok: c.facilities[f].level >= lv }); };
+    add(m.home, to);
+    add(m.side, to - 1);
+    add('stadium', STAFF_STADIUM[to] || 0);
+    return out;
+}
 export function staffNext(c, k) {
     const cur = c.staff[k] || 0, to = cur + 1;
     if (to > 5)
-        return { to: 5, fee: 0, month: staffWage(5), node: null, reserve: 0, ok: false, why: 'max' };
-    const fee = staffFee(to), month = staffWage(to), node = staffNode(k, to);
+        return { to: 5, fee: 0, month: staffWage(5), reqs: [], miss: null, reserve: 0, ok: false, why: 'max' };
+    const fee = staffFee(to), month = staffWage(to), reqs = staffReqs(c, k, to), miss = reqs.find((r) => !r.ok) || null;
     const reserve = 2 * (monthlyCosts(c) + month - staffWage(cur));
-    const why = inDebt(c) ? 'debt' : c.staffAt[k] === monthNow(c) ? 'month' : node && !has(c, node) ? 'node' : c.fm < fee ? 'fm' : c.fm - fee < reserve ? 'reserve' : '';
-    return { to, fee, month, node, reserve, ok: !why, why };
+    const why = inDebt(c) ? 'debt' : c.staffAt[k] === monthNow(c) ? 'month' : miss ? 'fac' : c.fm < fee ? 'fm' : c.fm - fee < reserve ? 'reserve' : '';
+    return { to, fee, month, reqs, miss, reserve, ok: !why, why };
 }
 export function staffUp(c, k) { const n = staffNext(c, k); if (!n.ok)
-    return n.why; addLedger(c, `staff:${k}:${n.to}`, -n.fee); c.staff[k] = n.to; c.staffAt[k] = monthNow(c); return 'ok'; }
-export function staffFire(c, k) { c.staff[k] = 0; delete c.staffAt[k]; }
-// tesislesme (19 Aralik): stadyum %35, altyapi %30, antrenman tesisi %15, ekipler %20; tesislerde govde ve dugum tamamlanmasinin ortalamasi (altyapida ekol kademesi dugum sayilir)
+    return n.why; addLedger(c, `staff:${k}:${n.to}`, -n.fee); c.staff[k] = n.to; c.staffAt[k] = monthNow(c); syncMetrics(c); return 'ok'; }
+export function staffFire(c, k) { c.staff[k] = 0; delete c.staffAt[k]; syncMetrics(c); }
+// tesislesme (20 Aralik): stadyum %30, altyapi %25, antrenman tesisi %15, Kulup binasi %10, ekipler %20; tesislerde govde ve dugum tamamlanmasinin ortalamasi (altyapida ekol kademesi dugum sayilir)
 const facPart = (c, f, extra = 0, extraMax = 0) => { const ns = TREE_NODES[f]; return (c.facilities[f].level / FAC_MAX[f] + (ns.filter((id) => has(c, id)).length + extra) / (ns.length + extraMax)) / 2; };
-export const ts = (c) => Math.round(100 * (0.35 * facPart(c, 'stadium') + 0.3 * facPart(c, 'academy', c.school ? c.school.tier : 0, 3) + 0.15 * facPart(c, 'training') + (0.2 * STAFF.reduce((a, k) => a + (c.staff[k] || 0), 0)) / (5 * STAFF.length)));
+export const ts = (c) => Math.round(100 * (0.3 * facPart(c, 'stadium') + 0.25 * facPart(c, 'academy', c.school ? c.school.tier : 0, 3) + 0.15 * facPart(c, 'training') + 0.1 * facPart(c, 'club') + (0.2 * STAFF.reduce((a, k) => a + (c.staff[k] || 0), 0)) / (5 * STAFF.length)));
 // sponsor (1. kademe 5.000 FM/sezon, + TS/5 yuzde) ve sezon sonu odulu (sampiyon 8.000; 2. %75, 3. %60, ortalar %40 -> %20, son %10)
-export function paySponsor(c) { addLedger(c, 'sponsor', Math.round(5000 * CAREER_K.income * (1 + ts(c) / 500))); }
+export const sponsorK = (c) => 1 + (has(c, 'sponsor') ? 0.1 : 0) + (has(c, 'medya') ? 0.1 : 0) + (has(c, 'uluslar') ? 0.15 : 0); // Kulup binasi, Sponsorluk dali
+export function paySponsor(c) { addLedger(c, 'sponsor', Math.round(5000 * CAREER_K.income * (1 + ts(c) / 500) * sponsorK(c))); }
 // serbest futbolcu bonservis odenmeden alinir: kulube degil futbolcuya imza parasi (degerin %15'i) odenir, maas talebi %15 yuksektir
 export const FREE_WAGE = 1.15;
 export const signFee = (p) => Math.round((marketValue(p) * 0.15) / 10) * 10;
@@ -282,15 +293,45 @@ export const INTENSITY = [{ gain: 1.0, fat: 5 }, { gain: 2.0, fat: 10 }, { gain:
 // MATCH_FAT: lig ya da kupa macinda ilk 11'e yazilan yorgunluk. Eski duzende 9'du (hafta tek adimdi); haftada 42 puan toparlanan takvimde 9 hicbir sey
 // ifade etmiyordu (Dengeli programda mac gunu yorgunluk hep 0, dinlenme dilimi anlamsiz). 28 ile Dengeli program dengede kalir: pazartesi ~35-40,
 // mac gunu ~15 (20 Aralik onerisindeki haftalik program ciziminin rakamlari); Yukleme programi birikir, Hafif program bosaltir.
-export const DAYS = 6, REST_FAT = 20, RECOVER_DAY = 6, DECAY_WEEK = 1, METRIC_FLOOR = 40, MATCH_FAT = 28;
+export const DAYS = 6, REST_FAT = 20, RECOVER_DAY = 6, MATCH_FAT = 28;
 export const slotsPerDay = (c) => (has(c, 'saha2') ? 3 : 2);
 export const restFat = (c) => (has(c, 'rejen') ? 30 : REST_FAT);
-// azalan getiri: 40'ta x0,8; 70'te x0,5; 90'da x0,3 (arasi dogrusal)
-export function gainMult(v) { const pts = [[0, 1], [40, 0.8], [70, 0.5], [90, 0.3], [100, 0.2]]; for (let i = 1; i < pts.length; i++)
-    if (v <= pts[i][0]) {
-        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-        return y0 + ((y1 - y0) * (v - x0)) / (x1 - x0);
-    } return 0.2; }
+export const MKEYS = ['U', 'T', 'F'];
+export const BASE = 55, SHARE_MAX = 10, SHARE_RATE = 0.15, YIELD = 2.5, STAFF_PTS = 5, PSYCH_PTS = 2, NODE_PTS = 5;
+export const NEUTRAL = { U: 3, T: 3, F: 2 }; // Dengeli programin alan basina puani
+export const M_STAFF = { U: 'psych', T: 'tactic', F: 'physical' };
+export const M_NODES = { U: ['sosyal'], T: ['taktikoda', 'veri'], F: ['kondisyon', 'lab'] };
+export const SLOT_M = { cohesion: 'U', tactic: 'T', physical: 'F' };
+export const seasonWeeks = (c) => (c.league && c.league.fixtures ? c.league.fixtures.length : 10) + 6;
+// alisma: kulupte gecen hafta (ten) ile buyur; once hizli (ilk iki ay), sonra yavas (sezonlar). ten yoksa 1 sezon sayilir.
+export const alisma = (ten, sw) => 40 + 12 * (1 - Math.exp(-ten / 4)) + 23 * (1 - Math.exp(-ten / sw / 2));
+export const tenOf = (p, sw) => (p.ten === undefined ? sw : p.ten);
+export function squadCohesion(roster, lineup, sw) {
+    const xs = lineup && lineup.length ? roster.filter((p) => lineup.includes(p.id)) : [];
+    const a = xs.length ? xs : [...roster].sort((x, y) => y.gg - x.gg).slice(0, 11);
+    return a.length ? a.reduce((s, p) => s + alisma(tenOf(p, sw), sw), 0) / a.length : BASE;
+}
+export const yieldK = (c, k) => YIELD * (1 + 0.1 * eff(c, M_STAFF[k]) + TRAIN_GAIN * c.facilities.training.level);
+export const shareTarget = (c, k, pts) => (pts >= NEUTRAL[k] ? Math.min(SHARE_MAX, yieldK(c, k) * (pts - NEUTRAL[k])) : (-SHARE_MAX * (NEUTRAL[k] - pts)) / NEUTRAL[k]);
+// degerin parcalari (ekranda cubugun acilimi)
+export function metricParts(c, k, lineup) {
+    const base = k === 'U' ? squadCohesion(c.roster, lineup || c.team.lineup, seasonWeeks(c)) : BASE;
+    const share = c.shares ? c.shares[k] || 0 : 0, staff = (k === 'U' ? PSYCH_PTS : STAFF_PTS) * eff(c, M_STAFF[k]), node = NODE_PTS * M_NODES[k].filter((id) => has(c, id)).length;
+    return { base, share, staff, node, total: clamp(base + share + staff + node, 0, 100) };
+}
+// c.metrics.U / T / F hesaplanan degerin kopyasidir (motor ve ekranlar buradan okur); parcalar degisince cagrilir
+export function syncMetrics(c, lineup) { if (!c.shares)
+    c.shares = { U: 0, T: 0, F: 0 }; for (const k of MKEYS)
+    c.metrics[k] = Math.round(metricParts(c, k, lineup).total * 10) / 10; }
+// bir futbolcu ilk 11'e girerse uyum ne kadar degisir (transfer ekranindaki onizleme): en dusuk GG'li ayni mevkidekinin (yoksa en zayifin) yerine
+export function cohesionIf(c, p) {
+    const sw = seasonWeeks(c), lu = c.team.lineup || [];
+    const xi = c.roster.filter((q) => lu.includes(q.id));
+    if (xi.length < 11)
+        return 0;
+    const out = xi.filter((q) => q.natPos === p.natPos).sort((a, b) => a.gg - b.gg)[0] || [...xi].sort((a, b) => a.gg - b.gg)[0];
+    return (alisma(0, sw) - alisma(tenOf(out, sw), sw)) / 11;
+}
 const S = (k, lv = 0) => ({ k, lv });
 export const PLAN_TEMPLATES = {
     balanced: [[S('rest'), null, null], [S('physical', 1), null, null], [S('tactic', 1), S('individual', 0), null], [S('cohesion', 1), null, null], [S('tactic', 0), null, null], [S('cohesion', 0), null, null]],
@@ -317,16 +358,12 @@ export function slotFx(c, s) {
     if (s.k === 'rest')
         return { m: '', gain: 0, fat: -restFat(c), morale: 1, staff: 0 };
     const I = INTENSITY[s.lv] || INTENSITY[0];
-    const m = c.metrics;
-    const kG = trainGainK(c), kFt = trainFatK(c);
+    const kFt = trainFatK(c);
     const morale = s.lv === 2 ? -1 : 0;
-    if (s.k === 'cohesion')
-        return { m: 'U', gain: I.gain * 0.7 * gainMult(m.U) * kG * (has(c, 'taktikoda') ? 1.1 : 1), fat: (I.fat / 2) * kFt, morale, staff: 0 };
-    if (s.k === 'tactic')
-        return { m: 'T', gain: I.gain * (1 + 0.1 * eff(c, 'tactic')) * gainMult(m.T) * kG * (has(c, 'taktikoda') ? 1.1 : 1), fat: I.fat * kFt, side: s.lv > 0 ? { m: 'F', v: -0.5 } : undefined, morale, staff: 10 * eff(c, 'tactic') };
-    if (s.k === 'physical')
-        return { m: 'F', gain: I.gain * (1 + 0.1 * eff(c, 'physical')) * gainMult(m.F) * kG * (has(c, 'kondisyon') ? 1.1 : 1), fat: I.fat * kFt, side: s.lv > 0 ? { m: 'T', v: -0.3 } : undefined, morale, staff: 10 * eff(c, 'physical') };
-    return { m: 'GG', gain: [0.2, 0.4, 0.7][s.lv] * kG, fat: I.fat * kFt, morale, staff: 0 }; // bireysel: secilen futbolculara tam, digerlerine ucte bir yorgunluk
+    const mk = SLOT_M[s.k]; // gain: haftalik antrenman puani (takim antrenmani) ya da GG (bireysel); staff: verimin notr verime gore fazlasi (yuzde)
+    if (mk)
+        return { m: mk, gain: I.gain, fat: (s.k === 'cohesion' ? I.fat / 2 : I.fat) * kFt, morale, staff: Math.round((yieldK(c, mk) / YIELD - 1) * 100) };
+    return { m: 'GG', gain: [0.2, 0.4, 0.7][s.lv] * trainGainK(c), fat: I.fat * kFt, morale, staff: 0 }; // bireysel: secilen futbolculara tam, digerlerine ucte bir yorgunluk
 }
 // bir dilimin uygulanmasi. Donus: agir antrenmanda yorgun futbolcu vardi (sakatlik riski). dry: onizleme (zar atilmaz).
 function applySlot(c, s, d, rep, players, dry = false) {
@@ -359,11 +396,10 @@ function applySlot(c, s, d, rep, players, dry = false) {
     }
     else {
         const k = fx.m;
-        m[k] = clamp(m[k] + fx.gain, 0, 100);
-        if (fx.side)
-            m[fx.side.m] = clamp(m[fx.side.m] + fx.side.v, 0, 100);
+        if (rep.pts)
+            rep.pts[k] += fx.gain;
         addFat(fx.fat);
-        text = `${k} +${fx.gain.toFixed(1)}`;
+        text = `${k} ${fx.gain}p`;
     }
     m.M = clamp(m.M + fx.morale, 0, 100);
     if (s.k !== 'rest' && s.lv === 2) {
@@ -386,30 +422,39 @@ export const avgFat = (c) => { const lu = c.team.lineup || []; const xs = c.rost
 const snap = (c) => ({ U: c.metrics.U, T: c.metrics.T, F: c.metrics.F, M: c.metrics.M, fat: avgFat(c) });
 const recover = (c) => { const d = RECOVER_DAY * (1 + 0.1 * eff(c, 'physio')); for (const p of c.roster)
     p.fatigue = clamp(p.fatigue - d, 0, 100); };
-// pazartesi-cumartesi: gerileme, dilimler, her gun toparlanma. fat: her gunun sabahindaki ilk 11 yorgunlugu (son eleman: mac gunu)
-function runDays(c, rep, dry) {
-    const m = c.metrics;
-    for (const k of ['U', 'T', 'F'])
-        if (m[k] > METRIC_FLOOR)
-            m[k] = Math.max(METRIC_FLOOR, m[k] - DECAY_WEEK);
+// pazartesi-cumartesi: dilimler, her gun toparlanma; hafta sonunda antrenman paylari hedefe yaklasir. fat: her gunun sabahindaki ilk 11 yorgunlugu (son eleman: mac gunu)
+// idle: macsiz hafta (hazirlik, devre arasi): Kamp merkezi varsa pay iki kat hizli ilerler
+function runDays(c, rep, dry, idle = false) {
     const n = slotsPerDay(c);
     const fat = [];
     let risk = false;
+    const r2 = rep;
+    r2.pts = { U: 0, T: 0, F: 0 };
     for (let d = 0; d < DAYS; d++) {
         fat.push(avgFat(c));
         for (let i = 0; i < n; i++) {
             const s = c.plan[d] ? c.plan[d][i] : null;
-            if (s && applySlot(c, s, d, rep, undefined, dry))
+            if (s && applySlot(c, s, d, r2, undefined, dry))
                 risk = true;
         }
         recover(c);
     }
     fat.push(avgFat(c));
-    return { fat, risk };
+    if (!c.shares)
+        c.shares = { U: 0, T: 0, F: 0 };
+    const rate = Math.min(1, SHARE_RATE * (idle && has(c, 'kamp') ? 2 : 1));
+    const target = { U: 0, T: 0, F: 0 };
+    for (const k of MKEYS) {
+        target[k] = shareTarget(c, k, r2.pts[k]);
+        c.shares[k] = clamp(c.shares[k] + rate * (target[k] - c.shares[k]), -SHARE_MAX, SHARE_MAX);
+    }
+    delete r2.pts;
+    syncMetrics(c);
+    return { fat, risk, target };
 }
 // programin onizlemesi: kayda dokunmaz (kopya uzerinde ayni hesap)
 export function forecast(c) {
-    const sh = { ...c, metrics: { ...c.metrics }, roster: c.roster.map((p) => ({ ...p })), team: { ...c.team, lineup: c.team.lineup ? [...c.team.lineup] : undefined } };
+    const sh = { ...c, metrics: { ...c.metrics }, shares: { ...(c.shares || { U: 0, T: 0, F: 0 }) }, roster: c.roster.map((p) => ({ ...p })), team: { ...c.team, lineup: c.team.lineup ? [...c.team.lineup] : undefined } };
     if (c.weekDone) {
         const lu = sh.team.lineup || [];
         const mf = MATCH_FAT * (has(c, 'lab') ? 0.9 : 1);
@@ -419,9 +464,16 @@ export function forecast(c) {
         recover(sh);
     } // bu haftanin maci daha oynanmadi
     const rep = { rows: [], inj: [] };
+    syncMetrics(sh);
     const before = snap(sh);
     const r = runDays(sh, rep, true);
-    return { fat: r.fat, before, after: snap(sh), risk: r.risk, rows: rep.rows };
+    // goal: bu program surdurulurse degerin oturacagi yer (bugunku ekip ve binalarla)
+    const goal = {};
+    for (const k of MKEYS) {
+        const p = metricParts(sh, k);
+        goal[k] = clamp(p.base + r.target[k] + p.staff + p.node, 0, 100);
+    }
+    return { fat: r.fat, before, after: snap(sh), risk: r.risk, rows: rep.rows, goal };
 }
 // insaat ve scout: takvim gunu ilerler; biten is uygulanir
 function progress(c, days) {
@@ -444,11 +496,12 @@ function progress(c, days) {
     return done;
 }
 // HAFTA BASI ("Maca git" ya da macsiz haftada "Sonraki hafta"): program uygulanir, 7 gun isler, hafta raporu yazilir. Ayni hafta iki kez islenmez.
-export function weekStart(c) {
+export function weekStart(c, idle = false) {
     if (c.weekDone && c.report)
         return c.report;
+    syncMetrics(c);
     const rep = { season: c.league.season, w: c.cal.w, rows: [], before: snap(c), after: snap(c), inj: [], done: [] };
-    runDays(c, rep, false);
+    runDays(c, rep, false, idle);
     rep.done = progress(c, 7);
     rep.after = snap(c);
     c.weekDone = true;
@@ -462,7 +515,10 @@ export function weekStart(c) {
 // notre yaklasir, takvim ilerler; ay sonuysa odeme yapilir; kasa eksideyse borc kurali isler.
 export function weekEnd(c, lineup, played = true) {
     const mf = MATCH_FAT * (has(c, 'lab') ? 0.9 : 1), rec = RECOVER_DAY * (1 + 0.1 * eff(c, 'physio'));
+    const sw = seasonWeeks(c), fastIn = has(c, 'karsilama'); // alisma: herkes kulupte bir hafta daha gecirdi (Karsilama ofisi: ilk 8 hafta iki kat hizli)
     for (const p of c.roster) {
+        const t0 = tenOf(p, sw);
+        p.ten = t0 + (fastIn && t0 < 8 ? 2 : 1);
         p.fatigue = clamp(p.fatigue + (played && lineup.includes(p.id) ? mf : 0) - rec, 0, 100);
         if (p.inj) {
             p.inj--;
@@ -479,6 +535,7 @@ export function weekEnd(c, lineup, played = true) {
     a.co += coachWages(c) / 4;
     a.ua += academyUpkeep(c) / 4;
     a.ut += trainingUpkeep(c) / 4;
+    a.uc = (a.uc || 0) + clubUpkeep(c) / 4;
     c.tm = clamp(c.tm + (tmNeutral(c) - c.tm) * 0.1, 0, 100);
     // moral 70'in altindaysa notre doner: haftada farkin %15'i (+%3 x psikolojik destek seviyesi)
     if (c.metrics.M < 70)
@@ -489,9 +546,10 @@ export function weekEnd(c, lineup, played = true) {
     if (c.cal.w % 4 === 0)
         payday(c);
     debtWeek(c);
+    syncMetrics(c);
 }
 // macsiz hafta (hazirlik kampi, devre arasi, bay): program islenir, hafta kapanir
-export function idleWeek(c) { const rep = weekStart(c); for (const d of rep.done)
+export function idleWeek(c) { const rep = weekStart(c, true); for (const d of rep.done)
     note(c, d); for (const n of rep.inj)
     note(c, 'inj:' + n); weekEnd(c, [], false); return rep; }
 export function note(c, s) { (c.notes = c.notes || []).push(s); if (c.notes.length > 8)
@@ -513,7 +571,8 @@ export function payday(c) {
     post('coach', a.co);
     post('upkeep:academy', a.ua);
     post('upkeep:training', a.ut);
-    c.acc = { pw: 0, st: 0, co: 0, ua: 0, ut: 0 };
+    post('upkeep:club', a.uc || 0);
+    c.acc = { pw: 0, st: 0, co: 0, ua: 0, ut: 0, uc: 0 };
     if (paid > 0)
         note(c, 'pay:' + paid);
     if (has(c, 'magaza'))
@@ -524,7 +583,7 @@ export function payday(c) {
 }
 // bu ay simdiye kadar biriken ve ay sonunda odenecek tahmini toplam (kalan haftalar bugunku giderle)
 export const weeksToPay = (c) => 4 - (c.cal.w % 4);
-export const dueAtMonthEnd = (c) => { const a = c.acc; const left = weeksToPay(c); return { pw: Math.round(a.pw + (playerWagesM(c) * left) / 4), st: Math.round(a.st + (staffWages(c) * left) / 4), co: Math.round(a.co + (coachWages(c) * left) / 4), up: Math.round(a.ua + a.ut + (facUpkeep(c) * left) / 4) }; };
+export const dueAtMonthEnd = (c) => { const a = c.acc; const left = weeksToPay(c); return { pw: Math.round(a.pw + (playerWagesM(c) * left) / 4), st: Math.round(a.st + (staffWages(c) * left) / 4), co: Math.round(a.co + (coachWages(c) * left) / 4), up: Math.round(a.ua + a.ut + (a.uc || 0) + (facUpkeep(c) * left) / 4) }; };
 // borc: kasa ekside gecen her hafta (odeme gununun haftasi haric) ekiplerin etkin seviyesi 1 duser, takim morali 3 duser; etkin seviyesi 0'a inen ekip
 // bir hafta daha odenmezse ayrilir. Kasa artiya gecince etkiler hemen geri gelir.
 function debtWeek(c) {
@@ -533,13 +592,16 @@ function debtWeek(c) {
             note(c, 'debtfree');
         c.debt = 0;
         c.owed = false;
+        c.grace = 0;
         return;
     }
-    if (!c.owed) {
+    c.grace = (c.grace || 0) + 1;
+    if (c.grace <= (has(c, 'finans') ? 2 : 1)) {
+        if (!c.owed)
+            note(c, 'owed');
         c.owed = true;
-        note(c, 'owed');
         return;
-    }
+    } // cezasiz sure: 1 hafta (Finans ofisi: 2)
     c.debt = (c.debt || 0) + 1;
     c.metrics.M = clamp(c.metrics.M - 3, 20, 100);
     note(c, 'debt:' + c.debt);
@@ -596,7 +658,7 @@ export function startScout(c, i, pos) {
     return 'ok';
 }
 export function signFound(c) { const p = c.scout.found; if (!p || c.roster.length >= ROSTER_MAX)
-    return false; p.num = freeNumber(c.roster); c.roster.push(p); c.scout.found = null; return true; }
+    return false; p.num = freeNumber(c.roster); p.ten = 0; c.roster.push(p); c.scout.found = null; return true; }
 // ---------- satis (transfer donemi kurallari transfer.ts'de) ----------
 export const sellPrice = (p) => Math.round((marketValue(p) * 0.9 * (overpaid(p) ? clamp(wageFor(p.gg) / (p.wage || 1), 0.5, 1) : 1)) / 10) * 10; // bot kulupler PD'nin %90'ini oder
 export function sell(c, id, price) {
@@ -621,8 +683,27 @@ export function sell(c, id, price) {
 // ---------- eski kayitlarin tasinmasi (kural surumu 2: tek takvim, 20 Aralik 2026). Bir kez calisir. ----------
 const OLD_ADDON = { parking: [0, 1500, 4000, 8000], cafe: [0, 1500, 4000, 8000], shop: [0, 3000, 4000, 5000] }; // eski eklenti fiyatlari (Online olcegi)
 const OLD_ACAD = [0, 5000, 10000, 20000, 40000, 80000], OLD_TRN = [0, 5000, 12000, 25000];
+// kural surumu 3 (gelisim matematigi, Kulup binasi; 20 Aralik 2026): bugunku degerler antrenman payina cevrilir, kadro 1 sezonluk sayilir,
+// Kulup binasi 0'dan baslar. Mevcut ekip seviyeleri yeni tesis sartlarini karsilamasa da durur (yalniz yukseltme sarti arar).
+function migrate3(c) {
+    if ((c.v || 0) >= 3)
+        return;
+    const f = c.facilities;
+    if (!f.club)
+        f.club = { level: 0 };
+    c.acc.uc = c.acc.uc || 0;
+    c.grace = c.owed ? 1 : 0;
+    const old = { U: c.metrics.U, T: c.metrics.T, F: c.metrics.F };
+    c.shares = { U: 0, T: 0, F: 0 };
+    for (const k of MKEYS) {
+        const p = metricParts(c, k);
+        c.shares[k] = clamp((Number.isFinite(old[k]) ? old[k] : BASE) - (p.base + p.staff + p.node), -SHARE_MAX, SHARE_MAX);
+    }
+    syncMetrics(c);
+    c.v = 3;
+}
 export function migrate(c, now = gameNow()) {
-    if (c.v === 2)
+    if ((c.v || 0) >= 2)
         return;
     const l = c.league, n = l.fixtures.length, half = Math.floor(n / 2), tw = c.tw;
     // takvim: hazirlik (4) + oynanan lig haftalari + devre arasi (2)
@@ -699,8 +780,9 @@ export function migrate(c, now = gameNow()) {
     c.v = 2;
 }
 // ---------- zaman: kariyerde gercek zamanli is kalmadi. tick eski kaydi tasir, maas ve sozlesme alanlarini tamamlar (donus: bos liste) ----------
-export function tick(c, now = gameNow()) { migrate(c, now); ensureWages(c); ensureContracts(c); return c.notes && c.notes.length ? c.notes.splice(0) : []; }
-// guclendirme: insaattan ya da scouttan 1 takvim gunu duser; kalan sure biterse is hemen tamamlanir
+export function tick(c, now = gameNow()) { migrate(c, now); migrate3(c); syncMetrics(c); ensureWages(c); ensureContracts(c); return c.notes && c.notes.length ? c.notes.splice(0) : []; }
+// guclendirme (karar 20 Aralik): Kariyer'de insaattan ya da scouttan 1 hafta duser; kalan sure biterse is hemen tamamlanir
+export const BOOST_DAYS = 7;
 export function useBoost(c, r, what) {
     if (r.boosts <= 0)
         return false;
@@ -708,14 +790,14 @@ export function useBoost(c, r, what) {
         if (!c.build)
             return false;
         r.boosts--;
-        c.build.left -= 1;
+        c.build.left -= BOOST_DAYS;
         return c.build.left <= 0 ? finishBuild(c) : '';
     }
     const j = c.scout.job;
     if (!j)
         return false;
     r.boosts--;
-    j.left = (j.left ?? 7) - 1;
+    j.left = (j.left ?? 7) - BOOST_DAYS;
     if (j.left <= 0)
         return progress(c, 0)[0] || '';
     return '';

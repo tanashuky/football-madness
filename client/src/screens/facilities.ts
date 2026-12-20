@@ -7,7 +7,7 @@ import { card, confirmPay, infoBtn, lay, pane } from '../core/ui.js';
 import { go, type View } from '../core/router.js';
 import { store } from '../core/store.js';
 import type { Career, StaffKey } from '../model/types.js';
-import { BRANCHES, NODE, SCHOOLS, SCHOOL_TIER, STAFF_NODES, TREE_NODES, TRIBUNE, branchNodes, type SchoolId, type Tree } from '../model/tree.js';
+import { BRANCHES, NODE, SCHOOLS, SCHOOL_TIER, TREE_NODES, TRIBUNE, branchNodes, type SchoolId, type Tree } from '../model/tree.js';
 import { ACADEMY, FAC_KEYS, FAC_MAX, STADIUM_CAP, STAFF, TRAIN_FAT, TRAIN_GAIN, academyUpkeep, building, coachWages, dueAtMonthEnd, eff, facUpkeep, has, inDebt, monthlyCosts, museumIncome, nodeInfo, occupancy, playerWagesM, schoolInfo, shopIncomeM,
   staffFire, staffNext, staffUp, staffWage, staffWages, startNode, startSchool, startUpgrade, tmNeutral, trainingUpkeep, tribune, ts, upgradeInfo, upkeepAt, useBoost, weeksToPay, type FacKey } from '../model/manage.js';
 import { leftText } from './training.js';
@@ -28,6 +28,7 @@ function overview(k: Career): Raw {
   const cardOf = (f: FacKey) => { const lv = k.facilities[f].level;
     const line = f === 'stadium' ? t('fac.cap', { cap: fmtNum(STADIUM_CAP[lv]) }) + ' · ' + t('fac.homefx', { p: pct(isFx(occupancy(k), tribune(k))) })
       : f === 'academy' ? (lv ? t('fac.academy.line', { n: ACADEMY[lv]!.youth, a: ACADEMY[lv]!.gg[0] + (has(k, 'bolge') ? 2 : 0), b: ACADEMY[lv]!.gg[1] }) : t('fac.academy.none.short'))
+      : f === 'club' ? (lv ? t('fac.club.line', { n: lv }) : t('fac.club.none'))
       : lv ? t('fac.training.line', { g: Math.round(TRAIN_GAIN * lv * 100) }) : t('fac.training.none');
     const brs = f === 'academy' ? html`<div><span>${t('br.school')}</span><b>${k.school ? `${t('school.' + k.school.id)} ${roman(k.school.tier)}` : t('school.none')}</b></div><div><span>${t('br.scout')}</span><b>${done('academy', 'scout', k)}/3</b></div>`
       : html`${BRANCHES[f].map((b) => html`<div><span>${t('br.' + b)}</span><b>${done(f, b, k)}/${branchNodes(f, b).length}</b></div>`)}`;
@@ -42,7 +43,7 @@ function nodeText(k: Career, id: string): string {
   if (TRIBUNE.includes(id) && !has(k, id)) return base + ' ' + t('node.trib.fx', { a: pct(isFx(occ, T)), b: pct(isFx(occ, T + 1)) });
   return base;
 }
-const unlocks = (id: string): string => { const ks = STAFF.filter((s) => (STAFF_NODES[s] || []).includes(id)); if (!ks.length) return ''; const lv = 3 + (STAFF_NODES[ks[0]] || []).indexOf(id); return t('node.unlock', { names: ks.map((s) => t('staff.' + s)).join(', '), n: lv }); };
+const unlocks = (_id: string): string => ''; // ekip sartlari govde seviyesine baglandi (20 Aralik); binalar kendi etkisini verir
 // agac gorunumu: satirlar dal, sutunlar govde seviyesi
 function treeGrid(k: Career, tree: Tree, sel: string): Raw {
   const lv = k.facilities[tree].level; const brs = BRANCHES[tree]; const cols = [...new Set(TREE_NODES[tree].map((id) => NODE[id].need))].sort((a, b) => a - b);
@@ -89,10 +90,11 @@ function treeView(k: Career, tree: Tree, c: any): Raw {
   let sel: string = c.node || ''; if (!sel || !(NODE[sel] ? NODE[sel].tree === tree : tree === 'academy' && sel.startsWith('school:'))) sel = tree === 'academy' ? (k.school ? 'school:' + k.school.id : firstCan || 'school:' + SCHOOLS[0]) : firstCan || ids.find((id) => !has(k, id)) || ids[0];
   const sub = tree === 'stadium' ? t('fac.cap', { cap: fmtNum(STADIUM_CAP[lv]) })
     : tree === 'academy' ? (lv ? t('fac.upkeep', { up: money(academyUpkeep(k)) }) : t('fac.academy.none.short'))
+    : tree === 'club' ? (lv ? t('fac.upkeep', { up: money(upkeepAt('club', lv)) }) : t('fac.club.none'))
     : lv ? t('fac.upkeep', { up: money(trainingUpkeep(k)) }) : t('fac.training.none');
   const upBtn = mine ? html`<span class="tag o">${ic('build', 14)} ${t('fac.level', { n: b!.to })} · ${t('cal.left', { x: leftText(b!.left) })}</span>`
     : !u ? html`<span class="tag g">${t('fac.max')}</span>` : html`<button class="btn soft" data-up="${tree}" ${b || inDebt(k) || k.fm < u.cost ? raw('disabled') : ''}>${t('fac.upgrade.to', { n: u.to })} · ${money(u.cost)}</button>`;
-  const info = tree === 'stadium' ? t('fac.stadium.info', { cap: fmtNum(STADIUM_CAP[lv]), tm: Math.round(tmNeutral(k)) }) : tree === 'academy' ? t('fac.academy.info2') : t('fac.training.info', { g: Math.round(TRAIN_GAIN * 100), f: Math.round(TRAIN_FAT * 100) });
+  const info = tree === 'stadium' ? t('fac.stadium.info', { cap: fmtNum(STADIUM_CAP[lv]), tm: Math.round(tmNeutral(k)) }) : tree === 'academy' ? t('fac.academy.info2') : tree === 'club' ? t('fac.club.info') : t('fac.training.info', { g: Math.round(TRAIN_GAIN * 100), f: Math.round(TRAIN_FAT * 100) });
   const grid = tree === 'academy' ? academyTree(k, sel) : treeGrid(k, tree, sel);
   const det = sel.startsWith('school:') ? schoolDetail(k, sel.slice(7) as SchoolId) : nodeDetail(k, sel);
   return html`<div class="px"><section class="card px-tree"><div class="px-h"><h3>${t('fac.' + tree)} <small>${lv}/${FAC_MAX[tree]}</small></h3>${infoBtn(t('fac.' + tree), info + ' ' + t('fac.rule'))}<span class="sub">${sub}</span><span class="sp"></span>${upBtn}</div>${grid}</section>${det}</div>`;
@@ -101,7 +103,7 @@ export function facView(k: Career, c: any): Raw { const tree = c.tree as Tree | 
 
 // ---- Ekipler ----
 const fxText = (k: Career, sk: StaffKey): Raw => { const lv = k.staff[sk] || 0, e = eff(k, sk); const n = lv ? e : 1; const cut = lv > 0 && e < lv;
-  const P = (n: number) => t('pct', { n }); const v = (x: number) => (sk === 'psych' ? P(15 + 3 * x) : sk === 'manager' ? P(3 * x) : '+' + P(10 * x));
+  const P = (n: number) => t('pct', { n }); const v = (x: number) => (sk === 'psych' ? '+' + 2 * x : sk === 'manager' ? P(3 * x) : sk === 'physio' ? '+' + P(10 * x) : '+' + 5 * x);
   if (cut && e === 0) return html`<b>${t('staff.fx.off')}</b>`;
   return html`${t('staff.fxl.' + sk)} ${cut ? html`${v(lv)} ${t('staff.fx.instead')} <b>${v(e)}</b>` : lv ? html`<b>${v(n)}</b>` : v(1)}`; };
 const pips = (lv: number, e: number) => html`<span class="px-pips">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= e ? 'on' : i <= lv ? 'off' : ''}"></i>`)}</span>`;
@@ -110,9 +112,9 @@ export function staffView(k: Career): Raw {
   const row = (sk: StaffKey) => { const lv = k.staff[sk] || 0, e = eff(k, sk); const nx = staffNext(k, sk);
     const lvl = html`<span class="px-lv">${pips(lv, e)}<span class="t">${lv ? html`<b>${t('fac.level', { n: lv })}</b>${e < lv ? ' · ' + t('staff.eff', { n: e }) : ''}` : t('staff.none')}</span></span>`;
     const cost = lv ? html`${money(staffWage(lv))}<small>${t('per.month')}</small>` : html`${money(nx.fee)}<small>${t('staff.setup', { m: money(nx.month) })}</small>`;
-    const lab = nx.why === 'max' ? '' : nx.why === 'month' ? t('staff.why.month') : nx.why === 'node' ? t('staff.why.node') : nx.why === 'fm' ? t('staff.why.fm') : nx.why === 'reserve' ? t('staff.why.reserve') : nx.why === 'debt' ? t('staff.why.debt') : lv ? t('staff.up') : t('staff.hire');
-    const need = nx.why === 'node' && nx.node ? html`<small class="needs">${t('staff.needs', { n: nx.to, name: t('node.' + nx.node) })}</small>` : nx.why === 'reserve' ? html`<small class="needs">${t('staff.reserve', { fm: money(nx.fee + nx.reserve) })}</small>` : '';
-    const acts = html`${nx.why === 'max' ? html`<span class="tag g">${t('fac.max')}</span>` : html`<button class="btn ${lv ? 'soft' : 'prim'}" data-staff="${sk}" ${nx.ok ? '' : raw('disabled')}>${lab}</button>`}${lv ? html`<button class="btn kov" data-fire="${sk}">${t('staff.fire')}</button>` : ''}`;
+    const lab = nx.why === 'max' ? '' : nx.why === 'month' ? t('staff.why.month') : nx.why === 'fac' && nx.miss ? t('staff.why.fac', { name: t('fac.' + nx.miss.f + '.acc'), n: nx.miss.lv }) : nx.why === 'fm' ? t('staff.why.fm') : nx.why === 'reserve' ? t('staff.why.reserve') : nx.why === 'debt' ? t('staff.why.debt') : lv ? t('staff.up') : t('staff.hire');
+    const need = nx.why !== 'max' && nx.reqs.length && nx.why !== 'reserve' ? html`<small class="needs rqs">${nx.reqs.map((r) => html`<span class="rq ${r.ok ? 'ok' : 'no'}">${t('fac.' + r.f)} ${r.lv} ${r.ok ? '✓' : '✗'}</span>`)}</small>` : nx.why === 'reserve' ? html`<small class="needs">${t('staff.reserve', { fm: money(nx.fee + nx.reserve) })}</small>` : '';
+    const acts = html`${nx.why === 'max' ? html`<span class="tag g">${t('fac.max')}</span>` : nx.why === 'fac' && nx.miss ? html`<button class="btn soft req" data-tree="${nx.miss.f}">${lab}</button>` : html`<button class="btn ${lv ? 'soft' : 'prim'}" data-staff="${sk}" ${nx.ok ? '' : raw('disabled')}>${lab}</button>`}${lv ? html`<button class="btn kov" data-fire="${sk}">${t('staff.fire')}</button>` : ''}`;
     return html`<div class="px-row"><span class="nm">${t('staff.' + sk)}${infoBtn(t('staff.' + sk), t('staff.fx.' + sk))}</span>${lvl}<span class="fx">${fxText(k, sk)}${need}</span><span class="cost">${cost}</span><span class="acts">${acts}</span></div>`; };
   // borcluyken baslik yerine uyari seridi durur (kucuk ekranda bes satir sigsin)
   const head = debt ? html`<div class="px-ban">${ic('lock', 18)}<span><b>${t('debt.title')}</b> ${t('debt.line', { fm: money(-k.fm), n: k.debt || 0 })}</span>${infoBtn(t('club.staff'), t('staff.rule'))}</div>`

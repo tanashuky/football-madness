@@ -9,7 +9,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await pg.addInitScript((s) => { if (!localStorage.getItem('fm.save.v1')) for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('fm.cloud', '{"off":true}'); }, save);
   await pg.goto(BASE); await pg.evaluate(() => document.fonts.ready); await sleep(500);
   const K = (f, a) => pg.evaluate(f, a); const go = (c) => pg.evaluate((c) => window.FM.go('career', c), c);
-  ok('kayıt taşındı (kural sürümü 2)', (await K(() => window.FM.store.db.career.v)) === 2);
+  ok('kayıt taşındı (kural sürümü 3)', (await K(() => window.FM.store.db.career.v)) === 3);
   // eski uygulamanın bırakacağı kalıntılar: süren stadyum inşaatı, eklenti seviyeleri, taraftar ekibi, gerçek zamanlı antrenman seansı, eski biçimli scout işi
   const before = await K(() => { const k = window.FM.store.db.career; const now = Date.now(); const f = k.facilities;
     f.stadium.busyUntil = now + 3 * 864e5; f.academy.busyUntil = now - 1000; f.parking = { level: 2 }; f.cafe = { level: 1, busyUntil: now + 864e5 }; f.shop = { level: 0 };
@@ -19,7 +19,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     return { stad: f.stadium.level, acad: f.academy.level, cal: k.cal.w, week: k.league.week, fm: k.fm, nodes: Object.keys(k.nodes || {}).length, tw: k.tw.open }; });
   console.log('  önce', JSON.stringify(before));
   await pg.reload(); await pg.evaluate(() => document.fonts.ready); await sleep(600);
-  ok('kalıntılı kayıt açıldı', (await K(() => !!(window.FM.store.db.career && window.FM.store.db.career.v === 2))));
+  ok('kalıntılı kayıt açıldı', (await K(() => !!(window.FM.store.db.career && window.FM.store.db.career.v === 3))));
   const bad = async (id) => { await sleep(180); const tx = await K(() => document.body.innerText); const m = tx.match(/NaN|undefined|\[object|Infinity|null/); if (m) { fails++; console.log('  ✗', id, 'ekranda bozuk metin:', m[0], '…', tx.slice(Math.max(0, m.index - 60), m.index + 40).replace(/\n/g, ' / ')); } return !m; };
   const screens = [['kulüp', { tab: 'club' }], ['tesisler', { tab: 'club', sub: 'fac' }], ['stadyum', { tab: 'club', sub: 'fac', tree: 'stadium' }], ['altyapı', { tab: 'club', sub: 'fac', tree: 'academy' }], ['antrenman tesisi', { tab: 'club', sub: 'fac', tree: 'training' }],
     ['ekipler', { tab: 'club', sub: 'staff' }], ['finans', { tab: 'club', sub: 'fin' }], ['bilet', { tab: 'club', sub: 'tk' }], ['müze', { tab: 'club', sub: 'mus' }], ['takım', { tab: 'team' }], ['program', { tab: 'team', sub: 'plan' }],

@@ -80,7 +80,7 @@ function normalizeCareer(c) {
     {
         const f0 = c.facilities || {};
         const lv0 = (k) => ({ level: 0, ...(f0[k] || {}) }); // yeni tesisler (antrenman tesisi, stadyum eklentileri) eski kayitlarda 0'dan baslar
-        c.facilities = { ...f0, stadium: { level: 1, ...(f0.stadium || {}) }, academy: lv0('academy'), training: lv0('training') };
+        c.facilities = { ...f0, stadium: { level: 1, ...(f0.stadium || {}) }, academy: lv0('academy'), training: lv0('training'), club: lv0('club') };
     } // parking / cafe / shop yalniz eski kayitta durur (dugume tasinir)
     c.metrics = { U: 55, T: 55, F: 55, M: 70, ...(c.metrics || {}) };
     // tek takvim (kural surumu 2): eksik alanlar guvenli varsayilanla dolar; eski kayit ilk tick()'te tasinir (manage.migrate)
@@ -93,7 +93,9 @@ function normalizeCareer(c) {
     c.nodes = c.nodes || {};
     c.school = c.school || null;
     c.staffAt = c.staffAt || {};
-    c.acc = { pw: 0, st: 0, co: 0, ua: 0, ut: 0, ...(c.acc || {}) };
+    c.acc = { pw: 0, st: 0, co: 0, ua: 0, ut: 0, uc: 0, ...(c.acc || {}) };
+    if (c.shares)
+        c.shares = { U: +c.shares.U || 0, T: +c.shares.T || 0, F: +c.shares.F || 0 };
     c.debt = c.debt || 0;
     c.scout = { job: null, found: null, ...(c.scout || {}) };
     c.pool = (Array.isArray(c.pool) ? c.pool : []).map((it) => ({ left: 0, fresh: false, club: '', ...it })).filter((it) => !it.club); // havuzda yalniz serbestler kalir; digerleri bot kadrolarinda

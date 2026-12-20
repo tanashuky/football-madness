@@ -9,7 +9,7 @@ import { crestSvg } from '../core/crest.js';
 import { DIFFS, MM_ORDER, botTeamIn, mmRoster, mmStrength, mmTeamIn, mmUserTeamIn, tplById } from '../model/templates.js';
 import { botLeagueTeamIn } from '../model/bots.js';
 import { applyMyResult, form, weekWeather } from '../model/career.js';
-import { MATCH_MIN, matchLineup, unavailable } from '../model/manage.js';
+import { MATCH_MIN, matchLineup, syncMetrics, unavailable } from '../model/manage.js';
 import { applyCupResult } from '../model/cup.js';
 import { avgGG, ensureLineup, reslot, userTeamIn } from '../model/club.js';
 import { track } from '../model/missions.js';
@@ -88,6 +88,7 @@ function roomTeams(c) {
         save(); // kayitli dizilis her zaman gecerli olsun (yorgunluk, sakatlik ve ceza buna gore islenir)
     const tt = { ...k.team, lineup: matchLineup(k, !!c.cup) };
     const out = (p) => unavailable(p, !!c.cup);
+    syncMetrics(k, tt.lineup); // uyum maca cikan ilk 11'e gore
     if (c.cup && k.cup)
         return { me: userTeamIn(club, k.roster, tt, k.metrics, 7, out), opp: botTeamIn(k.cup.opps[k.cup.round], k.diff, NAMES_B) };
     return { me: userTeamIn(club, k.roster, tt, k.metrics, 7, out), opp: botLeagueTeamIn(k, c.oppIdx) };

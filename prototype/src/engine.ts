@@ -418,7 +418,9 @@ export const P = {
   userIdleLimit: 8, // acik oyunda girdisiz bekleme siniri (s)
   userSetPieceLimit: 10, // kullanici korner / serbest vurus / penaltida bu kadar bekleyince yapay zeka kullanir (s)
   subTiredK: 38, // bu kondisyonun altindaki oyuncu 60. dakikadan sonra degistirilir
-  injuryRisk: [0.0001, 0.0004, 0.0012, 0.003] as number[], // dakikalik sakatlik riski: k>=60, 40-59, 20-39, <20 (Metrik sekmesi)
+  // dakikalik sakatlik riski: k>=60, 40-59, 20-39, <20. 20 Aralik 2026'da indirildi (eski: 0,0001 / 0,0004 / 0,0012 / 0,003: takim basina macta 0,22, kullanici
+  // depar atinca daha cok); ayrica bir macta takim basina en cok injuryMax sakatlik
+  injuryRisk: [0.00004, 0.00012, 0.0004, 0.001] as number[], injuryMax: 1,
   pressFat: [0.9, 1.0, 1.5] as number[], // pres seviyesine gore yorulma carpani
   tempoHold: [1.15, 1.0, 0.85] as number[], // tempoya gore top tutma suresi carpani
   crossShot: 0.5, // ceza sahasinda alinan ortanin dogrudan kafa/vole ile bitirilme orani
@@ -2382,7 +2384,7 @@ function injuryRoll(st: MatchState) {
   st.minuteMark = minute;
   if (minute > 0 && minute % P.readEvery === 0 && minute < 90) readOpponent(st);
   for (const p of st.players) {
-    if (p.off || p.injured) continue;
+    if (p.off || p.injured || st.stats[p.side].injuries >= P.injuryMax) continue;
     const r = (p.k >= 60 ? P.injuryRisk[0] : p.k >= 40 ? P.injuryRisk[1] : p.k >= 20 ? P.injuryRisk[2] : P.injuryRisk[3]) * WX.injury;
     if (st.rng() < r) {
       p.injured = true;
@@ -4850,6 +4852,7 @@ function keeperGuess(st: MatchState, shooterSide: 0 | 1, aiGuessY: number): numb
   const ctl = st.control[shooterSide === 0 ? 1 : 0];
   if (!ctl) return aiGuessY;
   const my = ctl.input.my, mx = ctl.input.mx;
+  if (Math.hypot(mx, my) < 0.15) return aiGuessY; // secim yok: kaleci bot gibi tahmin eder (20 Aralik 2026; eskiden ortada kaliyordu)
   if (Math.abs(my) < 0.35 || Math.abs(my) < Math.abs(mx) * 0.5) return 34; // ortada kalir
   dbg('kullanici_kaleci_atladi');
   return 34 + Math.sign(my) * 3; // dunya y: joystick asagi = ekranda asagi

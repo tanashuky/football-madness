@@ -63,6 +63,13 @@ Kullanıcının 19 ve 20 Aralık önerilerine verdiği onay (20 Aralık 02:01) �
 - Eski kayıt ilk açılışta bir kez taşınır (`manage.migrate`, kayıtta `v: 2`); tek yönlüdür.
 - Tasarım tuvalindeki canlı görüntüler: `node design/uygulama/canli.cjs` (844×390, örnek kulüp durumu) → `shots3/canli-<ad>.png`.
 
+## 20 Aralık öğlen: kural sürümü 3 ve maç düzeltmeleri (bitti)
+Kullanıcının 10:46 onayı üzerine. Ayrıntı `prototype/REVIEW-FABLE.md` sonunda.
+- Model: `manage.ts` "gelisim matematigi" bölümü (`metricParts`, `syncMetrics`, `alisma`, `shareTarget`, `staffReqs`, `migrate3`), `tree.ts` (Kulüp binası, `STAFF_FAC`), kayıtta `v: 3`.
+- Ekranlar: Tesisler dört kart, ekip satırında şart rozetleri, Takım → Durum'da parçalı çubuklar, Antrenman'da hedef, transfer onayında uyum satırı, Maç sekmesinde "Sonraki hafta" → "Maça git". Stil: `style.css` sonundaki "kural surumu 3" bölümü.
+- Maç: `controls.ts` (güç eğrisi, güç çubuğu, penaltı düğmeleri), `sim.ts` (`hudInset`), motor (sakatlık riski ve sınırı, `keeperGuess`).
+- Denemeler: `penalti.cjs` (zorla penaltı; üç düğme, atış ve kaleci), `prototype/tests/metrik.ts` (metriklerin sonuca etkisi), `prototype/tests/alisma.ts` (uyum eğrisi).
+
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
 - Güvenli alan (çentik, köşe yuvarlağı, alt çizgi) `--sil/--sir/--sib` değişkenlerinden okunur; içerik ve ana düğme bu alanın içinde kalır, sol şeridin zemini kenara kadar uzar.

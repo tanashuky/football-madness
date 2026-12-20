@@ -1,12 +1,12 @@
 // Transfer sekmesi: Havuz (siralanabilir tablo + yandan acilan filtre) · Teklifler · Satis · Scout · Altyapi; futbolcu sayfasi ve kiyaslama.
 // Ikinci seviye sekmeler ust seritte; transfer donemi acikken ustte ince bir serit, kapaliyken tablo basliginda etiket.
 import { $, html, raw } from '../core/html.js';
-import { t, money } from '../core/i18n.js';
+import { t, money, sg as sgn } from '../core/i18n.js';
 import { go, register, render } from '../core/router.js';
 import { store, save } from '../core/store.js';
 import { card, cd, chk, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
 import { FREE_WAGE } from '../model/manage.js';
-import { ROSTER_MAX, SCOUTS, SCOUT_WEEKS, eff, marketValue, monthly, overpaid, planId, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
+import { cohesionIf, ROSTER_MAX, SCOUTS, SCOUT_WEEKS, eff, marketValue, monthly, overpaid, planId, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
 import { leftText, weekToast } from './training.js';
 const mw = (u) => money(monthly(u)); // maas birimi -> aylik tutar (ekranda her yerde aylik maas gosterilir)
 import { acceptBid, acceptCounter, buyNow, canDeal, declineBid, findMarket, listPlayer, market, nextWeek, offerOf, promoteYouth, quickSell, sendOffer, skipWindow, unlist, withdrawOffer } from '../model/transfer.js';
@@ -332,6 +332,7 @@ register('player', (c) => {
             const fail = (r) => toast(t('mng.err.' + r), 'err');
             const sg = () => ({ y: +($('sgY')?.value || 3), c: +($('sgC')?.value || 3) });
             // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
+            const uRow = (q) => [t('pay.cohesion'), sgn(cohesionIf(k, q))]; // yeni transfer sendromu: ilk 11'e girerse uyum ne kadar duser
             const seasons = (n) => t('pay.seasons', { n });
             const wageRow = [t('pay.wage'), mw(Math.round((p.wage || wageFor(p.gg)) * (it && it.ti < 0 ? FREE_WAGE : 1)))];
             const pb = $('pBuy');
@@ -339,7 +340,7 @@ register('player', (c) => {
                 pb.onclick = async () => {
                     const y = sg().y, cl = sg().c;
                     const fee = it.ask || 0;
-                    if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
+                    if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], uRow(p), [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
                         return;
                     const r = buyNow(k, p.id, y, cl);
                     if (r === 'ok') {
@@ -368,7 +369,7 @@ register('player', (c) => {
                 pc.onclick = async () => {
                     const o = k.tw.offers.find((x) => x.id === p.id);
                     const fee = o && o.counter ? o.counter : 0;
-                    if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.fee.transfer'), money(fee)], wageRow, [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
+                    if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.fee.transfer'), money(fee)], wageRow, uRow(p), [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign'))))
                         return;
                     const r = acceptCounter(k, p.id);
                     if (r === 'ok')

@@ -33,6 +33,9 @@ const I: Record<string, string> = {
   isitma: 'M7.5 19c-2-3 2-4 0-7s2-4 0-6.5 M12 19c-2-3 2-4 0-7s2-4 0-6.5 M16.5 19c-2-3 2-4 0-7s2-4 0-6.5',
   // antrenman tesisi
   saha2: 'M4 6h16v12H4z M12 6v12 M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+  ik: 'M9 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M5 20c0-4 3-6 7-6s7 2 7 6', hukuk: 'M12 4v16 M7 20h10 M5 8h14 M5 8l-2 6h4z M19 8l-2 6h4z', finans: 'M4 20V9l8-5 8 5v11 M9 20v-6h6v6 M4 20h16',
+  sponsor: 'M4 12l5 5 4-4 3 3 4-4 M8 8l3-3 3 3 3-3', medya: 'M4 6h16v10H4z M9 20h6 M12 16v4 M10 9l4 2-4 2z', uluslar: 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M3 12h18 M12 3c3 3 3 15 0 18 M12 3c-3 3-3 15 0 18',
+  karsilama: 'M5 20V5h9v15 M14 8h5v12 M3 20h18 M10 12h1', sosyal: 'M8 9a2.5 2.5 0 1 0 0.01 0 M16 9a2.5 2.5 0 1 0 0.01 0 M3 19c0-3 2-5 5-5s5 2 5 5 M13 19c0-3 1-5 3-5s5 2 5 5', kamp: 'M3 19l9-14 9 14z M12 19v-5 M9 19l3-5 3 5',
   taktikoda: 'M5 4.5h14v10.5H5z M9 19.5l3-4.5 3 4.5 M8.5 8l2.5 2-2.5 2 M14 12h2',
   veri: 'M5 19.5V4.5 M5 19.5h14.5 M9 15.5v-4 M13 15.5V8 M17 15.5v-6',
   kondisyon: 'M4 10v4 M7 7.5v9 M17 7.5v9 M20 10v4 M7 12h10',

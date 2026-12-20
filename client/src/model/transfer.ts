@@ -4,7 +4,7 @@
 // kapanis gununde yeni islem yok, yalniz bekleyen cevaplar sonuclanir. Havuz dinamik: botlar her hafta alir/satar, alinmayan gider, fiyat duser.
 import type { Career, Offer, PoolItem, RosterPlayer } from './types.js';
 import { addLedger } from './career.js';
-import { FREE_WAGE, ROSTER_MAX, eff, fixLineup, freeNumber, genYouths, idleWeek, marketValue, mkPlayer, sell, signFee } from './manage.js';
+import { FREE_WAGE, ROSTER_MAX, eff, has, fixLineup, freeNumber, genYouths, idleWeek, marketValue, mkPlayer, sell, signFee } from './manage.js';
 import { loanBids, loanIn, loanOut, loanVerdict, sign, wantsClause } from './contracts.js';
 import type { LoanTerms } from './types.js';
 import { bidOnListings, botWeek, botsIncome, botsUpkeep, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
@@ -27,20 +27,22 @@ export function openWindow(c: Career, kind: 'pre' | 'mid') {
 }
 // pazar: serbestler + bot kadrolari. ask: hemen alinabilecek fiyat (serbest ya da kulubun satis listesinde); yoksa teklif gerekir
 export interface MarketRow { p: RosterPlayer; ti: number; club: string; ask?: number; listed?: boolean }
+// Hukuk birimi (Kulup binasi): serbest futbolcunun imza parasi -%10
+export const mySignFee = (c: Career, p: RosterPlayer) => Math.round((signFee(p) * (has(c, 'hukuk') ? 0.9 : 1)) / 10) * 10;
 const replaceLeft = (c: Career) => c.tw.open && !c.tw.closing && c.tw.weeks - c.tw.week >= 1;
 export function market(c: Career): MarketRow[] {
-  ensureBots(c); const out: MarketRow[] = c.pool.map((it) => ({ p: it.p, ti: -1, club: '', ask: signFee(it.p), listed: true }));
+  ensureBots(c); const out: MarketRow[] = c.pool.map((it) => ({ p: it.p, ti: -1, club: '', ask: mySignFee(c, it.p), listed: true }));
   c.league.teams.forEach((tm, ti) => { if (tm.me) return; for (const p of tm.roster || []) { const vd = verdict(c, ti, p, true); out.push({ p, ti, club: tm.short, ask: vd.refuse ? undefined : vd.ask, listed: vd.listed }); } });
   return out;
 }
 export function findMarket(c: Career, id: string): MarketRow | null {
-  const it = c.pool.find((x) => x.p.id === id); if (it) return { p: it.p, ti: -1, club: '', ask: signFee(it.p) };
+  const it = c.pool.find((x) => x.p.id === id); if (it) return { p: it.p, ti: -1, club: '', ask: mySignFee(c, it.p) };
   for (let ti = 0; ti < c.league.teams.length; ti++) { const tm = c.league.teams[ti]; if (tm.me) continue; const p = (tm.roster || []).find((q) => q.id === id); if (p) { const vd = verdict(c, ti, p, true); return { p, ti, club: tm.short, ask: vd.refuse ? undefined : vd.ask, listed: vd.listed }; } }
   return null;
 }
 function take(c: Career, m: MarketRow, price: number, years?: number, clauseK?: number): boolean {
   let p: RosterPlayer | null = m.p; if (m.ti < 0) { c.pool = c.pool.filter((it) => it.p.id !== m.p.id); p.wage = Math.round((p.wage || 0) * FREE_WAGE); } else p = takeFromBot(c, m.ti, m.p.id, price);
-  if (!p) return false; addLedger(c, `${m.ti < 0 ? 'signfee' : 'buy'}:${p.name}`, -price); p.num = freeNumber(c.roster); delete p.clause; sign(c, p, years, clauseK); c.roster.push(p); return true;
+  if (!p) return false; addLedger(c, `${m.ti < 0 ? 'signfee' : 'buy'}:${p.name}`, -price); p.num = freeNumber(c.roster); p.ten = 0; delete p.clause; sign(c, p, years, clauseK); c.roster.push(p); return true;
 }
 export const canDeal = (c: Career) => c.tw.open && !c.tw.closing;
 export function buyNow(c: Career, id: string, years?: number, clauseK?: number): 'ok' | 'fm' | 'full' | 'closed' | 'no' | 'wantclause' {
@@ -125,6 +127,6 @@ function closeWindow(c: Career) {
 // altyapidan kadroya: her zaman; donem disinda alinirsa bir sonraki doneme kadar kupada oynayamaz
 export function promoteYouth(c: Career, id: string): boolean {
   const i = c.youth.findIndex((p) => p.id === id); if (i < 0 || c.roster.length >= ROSTER_MAX) return false;
-  const p = c.youth[i]; c.youth.splice(i, 1); if (!c.tw.open) p.reg = false; p.num = freeNumber(c.roster); sign(c, p); c.roster.push(p); return true;
+  const p = c.youth[i]; c.youth.splice(i, 1); if (!c.tw.open) p.reg = false; p.num = freeNumber(c.roster); p.ten = 5; /* altyapidan cikan kulube alisik baslar (alisma 52) */ sign(c, p); c.roster.push(p); return true;
 }
 export const offerOf = (c: Career, id: string): Offer | undefined => c.tw.offers.find((o) => o.id === id);

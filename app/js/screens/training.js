@@ -40,7 +40,7 @@ export function planView(k) {
     const needInd = k.plan.some((dd) => dd.slice(0, n).some((s) => s && s.k === 'individual')) && !k.planInd.some((id) => k.roster.some((p) => p.id === id && !p.inj));
     const strip = html `<section class="card pt-strip"><span class="hd">${t('plan.fore')}<small>${t('plan.fore.sub')}</small></span>
     ${st(t('met.fat'), String(Math.round(md)), md >= 45 ? 'no' : md < 30 ? 'ok' : '', t('plan.now', { n: Math.round(f.before.fat) }))}
-    ${st(t('met.U'), fmtDec(f.after.U), dcls(f.after.U, f.before.U), dl(f.after.U, f.before.U))}${st(t('met.T'), fmtDec(f.after.T), dcls(f.after.T, f.before.T), dl(f.after.T, f.before.T))}${st(t('met.F'), fmtDec(f.after.F), dcls(f.after.F, f.before.F), dl(f.after.F, f.before.F))}
+    ${['U', 'T', 'F'].map((m) => st(t('met.' + m), fmtDec(f.after[m]), dcls(f.after[m], f.before[m]), [dl(f.after[m], f.before[m]), Math.abs(f.goal[m] - f.after[m]) >= 0.5 ? t('plan.goal', { n: Math.round(f.goal[m]) }) : ''].filter(Boolean).join(' ')))}
     ${st(t('met.M'), String(Math.round(f.after.M)), dcls(f.after.M, f.before.M), Math.round(f.after.M - f.before.M) ? sg(f.after.M - f.before.M, 0) : '')}${st(t('plan.risk'), t(f.risk ? 'plan.risk.hi' : 'plan.risk.lo'), f.risk ? 'no' : 'ok')}</section>`;
     const indNames = k.planInd.map((id) => k.roster.find((p) => p.id === id)).filter(Boolean).length;
     const body = html `<div class="px col"><section class="card pt-cal"><div class="px-h"><h3>${t('plan.title')}</h3>${infoBtn(t('plan.title'), t('plan.info'))}<span class="sub">${t(needInd ? 'plan.sub.ind' : k.weekDone ? 'plan.sub.done' : 'plan.sub')}</span><span class="sp"></span>
@@ -74,8 +74,10 @@ async function editSlot(k, d, i) {
                 rows = html `${row(t('plan.ind.gain'), 'GG ' + sg(fx.gain, 2))}${row(t('met.fat'), `${sg(fx.fat, 0)} · ${t('plan.ind.others', { n: sg(fx.fat / 3, 0) })}`)}${fx.morale ? row(t('met.M'), sg(fx.morale, 0)) : ''}`;
                 notes.push(t('plan.note.ind'));
             }
-            else
-                rows = html `${row(t('met.' + fx.m), sg(fx.gain))}${row(t('met.fat'), sg(fx.fat, 0))}${fx.side ? row(t('met.' + fx.side.m), sg(fx.side.v)) : ''}${fx.morale ? row(t('met.M'), sg(fx.morale, 0)) : ''}`;
+            else {
+                rows = html `${row(t('met.' + fx.m), t('plan.pts', { n: fmtDec(fx.gain) }))}${row(t('met.fat'), sg(fx.fat, 0))}${fx.morale ? row(t('met.M'), sg(fx.morale, 0)) : ''}`;
+                notes.push(t('plan.note.pts'));
+            }
             if (fx.staff > 0)
                 notes.push(t('plan.note.staff', { name: t('staff.' + kind), p: fx.staff }));
             if (sat && kind !== 'rest')
@@ -129,7 +131,7 @@ export function bindPlan(root, k, re) {
         };
 }
 // ---- hafta raporu: islenen haftanin gunleri ve maca cikarken durum ----
-export const rowValue = (r) => r.k === 'rest' ? `${t('met.fat')} ${sg(-(r.g ?? 20), 0)}` : r.k === 'individual' ? 'GG ' + sg(r.g ?? 0, 2) : `${r.k === 'cohesion' ? 'U' : r.k === 'tactic' ? 'T' : 'F'} ${sg(r.g ?? 0)}`;
+export const rowValue = (r) => r.k === 'rest' ? `${t('met.fat')} ${sg(-(r.g ?? 20), 0)}` : r.k === 'individual' ? 'GG ' + sg(r.g ?? 0, 2) : t('plan.pts', { n: fmtDec(r.g ?? 0) });
 export function reportView(k, rep) {
     const kvr = (a, b, cls = '', small = '') => html `<div><span>${a}</span><b class="${cls}">${b}${small ? html `<small>${small}</small>` : ''}</b></div>`;
     const d1 = (a, b) => (Math.abs(a - b) < 0.05 ? '' : sg(a - b));

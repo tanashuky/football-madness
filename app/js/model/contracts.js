@@ -114,6 +114,7 @@ export function payClause(c, ti, id) {
     addLedger(c, `clause:${p.name}`, -fee);
     delete p.clause;
     p.num = freeNumber(c.roster);
+    p.ten = 0;
     sign(c, p);
     c.roster.push(p);
     c.tw.offers = c.tw.offers.filter((o) => o.id !== id);
@@ -153,6 +154,7 @@ export function loanIn(c, ti, id, fee, terms) {
     p.loan = { from: ti, until: c.league.season + terms.years, share: terms.share, opt: terms.opt };
     p.num = freeNumber(c.roster);
     p.fatigue = 20;
+    p.ten = 0;
     c.roster.push(p);
     return true;
 }

@@ -8,7 +8,7 @@ import { announceDone, bindSeg, card, confirmBox, kv, lay, pane, segVal, segc, t
 import { crestSvg } from '../core/crest.js';
 import { DIFFS } from '../model/templates.js';
 import { closeSeason, form, newCareer, nextFixture, order, rank, seasonDone, skipWeek, weekSeed, STADIUM_CAP } from '../model/career.js';
-import { DAYS, avgFat, forecast, planId, slotsPerDay, tick, weekStart } from '../model/manage.js';
+import { DAYS, avgFat, forecast, metricParts, planId, slotsPerDay, tick, weekStart } from '../model/manage.js';
 import { DOCTRINES } from '../engine.js';
 import { ROUNDS, cupDue } from '../model/cup.js';
 import { track } from '../model/missions.js';
@@ -44,7 +44,7 @@ export const onCareerTab = (id) => go('career', { tab: id }, false);
 const LAST = {}; // sekmeye donunce son acik ikinci seviye sekme
 const formTags = (f) => f.length ? html `${f.map((x) => tag(x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'), x === 'W' ? 'g' : x === 'L' ? 'r' : ''))}` : html `<span class="muted">–</span>`;
 const ROMAN = ['', 'I', 'II', 'III'];
-const ledgerText = (x) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'node' ? t('node.' + b) : a === 'school' ? `${t('school.' + b)} · ${ROMAN[+c2] || c2}` : a === 'museum' ? t('node.muze') : a === 'refund' ? t('fin.refund') : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, ROUNDS.indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
+const ledgerText = (x) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'node' ? t('node.' + b) : a === 'school' ? `${t('school.' + b)} · ${ROMAN[+c2] || c2}` : a === 'museum' ? t('node.muze') : a === 'refund' ? t('fin.refund') : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : b === 'club' ? 'mng.upkeep.club' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, ROUNDS.indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
 const subsOf = (tab, list, on) => ({ subs: list.map(([id, label, badge]) => ({ id, label, on: id === on, badge })), onSub: (id) => { LAST[tab] = id; go('career', { tab, sub: id }, false); } });
 // ---- Kulup: Ozet · Tesisler · Ekipler · Finans · Bilet · Muze ----
 function clubTab(k, sub, cx) {
@@ -88,6 +88,13 @@ function teamTab(k, sub) {
     const m = k.metrics;
     const fat = Math.round(avgFat(k));
     const bar = (lab, v) => html `<div class="meter"><span>${lab}</span><div class="k"><i style="width:${Math.round(v)}%"></i></div><b>${fmtDec(v)}</b></div>`;
+    // uyum / taktik / fizik: cubuk dort parcadan olusur (taban, antrenman payi, ekip, bina); parcalar cubugun altinda yazar
+    const mbar = (key) => {
+        const p = metricParts(k, key);
+        const sh = Math.round(p.share * 10) / 10;
+        const pos = Math.max(0, sh), baseW = p.base + Math.min(0, sh);
+        return html `<div class="meter parts"><span>${t('met.' + key)}</span><div class="k"><i class="b" style="width:${baseW}%"></i><i class="s" style="width:${pos}%"></i><i class="e" style="width:${p.staff}%"></i><i class="n" style="width:${p.node}%"></i></div><b>${fmtDec(p.total)}</b><small>${t(key === 'U' ? 'met.parts.U' : 'met.parts', { base: fmtDec(p.base, key === 'U' ? 1 : 0), share: (sh >= 0 ? '+' : '−') + fmtDec(Math.abs(sh)), staff: p.staff, node: p.node })}</small></div>`;
+    };
     const club = store.db.account.club;
     const team = userTeamIn(club, k.roster, tt);
     const shape = userShapes(tt).def;
@@ -97,7 +104,7 @@ function teamTab(k, sub) {
     const n = slotsPerDay(k);
     const slots = k.plan.flatMap((d) => d.slice(0, n)).filter(Boolean);
     const week = card(t('team.week'), html `<div class="kvs one">${kv(t('plan.tpl'), t(pid ? 'plan.tpl.' + pid : 'plan.tpl.custom'))}${kv(t('team.week.load'), t('team.week.n', { a: slots.filter((x) => x.k !== 'rest').length, r: slots.filter((x) => x.k === 'rest').length }))}${kv(t('plan.fore'), `${t('met.fat')} ${Math.round(f.fat[DAYS])}`)}</div>`, 'grow', t('plan.info'));
-    return { html: lay('c2a', pane('', card(t('team.metrics'), html `${bar(t('met.U'), m.U)}${bar(t('met.T'), m.T)}${bar(t('met.F'), m.F)}${bar(t('met.M'), m.M)}${bar(t('met.fat'), fat)}`, 'grow', t('met.desc'))), pane('fix', card(html `${t('team.squad')} <small>${k.roster.length}</small>`, html `${mini}<p class="muted small" style="margin-bottom:0">${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}</p>`, 'grow'), html `<div class="pfoot"><button class="btn" data-go="squad">${t('team.squad')}</button><button class="btn" data-go="tactics">${t('match.tactic')}</button></div>`), pane('', week)),
+    return { html: lay('c2a', pane('', card(t('team.metrics'), html `${mbar('U')}${mbar('T')}${mbar('F')}${bar(t('met.M'), m.M)}${bar(t('met.fat'), fat)}`, 'grow', t('met.desc'))), pane('fix', card(html `${t('team.squad')} <small>${k.roster.length}</small>`, html `${mini}<p class="muted small" style="margin-bottom:0">${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}</p>`, 'grow'), html `<div class="pfoot"><button class="btn" data-go="squad">${t('team.squad')}</button><button class="btn" data-go="tactics">${t('match.tactic')}</button></div>`), pane('', week)),
         foot: html `<button class="btn prim" id="tPlan">${t('plan.title')}</button>`, ...subsOf('team', list, 'state') };
 }
 // ---- Mac: Fikstur · Puan durumu · Kupa; sagda siradaki is ve ana dugme ----
@@ -135,9 +142,9 @@ function matchTab(k, sub) {
     else if (nxt) {
         const me = teamChip(l, 0, 22, 'me'), op = teamChip(l, nxt.oppIdx, 22);
         const pid = planId(k);
-        side = html `<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })} · ${nxt.home ? t('career.home') : t('career.away')}</span>${nxt.home ? fx(me, op) : fx(op, me)}<span class="muted small">${t('career.form')}: ${formTags(form(l, nxt.oppIdx))}</span>${rep ? '' : html `<span class="muted small gohint">${t('career.go.hint', { tpl: t(pid ? 'plan.tpl.' + pid : 'plan.tpl.custom') })}</span>`}</section>`;
+        side = html `<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })} · ${nxt.home ? t('career.home') : t('career.away')}</span>${nxt.home ? fx(me, op) : fx(op, me)}<span class="muted small">${t('career.form')}: ${formTags(form(l, nxt.oppIdx))}</span>${rep ? html `<span class="muted small gohint">${t('career.week.ready')}</span>` : html `<span class="muted small gohint">${t('career.go.hint', { tpl: t(pid ? 'plan.tpl.' + pid : 'plan.tpl.custom') })}</span>`}</section>`;
         // "Maca git": haftanin gunleri (antrenman programi, insaat, scout) islenir, hafta raporu acilir; mac odasi rapordan sonra
-        foot = rep ? html `<button class="btn prim" data-go="room" data-ctx='${JSON.stringify({ kind: 'career', oppIdx: nxt.oppIdx, home: nxt.home, week: l.week + 1, minutes: k.minutes, diff: k.diff, seed: weekSeed(l) })}'>${t('career.room')}</button>` : html `<button class="btn prim" id="sGo">${t('career.go')}</button>`;
+        foot = rep ? html `<button class="btn prim" data-go="room" data-ctx='${JSON.stringify({ kind: 'career', oppIdx: nxt.oppIdx, home: nxt.home, week: l.week + 1, minutes: k.minutes, diff: k.diff, seed: weekSeed(l) })}'>${t('career.tomatch')}</button>` : html `<button class="btn prim" id="sGo">${t('career.go')}</button>`;
     }
     else {
         side = html `<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })}</span><div class="fxt"><span>${t('career.bye.short')}</span></div></section>`;

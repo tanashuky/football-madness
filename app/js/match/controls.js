@@ -7,9 +7,11 @@ export const IN = { joyId: null, joyBase: null, mx: 0, my: 0, joyK: 0, press: fa
     kick: null,
     kbKick: null, swDown: null, slideOver: null, t0: 0 };
 const GK_HOLD_MS = 300, TAP_MS = 200, KB_AIM_LOCK_MS = 250, JOY_SPRINT = 1.5, JOY_MAX = 1.9;
-const POWER_MS = { shoot: 900, pass: 900, through: 900, cross: 800 };
+// guc (20 Aralik 2026): basili tutunca dokunus seviyesinden baslar ve POWER_MS'de dolar (eskiden sifirdan baslayip 0,9 sn'de doluyordu:
+// dokunustan biraz uzun basis dokunustan zayif cikiyor, kullanisli aralik yarim saniyeden kisa kaliyordu)
+const POWER_MS = { shoot: 1300, pass: 1400, through: 1400, cross: 1300 };
 const TAP_POWER = { pass: 0.3, through: 0.4, shoot: 0.55, cross: 0.5 };
-const powerOf = (t0, kind) => Math.min(1, (performance.now() - t0) / POWER_MS[kind]);
+const powerOf = (t0, kind) => { const base = TAP_POWER[kind] ?? 0.3; return Math.min(1, base + (1 - base) * Math.max(0, performance.now() - t0 - TAP_MS) / (POWER_MS[kind] - TAP_MS)); };
 const SA = { t: 0, r: 0, b: 0, l: 0 };
 export const safeArea = () => SA; // guvenli alan (CSS px): radar ve dugmeler centigin, kose yuvarlaginin ve alt cizginin disinda durur
 export function readSafeArea() {
@@ -32,11 +34,35 @@ export function onDead() { IN.kick = null; IN.kbKick = null; IN.acts.length = 0;
 function ownThird(st, side) { const gx = (st.half % 2 === 0) === (side === 0) ? 105 : 0; return Math.abs(st.ball.x - gx) < P.gkRushZone; }
 export function inPossession() { const st = H?.st(); if (!st || !H)
     return false; const side = H.side(); return !!((st.owner && st.owner.side === side) || (!st.owner && st.ball.kicker && st.ball.kicker.side === side && (st.ball.kind === 'pass' || st.ball.kind === 'through' || st.ball.kind === 'cross'))); }
+// penalti (20 Aralik 2026): normal dugmeler yerine uc buyuk dugme cikar (ekrana gore yukari / orta / asagi). Atan icin kose secimi vurusu yapar;
+// kalecide secilen yere atlanir, secim yapilmazsa kaleci bot gibi tahmin eder (motor: keeperGuess).
+const PEN = { pick: null };
+export function penMode() {
+    const st = H?.st();
+    if (!st || !H)
+        return null;
+    const side = H.side();
+    if (st.pending && st.pending.kind === 'penalty' && st.pending.side !== side)
+        return 'def';
+    const ui = userCarrierInfo(st, side);
+    return ui && ui.mustPlay && ui.kind === 'penalty' ? 'att' : null;
+}
+function penShoot(pick) {
+    const st = H.st(), side = H.side();
+    const ownX = (st.half % 2 === 0) === (side === 0) ? 105 : 0, gx = 105 - ownX;
+    const dx = gx - st.ball.x, dy = pick * 7, m = Math.hypot(dx, dy) || 1; // yanal 7 m: motor nisani yariya indirir (kale icinde ~2,9 m)
+    IN.acts.push({ act: 'shoot', power: 0.6, ax: dx / m, ay: dy / m, curve: 0, tap: false });
+}
 function geom() {
     const cv = H.cv, st = H.st();
     const Wc = cv.clientWidth, Hc = cv.clientHeight, u = Math.max(0.8, Math.min(1.6, Wc / 852));
     const r = 30 * u, d = 56 * u, cx = H.left() ? SA.l + 112 * u : Wc - SA.r - 112 * u, cy = Hc - SA.b - 100 * u;
     const atk = inPossession();
+    const pm = penMode();
+    if (pm) {
+        const pr = 31 * u, py = Math.min(Hc / 2 + 16 * u, Hc - SA.b - 112 * u), gap = 72 * u;
+        return { Wc, Hc, u, atk: pm === 'att', joyR: 44 * u, btns: [{ id: 'pen-1', lab: '▲ ' + t('pen.up'), x: cx, y: py - gap, r: pr, def: 'pen' }, { id: 'pen0', lab: '● ' + t('pen.mid'), x: cx, y: py, r: pr, def: 'pen' }, { id: 'pen1', lab: '▼ ' + t('pen.down'), x: cx, y: py + gap, r: pr, def: 'pen' }] };
+    }
     const btns = [
         { id: 'through', lab: atk ? t('ctl.through') : ownThird(st, H.side()) ? t('ctl.switchGk') : t('ctl.switch'), x: cx, y: cy - d, r, def: 'switch' },
         { id: 'shoot', lab: atk ? t('ctl.shoot') : t('ctl.slide'), x: cx + d, y: cy, r, def: 'slide' },
@@ -74,6 +100,17 @@ function kickMove(x, y) {
 function kickEnd() { const k = IN.kick; if (!k)
     return; IN.kick = null; const tap = performance.now() - k.t0 < TAP_MS && !k.aimed; IN.acts.push({ act: k.id, power: tap ? TAP_POWER[k.id] : powerOf(k.t0, k.id), ax: k.aimed ? k.ax : 0, ay: k.aimed ? k.ay : 0, curve: k.aimed ? k.curve : 0, tap }); }
 function pressBtn(b, down, ptr, x, y) {
+    if (b.def === 'pen') {
+        if (!down)
+            return;
+        const pick = Number(b.id.slice(3));
+        const pm = penMode();
+        if (pm === 'att' && PEN.pick === null)
+            penShoot(pick);
+        if (pm)
+            PEN.pick = pick;
+        return;
+    }
     if (inPossession()) {
         if (down)
             kickStart(b.id, ptr, x, y);
@@ -147,6 +184,15 @@ export function feedInput(st, side) {
         [mx, my] = kbDir();
         sprint = IN.keys.has(KB().sprint);
     }
+    {
+        const pm = penMode();
+        if (!pm)
+            PEN.pick = null;
+        else if (pm === 'def' && PEN.pick !== null) {
+            mx = PEN.pick === 0 ? 1 : 0;
+            my = PEN.pick;
+        }
+    } // kaleci: secilen yer (orta: yatay girdi)
     const a = IN.acts.shift();
     const o = a && typeof a !== 'string' ? a : null;
     const gkRush = IN.swDown !== null && performance.now() - IN.swDown >= GK_HOLD_MS && !inPossession();
@@ -570,6 +616,25 @@ export function drawControls(c, st, side, s, X, Y, pos, Wc, Hc, flood, font, kit
     const ai = cp && g.atk && st.owner === cp ? aimInfo(cp) : null;
     if (ai) {
         const pv = previewKick(st, side, ai.id, ai.pw, ai.ax, ai.ay, ai.curve, false);
+        { // guc gostergesi: oyuncunun ustunde cubuk; alici bulunduysa yesil, bosluga gidiyorsa sari; ara pasta havadan asirtma esigi isaretli
+            const bw = Math.max(46, s * 6), bh = Math.max(6, s * 0.75), bx = X(cp.x) - bw / 2, by = Y(cp.y) - Math.max(26, s * 3.4) - bh;
+            const hit = !!(pv && (pv.plan.intended || pv.plan.kind === 'shot'));
+            c.save();
+            c.globalAlpha = 0.92;
+            c.fillStyle = 'rgba(8,14,10,.78)';
+            c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
+            c.fillStyle = hit ? '#7fd08a' : '#e0b36a';
+            c.fillRect(bx, by, bw * ai.pw, bh);
+            c.strokeStyle = 'rgba(255,255,255,.85)';
+            c.lineWidth = 1;
+            c.strokeRect(bx - 0.5, by - 0.5, bw + 1, bh + 1);
+            if (ai.id === 'through') {
+                const mx2 = bx + bw * P.thruAirPower;
+                c.fillStyle = '#fff';
+                c.fillRect(mx2 - 1, by - 3, 2, bh + 6);
+            }
+            c.restore();
+        }
         if (pv && pv.pts.length > 1) {
             const pts = pv.pts;
             const SY = (q) => Y(q.y) - q.z * s * 0.45;
@@ -613,7 +678,7 @@ export function drawControls(c, st, side, s, X, Y, pos, Wc, Hc, flood, font, kit
     // butonlar
     for (const b of g.btns) {
         const heldKick = !!IN.kick && IN.kick.id === b.id, locked = !!IN.kick && !heldKick;
-        const down = heldKick || [...IN.ptrBtn.values()].some((q) => q.id === b.id) || (b.def === 'press' && IN.press && !g.atk) || (!!IN.kbKick && IN.kbKick.id === b.id);
+        const down = heldKick || (b.def === 'pen' && PEN.pick === Number(b.id.slice(3))) || [...IN.ptrBtn.values()].some((q) => q.id === b.id) || (b.def === 'press' && IN.press && !g.atk) || (!!IN.kbKick && IN.kbKick.id === b.id);
         let under = false;
         if (!down) {
             const R = b.r * dpr * 1.1, bx = b.x * dpr, by = b.y * dpr;

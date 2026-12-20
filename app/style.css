@@ -549,3 +549,14 @@ body.narrow .pt-grid.r3 .pt-c { padding: 3px 5px; gap: 0 3px; } body.narrow .pt-
 body.narrow .pt-strip { padding: 6px 10px; } body.narrow .pt-strip .hd { padding-right: 8px; font-size: 1em; white-space: normal; max-width: 70px; } body.narrow .pt-strip .hd small { display: none; } body.narrow .pt-strip .st { padding-left: 7px; } body.narrow .pt-strip .st b { font-size: 1.06em; } body.narrow .pt-strip .st b small { margin-left: 3px; }
 body.narrow .chk2 .l { display: none; } body.narrow .chk2 .s { display: inline; } body.narrow .px-h .btn { padding: 3px 9px; }
 body.narrow .pr-kv div { flex-wrap: wrap; gap: 0 8px; }
+
+/* ---- kural surumu 3 (20 Aralik 2026): deger parcalari, dort tesis karti, ekip sartlari ---- */
+.meter.parts { grid-template-areas: "l k v" ". s s"; row-gap: 1px; padding: 4px 0; } .meter.parts > span { grid-area: l; } .meter.parts .k { grid-area: k; display: flex; } .meter.parts > b { grid-area: v; }
+.meter.parts small { grid-area: s; color: var(--muted); font-size: .78em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meter.parts .k i { border-radius: 0; flex: none; } .meter.parts .k i.b { background: #5d7a68; } .meter.parts .k i.s { background: var(--flood); } .meter.parts .k i.e { background: #6aa9e0; } .meter.parts .k i.n { background: #e0b36a; }
+.px-fac { grid-template-columns: repeat(4, minmax(0, 1fr)); } .px-fac .px-fc { padding: 10px 11px; } .px-fac .px-fc h3 { font-size: 1.16em; } .px-fac .px-fc .brs div { padding: 5px 0; font-size: .9em; }
+.px-row .fx .needs .rq { display: inline-block; margin-right: 7px; white-space: nowrap; } .px-row .fx .needs .rq.ok { color: #8fc9a0; } .px-row .fx .needs .rq.no { color: #e0a86a; }
+.px-row .btn.req { white-space: normal; line-height: 1.08; font-size: .82em; max-width: 112px; text-align: center; border-color: #e0a86a; color: #f0c48f; }
+body.narrow .px-fac .px-fc h3 { font-size: 1.02em; } body.narrow .px-fac .px-fc .px-ln { font-size: .84em; } body.narrow .px-row .fx .needs { font-size: .84em; }
+body.narrow .px-row .fx .needs.rqs { display: none; }
+.meter.parts small { white-space: normal; }

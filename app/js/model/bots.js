@@ -4,7 +4,7 @@
 import { DOCTRINES, FORM_POS, NAMES_B } from '../engine.js';
 import { defaultLineup, mkSquad, newTeamSetup, userTeamIn } from './club.js';
 import { botBrain } from './templates.js';
-import { FREE_WAGE, eff, sell, signFee } from './manage.js';
+import { BASE, FREE_WAGE, PSYCH_PTS, STAFF_PTS, eff, seasonWeeks, sell, signFee, squadCohesion, tenOf } from './manage.js';
 import { ACADEMY, ADDONS, ADDON_NEED, ADDON_PRICE, FAC_MAX, ROSTER_MAX, STADIUM_CAP, STADIUM_COST, TICKET_BASE, TICKET_STEPS, TRAINING, WAGE_MONTH, cafeIncome, parkK, shopIncome, freeNumber, marketValue, mkPlayer, overpaid, prizeFor, staffWage, wageFor } from './manage.js';
 import { CAREER_K, form, order } from './career.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -75,9 +75,12 @@ export function botLeagueTeamIn(c, idx) {
         return userTeamIn({ name: tm.name, short: tm.short, color: tm.color, color2: tm.color2, gg: tm.gg }, c.roster, c.team, c.metrics, 7); // atlanan haftada kendi takimim
     const tt = { ...newTeamSetup(), formation: tm.formation, doctrine: tm.doctrine, tactic: { ...DOCTRINES[tm.doctrine].tactic } };
     const t = botBrain(userTeamIn({ name: tm.name, short: tm.short, color: tm.color, color2: tm.color2, gg: tm.gg }, tm.roster, tt, undefined, 7), tm.doctrine, c.diff);
-    const lv = tm.staffLv || 0, trn = tm.trn || 0;
-    t.T = (t.T || 60) + 2 * lv + trn;
-    t.F = (t.F || 60) + 2 * lv + trn; // antrenman tesisi: seviye basina T ve F +1 (bot antrenman yapmaz) t.M = clamp(60 + ((tm.tm || 50) - 50) * 0.4, 50, 85);
+    // botlar kullaniciyla ayni hesabi kullanir (20 Aralik): taktik ve fizik = 55 + 5 x ekip + 2 x antrenman tesisi; uyum = ilk 11'in alisma ortalamasi + 2 x ekip; zorluk antrenman payidir (kolay -5, orta 0, zor +5)
+    const lv = tm.staffLv || 0, trn = tm.trn || 0, sh = (c.diff - 2) * 5;
+    t.T = clamp(BASE + sh + STAFF_PTS * lv + 2 * trn, 0, 100);
+    t.F = t.T;
+    t.U = clamp(squadCohesion(tm.roster, undefined, seasonWeeks(c)) + sh + PSYCH_PTS * lv, 0, 100);
+    t.M = clamp(60 + ((tm.tm || 50) - 50) * 0.4, 50, 85);
     return t;
 }
 // kulubun bu futbolcu icin karari. canReplace: cevap verildikten sonra yerine adam alacak hafta kaldi mi
@@ -133,7 +136,7 @@ export function verdict(c, ti, p, canReplace) {
     const min = round10(v * k);
     return { min, ask: star || have <= need ? undefined : round10(min * 1.27), listed, starter };
 }
-export function moveToBot(c, ti, p) { const tm = c.league.teams[ti]; p.num = freeNumber(tm.roster); p.fatigue = 20; delete p.reg; delete p.coach; delete p.inj; delete p.susp; delete p.suspCup; tm.roster.push(p); refreshGG(tm); }
+export function moveToBot(c, ti, p) { const tm = c.league.teams[ti]; p.num = freeNumber(tm.roster); p.fatigue = 20; p.ten = 0; delete p.reg; delete p.coach; delete p.inj; delete p.susp; delete p.suspCup; tm.roster.push(p); refreshGG(tm); }
 // satis geliri kasaya girer; karaktere gore bir kismi ayni donemde transfere ayrilir
 const REINVEST = { seller: 0.4, balanced: 0.7, ambitious: 0.9 };
 export function takeFromBot(c, ti, id, price) { const tm = c.league.teams[ti]; const i = tm.roster.findIndex((q) => q.id === id); if (i < 0)
@@ -400,7 +403,7 @@ export function botsIncome(c, kind) {
         const upStad = () => (tm.stad || 1) < 10 && buy(cost(STADIUM_COST[(tm.stad || 1) + 1]), () => { tm.stad = (tm.stad || 1) + 1; });
         const upAcad = () => (tm.acad || 0) < 5 && buy(cost(ACADEMY[(tm.acad || 0) + 1].cost), () => { tm.acad = (tm.acad || 0) + 1; });
         // ekip: kurulum / yukseltme ucreti 2 aylik (3 birim); 3., 4. ve 5. seviye antrenman tesisinin 1., 2. ve 3. seviyesini ister (kullanicidaki bina kosulunun karsiligi)
-        const upStaff = () => { const lv = (tm.staffLv || 0) + 1; const extra = 3 * (staffWage(lv) - staffWage(lv - 1)); return lv <= 5 && (lv < 3 || (tm.trn || 0) >= lv - 2) && free >= extra * 6 && buy(6 * staffWage(lv), () => { tm.staffLv = lv; }); }; // ekip maasini bir bucuk sezon tasiyabiliyorsa
+        const upStaff = () => { const lv = (tm.staffLv || 0) + 1; const extra = 3 * (staffWage(lv) - staffWage(lv - 1)); return lv <= 5 && (tm.trn || 0) >= lv - 1 && free >= extra * 6 && buy(6 * staffWage(lv), () => { tm.staffLv = lv; }); }; // ekip maasini bir bucuk sezon tasiyabiliyorsa
         // stadyum eklentileri (kullaniciyla ayni maliyet ve on kosul) ve antrenman tesisi: buyuk yatirima para yetmediginde siradaki en ucuz kalem
         const lvOf = (k) => tm[k] || 0;
         const BK = { parking: 'park', cafe: 'cafe', shop: 'shop' };
@@ -460,7 +463,10 @@ export function botsWeekly(c) {
         reviewClubs(c);
 }
 // takvim haftasi: aylik giderin dortte biri odenir, magaza gelirinin haftalik payi yazilir (lig haftasinda botsWeekly, transfer donemi haftasinda transfer.ts cagirir)
-export function botsUpkeep(c) { ensureBots(c); for (const tm of c.league.teams)
+export function botsUpkeep(c) { ensureBots(c); const sw = seasonWeeks(c); for (const tm of c.league.teams)
+    if (!tm.me)
+        for (const p of tm.roster || [])
+            p.ten = tenOf(p, sw) + 1; /* alisma: bir hafta daha */ /* alisma: bir hafta daha */ for (const tm of c.league.teams)
     if (!tm.me)
         tm.fm = Math.round((tm.fm || 0) - weeklyCost(tm) + shopIncome(tm.shop || 0, tm.tm || 50)); }
 // sezon donumu: odul, yas, gelisim, emeklilik, altyapidan takviye
