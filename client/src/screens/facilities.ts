@@ -80,7 +80,7 @@ function schoolDetail(k: Career, id: SchoolId): Raw {
 function academyTree(k: Career, sel: string): Raw {
   const cur = k.school;
   const sc = (id: SchoolId) => { const mine = !!cur && cur.id === id; const tier = mine ? cur!.tier : 0;
-    return html`<button type="button" class="px-sc ${mine ? 'own' : ''} ${sel === 'school:' + id ? 'sel' : ''}" data-node="school:${id}"><h4>${t('school.' + id)}</h4><span class="mot">${t('school.' + id + '.m')}</span><span class="ln">${t('school.' + id + '.v' + Math.max(1, tier)).split(' · ').map((x) => html`<span>${x}</span>`)}</span><span class="tiers">${[1, 2, 3].map((x) => html`<i class="${x <= tier ? 'on' : ''}">${roman(x)}</i>`)}${mine ? html`<em>${t('school.own')}</em>` : ''}</span></button>`; };
+    return html`<button type="button" class="px-sc ${mine ? 'own' : ''} ${sel === 'school:' + id ? 'sel' : ''}" data-node="school:${id}"><h4>${t('school.' + id)}</h4><span class="mot">${t('school.' + id + '.m')}</span><span class="vals">${t('school.' + id + '.v' + Math.max(1, tier)).split(' · ').map((x) => html`<span>${x}</span>`)}</span><span class="tiers">${[1, 2, 3].map((x) => html`<i class="${x <= tier ? 'on' : ''}">${roman(x)}</i>`)}${mine ? html`<em>${t('school.own')}</em>` : ''}</span></button>`; };
   return html`<div class="px-lab first">${t('br.school')} · ${t('school.one')}</div><div class="px-sch">${SCHOOLS.map(sc)}</div>${treeGrid(k, 'academy', sel)}`;
 }
 function treeView(k: Career, tree: Tree, c: any): Raw {

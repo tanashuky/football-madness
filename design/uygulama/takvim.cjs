@@ -25,7 +25,7 @@ fs.mkdirSync(OUT, { recursive: true });
   ok('Tesisler: taşma yok', (await fit('.px-fc, .px-fc h3, .px-fc .px-ln, .px-fc .brs div, .px-job')).length === 0, JSON.stringify(await fit('.px-fc, .px-fc h3, .px-fc .px-ln, .px-fc .brs div, .px-job')));
   await pg.evaluate(() => { const k = window.FM.store.db.career; k.fm = 60000; k.facilities.stadium.level = 3; k.facilities.academy.level = 3; k.facilities.training.level = 2; k.nodes = { bufe: 1, otopark: 1, kalearkasi: 1, drenaj: 1, saha2: 1, kondisyon: 1, bolge: 1 }; k.school = { id: 'cat', tier: 2 }; });
   for (const tr of ['stadium', 'academy', 'training']) { await go({ tab: 'club', sub: 'fac', tree: tr }); await shot('agac-' + tr);
-    const f = await fit('.px-tree, .px-h h3, .px-h .sub, .px-n, .px-n .lab, .px-det, .px-det h3, .kvx div, .px-sc, .px-sc h4, .px-sc .ln, .px-sc .mot, .px-br'); ok(`ağaç ${tr}: taşma yok`, f.length === 0, JSON.stringify(f)); }
+    const f = await fit('.px-tree, .px-h h3, .px-h .sub, .px-n, .px-n .lab, .px-det, .px-det h3, .kvx div, .px-sc, .px-sc h4, .px-sc .vals, .px-sc .mot, .px-br'); ok(`ağaç ${tr}: taşma yok`, f.length === 0, JSON.stringify(f)); }
   // dugum sec, yap
   await go({ tab: 'club', sub: 'fac', tree: 'stadium' }); await pg.click('[data-node="ses"]'); await sleep(200); await shot('agac-stadium-ses');
   ok('düğüm seçildi: Ses sistemi ayrıntısı ve Yap düğmesi', await pg.evaluate(() => /Ses sistemi|Sound system/.test(document.querySelector('.px-det h3').textContent) && !document.querySelector('[data-build="ses"]').disabled));

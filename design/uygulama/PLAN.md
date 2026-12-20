@@ -54,13 +54,14 @@ iPhone hattı (19 Aralık 2026'dan beri): Xcode 27 + Capacitor 8.7.1; paket yük
 - [ ] Vuruş kontrolü (analogla yön + falso, güç barı): kullanıcı atladı, geri bildirim bekliyor.
 - [ ] 2. paket: hava durumu. 3. paket: tesisler (önce rakamlı öneri).
 
-## 20 Aralık sabaha karşı: tek takvim, haftalık program, aylık ödeme, ekip akışı, tesis ağaçları (bitti; `main` COMMIT, TestFlight 1.0 (16))
+## 20 Aralık sabaha karşı: tek takvim, haftalık program, aylık ödeme, ekip akışı, tesis ağaçları (bitti; `main` adf1fcf ve ardından ekol kartı düzeltmesi, TestFlight 1.0 (16))
 Kullanıcının 19 ve 20 Aralık önerilerine verdiği onay (20 Aralık 02:01) üzerine. Ayrıntı ve verilen kararlar `prototype/REVIEW-FABLE.md` sonunda.
 - Zaman: kariyerde tek takvim. "Maça git" bir haftadır (antrenman programı + 7 gün + maç); ay 4 hafta; sezon 4 hazırlık + lig + 2 devre arası (12 / 16 / 20 hafta). İnşaat ve scout takvimle ilerler; canlı sayaç kariyerde yok.
 - Model: `client/src/model/tree.ts` (düğümler, ekoller, süreler), `manage.ts` (hafta işleme, ay sonu, borç, ekip akışı, program, taşıma), `career.ts`, `transfer.ts`, `bots.ts`. Motor: `TeamIn.pitch`, `TeamIn.adaptMin`.
 - Ekranlar: `screens/facilities.ts` (Tesisler, ağaçlar, Ekipler, Finans), `screens/training.ts` (Haftalık program, hafta raporu), `screens/career.ts` (Maça git akışı, Takım: Durum / Antrenman), `core/icons.ts`. Stil: `style.css` sonundaki "tek takvim" bölümü ve `body.narrow` kuralları.
 - Çeviri anahtarları: `cal.*`, `plan.*`, `rep.*`, `node.*`, `school.*`, `br.*`, `staff.*`, `debt.*`, `note.*`, `fin.*`.
 - Eski kayıt ilk açılışta bir kez taşınır (`manage.migrate`, kayıtta `v: 2`); tek yönlüdür.
+- Tasarım tuvalindeki canlı görüntüler: `node design/uygulama/canli.cjs` (844×390, örnek kulüp durumu) → `shots3/canli-<ad>.png`.
 
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
