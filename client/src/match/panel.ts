@@ -7,7 +7,7 @@ import { DOCTRINES, DOCTRINE_LIST, FORMATIONS, FORMATION_LIST, FORM_POS, RULES_M
 import { html, raw, type Raw } from '../core/html.js';
 import { t, opts as iopts } from '../core/i18n.js';
 
-export interface PanelHost { st: MatchState; side: 0 | 1; ment: number; decide: number | null; half: boolean; team: boolean; canMode: boolean;
+export interface PanelHost { st: MatchState; side: 0 | 1; ment: number; decide: number | null; half: boolean; team: boolean; canMode: boolean; layer?: boolean; setLayer?: (on: boolean) => void;
   setMent: (m: number) => void; setMode: (m: 'team' | 'sim') => void; banner: (text: string, sub?: string) => void; close: () => void; exit: () => void }
 type Draft = { changes: number; formation: Formation; formAtt: Formation; shapeDef: [number, number][]; shapeAtt: [number, number][]; rotations: number[][]; show: 'def' | 'att'; rot: null | { cur: number[] } };
 const S = { tab: 'approach', draft: null as Draft | null, subOut: null as number | null, msg: '' };
@@ -80,7 +80,7 @@ export function renderPanel(box: HTMLElement, h: PanelHost) {
   box.innerHTML = String(html`<div class="box panel ${isMenu ? 'menu' : ''}"><div class="phead">${isMenu || h.decide !== null ? '' : html`<button class="btn sm ghost" id="tMenu">‹ ${t('pause.title')}</button>`}<h3>${h.half ? t('match.half') : isMenu ? t('pause.title') : t('match.tactic')} <small>${tm.short} ${A.goals} : ${O.goals} ${opp.short}</small></h3>${isMenu ? '' : html`<button class="btn prim sm" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button>`}</div>
     ${isMenu ? '' : html`<div class="seg sm tabs" id="tTabs">${TABS.map((id) => html`<button data-v="${id}" aria-pressed="${tab === id}">${t('panel.tab.' + id)}</button>`)}</div>`}
     <div class="cols">${body}</div>
-    ${isMenu ? html`<div class="pfootm"><button class="btn ghost danger" id="tQuit">${t('pause.quit')}</button><button class="btn prim" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button></div>` : ''}</div>`);
+    ${isMenu ? html`<div class="pfootm"><button class="btn ghost danger" id="tQuit">${t('pause.quit')}</button>${h.setLayer ? html`<button class="btn ghost sm" id="tLayer" aria-pressed="${!!h.layer}">${t('panel.layer')}: ${t(h.layer ? 'settings.on' : 'settings.off')}</button>` : ''}<button class="btn prim" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button></div>` : ''}</div>`);
   const inner = box.querySelector<HTMLElement>('.box')!; inner.scrollTop = keep;
   const q = <T extends HTMLElement = HTMLElement>(s: string) => box.querySelector<T>(s);
   const re = () => renderPanel(box, h);
@@ -88,6 +88,7 @@ export function renderPanel(box: HTMLElement, h: PanelHost) {
   const segClick = (id: string, f: (v: string) => void) => { const el = q(id); if (el) el.onclick = (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('button'); if (b) f(b.dataset.v!); }; };
   segClick('#tTabs', (v) => { S.tab = v; re(); });
   for (const b of box.querySelectorAll<HTMLElement>('.pmi[data-tab]')) b.onclick = () => { S.tab = b.dataset.tab!; re(); };
+  const lyb = q('#tLayer'); if (lyb) lyb.onclick = () => { h.layer = !h.layer; h.setLayer!(h.layer); re(); };
   const ms = q('#tModeSw'); if (ms) ms.onclick = () => { const m = h.team ? 'sim' : 'team'; h.setMode(m); h.team = m === 'team'; re(); };
   const mb = q('#tMenu'); if (mb) mb.onclick = () => { S.tab = 'menu'; re(); };
   const qb = q('#tQuit'); if (qb) qb.onclick = () => h.exit();

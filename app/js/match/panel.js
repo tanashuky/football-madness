@@ -94,7 +94,7 @@ export function renderPanel(box, h) {
     box.innerHTML = String(html `<div class="box panel ${isMenu ? 'menu' : ''}"><div class="phead">${isMenu || h.decide !== null ? '' : html `<button class="btn sm ghost" id="tMenu">‹ ${t('pause.title')}</button>`}<h3>${h.half ? t('match.half') : isMenu ? t('pause.title') : t('match.tactic')} <small>${tm.short} ${A.goals} : ${O.goals} ${opp.short}</small></h3>${isMenu ? '' : html `<button class="btn prim sm" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button>`}</div>
     ${isMenu ? '' : html `<div class="seg sm tabs" id="tTabs">${TABS.map((id) => html `<button data-v="${id}" aria-pressed="${tab === id}">${t('panel.tab.' + id)}</button>`)}</div>`}
     <div class="cols">${body}</div>
-    ${isMenu ? html `<div class="pfootm"><button class="btn ghost danger" id="tQuit">${t('pause.quit')}</button><button class="btn prim" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button></div>` : ''}</div>`);
+    ${isMenu ? html `<div class="pfootm"><button class="btn ghost danger" id="tQuit">${t('pause.quit')}</button>${h.setLayer ? html `<button class="btn ghost sm" id="tLayer" aria-pressed="${!!h.layer}">${t('panel.layer')}: ${t(h.layer ? 'settings.on' : 'settings.off')}</button>` : ''}<button class="btn prim" id="tClose">${h.half ? t('panel.startHalf') : t('match.resume')}</button></div>` : ''}</div>`);
     const inner = box.querySelector('.box');
     inner.scrollTop = keep;
     const q = (s) => box.querySelector(s);
@@ -111,6 +111,9 @@ export function renderPanel(box, h) {
     segClick('#tTabs', (v) => { S.tab = v; re(); });
     for (const b of box.querySelectorAll('.pmi[data-tab]'))
         b.onclick = () => { S.tab = b.dataset.tab; re(); };
+    const lyb = q('#tLayer');
+    if (lyb)
+        lyb.onclick = () => { h.layer = !h.layer; h.setLayer(h.layer); re(); };
     const ms = q('#tModeSw');
     if (ms)
         ms.onclick = () => { const m = h.team ? 'sim' : 'team'; h.setMode(m); h.team = m === 'team'; re(); };

@@ -15,7 +15,7 @@ const M = {
     on: false, st: null, side: 0, user: 1, paused: false, acc: 0, prev: [], last: 0, raf: 0, endAt: 0, ment: 0,
     hooks: null, replay: null,
     names: 'auto', ball: 1.4, reduce: false, evSeen: 0, lastDead: -1, banners: [], trail: [],
-    cam: { mode: 'full', w: 65, cx: 52.5, cy: 34, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0 }, camKey: 'full', lastW: 0, lastH: 0, tacOpen: false, team: false, keys: 'arrows', vib: true, decide: null, layer: false, left: false, assist: [0, 1, true],
+    cam: { mode: 'full', w: 65, cx: 52.5, cy: 34, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0 }, camKey: 'full', goalT: 0, lastW: 0, lastH: 0, tacOpen: false, team: false, keys: 'arrows', vib: true, decide: null, layer: false, left: false, assist: [0, 1, true],
     kit: ['#d2433d', '#3b6fd6'], // cizim renkleri (forma catismasinda deplasman ikinci rengine ya da notr renge gecer)
     kitText: ['#fff', '#fff'], // numara rengi (acik formada koyu)
     kit2: ['#ffffff', '#ffffff'], kitPat: [0, 0], // forma deseni: ikinci renk ve desen
@@ -42,9 +42,10 @@ function bar() {
     const ment = iopts('match.ment.' + M.ment);
     return String(html `
   <div class="mTop">
-    <div class="sc"><span class="tm"><i style="background:${M.kit[0]}"></i>${st.teams[0].short}</span><b id="mScore">${st.stats[0].goals} : ${st.stats[1].goals}</b><span class="tm b">${st.teams[1].short}<i style="background:${M.kit[1]}"></i></span></div>
+    <div class="xs h"><i style="background:${M.kit[0]}"></i><span>${st.teams[0].short}</span><b id="mSh">${st.stats[0].goals}</b></div>
+    <div class="xs a"><i style="background:${M.kit[1]}"></i><span>${st.teams[1].short}</span><b id="mSa">${st.stats[1].goals}</b></div><b id="mScore" hidden>${st.stats[0].goals} : ${st.stats[1].goals}</b>
     <div class="clk" id="mClock">0:00</div>${raw(wxChip(st))}
-    <div class="right">${rep ? '' : html `<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button><button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html `<button class="ib" id="mExit">✕</button>` : ''}</div>
+    <div class="right">${rep ? '' : html `<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}${M.team ? '' : html `<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button>`}<button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html `<button class="ib" id="mExit">✕</button>` : ''}</div>
   </div>
   <div class="mStats" id="mStats" ${M.layer ? '' : raw('hidden')}></div>
   <div class="mTicker" id="mTicker"></div>
@@ -84,7 +85,9 @@ function bind() {
     $('mQuit').onclick = () => askExit();
     $('mRotExit').onclick = () => askExit();
     $('mCam').onclick = () => { const ks = Object.keys(CAMS); applyCam(ks[(ks.indexOf(M.camKey) + 1) % ks.length]); };
-    $('mLayer').onclick = () => { M.layer = !M.layer; $('mLayer').setAttribute('aria-pressed', String(M.layer)); $('mStats').hidden = !M.layer; };
+    const ly = $('mLayer');
+    if (ly)
+        ly.onclick = () => setLayer(!M.layer);
     const dn = $('mentDn'), up = $('mentUp');
     if (dn)
         dn.onclick = () => setMent(M.ment - 1);
@@ -114,7 +117,7 @@ function openTac(decide = null, half = false, tab) {
     M.tacOpen = true;
     if (!M.paused)
         togglePause(true);
-    renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac, exit: () => { askExit(); } });
+    renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, layer: M.layer, setLayer, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac, exit: () => { askExit(); } });
 }
 // oyun modu mac icinde degisir (haktan dusmez): Team play <-> Total simulation
 function setMode(m) {
@@ -142,6 +145,9 @@ function closeTac() {
     if (M.paused)
         togglePause(false);
 }
+function setLayer(on) { M.layer = on; const ly = $('mLayer'); if (ly)
+    ly.setAttribute('aria-pressed', String(on)); const ms = $('mStats'); if (ms)
+    ms.hidden = !on; }
 function setMent(m) {
     if (!M.st || M.replay)
         return;
@@ -178,6 +184,7 @@ function applyCam(key) {
     const c = CAMS[key] || CAMS.full;
     M.cam.mode = c.mode;
     M.cam.w = c.w;
+    document.body.classList.toggle('camnear', c.mode === 'smart'); // yakin kamerada sade ust duzen (20 Aralik 2026)
     if (M.st) {
         M.cam.cx = M.st.ball.x;
         M.cam.cy = M.st.ball.y;
@@ -279,7 +286,7 @@ export function exit() {
     const fin = M.st;
     M.st = null;
     M.replay = null;
-    document.body.classList.remove('match', 'portrait', 'teamplay');
+    document.body.classList.remove('match', 'portrait', 'teamplay', 'camnear', 'goalshow');
     $('match').hidden = true;
     $('mHud').innerHTML = '';
     if (hooks && hooks.onExit)
@@ -345,6 +352,8 @@ function frameBody(now) {
             M.endAt = M.endAt || performance.now();
         }
         $('mScore').textContent = `${st.stats[0].goals} : ${st.stats[1].goals}`;
+        $('mSh').textContent = String(st.stats[0].goals);
+        $('mSa').textContent = String(st.stats[1].goals);
         if (M.layer) {
             const a = st.stats[0], b = st.stats[1], pt = a.possTicks + b.possTicks || 1;
             $('mStats').textContent = `${t('report.poss')} %${Math.round((100 * a.possTicks) / pt)}–%${Math.round((100 * b.possTicks) / pt)} · ${t('report.shots')} ${a.shots}–${b.shots} · xG ${a.xg.toFixed(2)}–${b.xg.toFixed(2)} · ${t('report.corners')} ${a.corners}–${b.corners}`;
@@ -356,7 +365,7 @@ function frameBody(now) {
         const fin = st;
         M.hooks = null;
         M.on = false;
-        document.body.classList.remove('match', 'portrait', 'teamplay');
+        document.body.classList.remove('match', 'portrait', 'teamplay', 'camnear', 'goalshow');
         $('match').hidden = true;
         $('mHud').innerHTML = '';
         M.st = null;
@@ -389,6 +398,9 @@ function watchEvents(st) {
                 openTac(n); }, 700);
         }
         if (e.type === 'goal') {
+            document.body.classList.add('goalshow');
+            clearTimeout(M.goalT);
+            M.goalT = setTimeout(() => document.body.classList.remove('goalshow'), 7000);
             banner(t('ev.goal') + '!', 'goal', `${tm.short} · ${who}`);
             ticker(`${Math.floor(e.t / 60) + 1}' ${t('ev.goal')} ${tm.short} ${who}`);
         }
@@ -433,17 +445,6 @@ function watchEvents(st) {
     M.lastDead = st.deadStart;
 }
 // ust seridin alt kenari (tuval pikseli): olcum saniyede bir yenilenir
-const HUD = { t: 0, v: 0 };
-function hudInset() {
-    const now = performance.now();
-    if (now - HUD.t < 1000 && HUD.t)
-        return HUD.v;
-    HUD.t = now;
-    const el = document.querySelector('.mTop');
-    const r = el ? el.getBoundingClientRect() : null, cr = cv.getBoundingClientRect();
-    HUD.v = r && r.height > 0 && cr.height > 0 ? Math.max(0, Math.min(cv.height * 0.3, (r.bottom - cr.top + 4) * (cv.height / cr.height))) : 0;
-    return HUD.v;
-}
 // ---------- cizim (demo sayfasindan tasindi; saha, oyuncular, efektler, top, pankartlar) ----------
 function draw(st, alpha, now) {
     const Wc = cv.width, Hc = cv.height;
@@ -452,8 +453,7 @@ function draw(st, alpha, now) {
     const PW = 105 + 2 * PADX, PH = 68 + 2 * PADY;
     let s, ox, oy;
     const C = M.cam;
-    // ust serit (skor, sure, dugmeler) sahanin ustune binmesin (20 Aralik 2026): gorus alani seridin altindan baslar
-    const topIn = hudInset();
+    // ust serit yok (20 Aralik 2026 aksam): skor, saat ve dugmeler sahanin iki yanindaki koselerde durur; saha tam yukseklikte
     if (C.mode === 'smart') {
         s = Wc / C.w;
         const vh = Hc / s;
@@ -473,13 +473,12 @@ function draw(st, alpha, now) {
         C.cx += C.vx * cdt;
         C.cy += C.vy * cdt;
         ox = Math.max(-PADX, Math.min(105 + PADX - C.w, C.cx - C.w / 2));
-        const ti = topIn / s, vis = vh - ti; // gorunen yukseklik (metre): seridin alti
-        oy = vis >= PH ? -PADY - (vis - PH) / 2 - ti : Math.max(-PADY - ti, Math.min(68 + PADY - vh, C.cy - ti - vis / 2));
+        oy = vh >= PH ? -PADY - (vh - PH) / 2 : Math.max(-PADY, Math.min(68 + PADY - vh, C.cy - vh / 2));
     }
     else {
-        s = Math.min(Wc / PW, (Hc - topIn) / PH);
+        s = Math.min(Wc / PW, Hc / PH);
         ox = -PADX - (Wc / s - PW) / 2;
-        oy = -PADY - ((Hc - topIn) / s - PH) / 2 - topIn / s;
+        oy = -PADY - (Hc / s - PH) / 2;
     }
     const X = (x) => (x - ox) * s, Y = (y) => (y - oy) * s;
     const g1 = css('--grass'), g2 = css('--grass2');

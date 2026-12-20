@@ -22,7 +22,7 @@ const M = {
   on: false, st: null as MatchState | null, side: 0 as 0 | 1, user: 1, paused: false, acc: 0, prev: [] as Snap, last: 0, raf: 0, endAt: 0, ment: 0,
   hooks: null as null | { onEnd: MatchOpts['onEnd']; onExit: MatchOpts['onExit'] }, replay: null as null | { rep: Replay; ci: number; done: boolean },
   names: 'auto' as MatchOpts['names'], ball: 1.4, reduce: false, evSeen: 0, lastDead: -1, banners: [] as { text: string; kind: string; sub?: string; t0: number }[], trail: [] as { x: number; y: number; z: number; t: number; shot: boolean }[],
-  cam: { mode: 'full' as 'full' | 'smart', w: 65, cx: 52.5, cy: 34, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0 }, camKey: 'full', lastW: 0, lastH: 0, tacOpen: false, team: false, keys: 'arrows' as 'arrows' | 'wasd', vib: true, decide: null as null | number, layer: false, left: false, assist: [0, 1, true] as [0 | 1 | 2, 0 | 1 | 2, boolean],
+  cam: { mode: 'full' as 'full' | 'smart', w: 65, cx: 52.5, cy: 34, vx: 0, vy: 0, lx: 0, ly: 0, lt: 0 }, camKey: 'full', goalT: 0, lastW: 0, lastH: 0, tacOpen: false, team: false, keys: 'arrows' as 'arrows' | 'wasd', vib: true, decide: null as null | number, layer: false, left: false, assist: [0, 1, true] as [0 | 1 | 2, 0 | 1 | 2, boolean],
   kit: ['#d2433d', '#3b6fd6'] as [string, string], // cizim renkleri (forma catismasinda deplasman ikinci rengine ya da notr renge gecer)
   kitText: ['#fff', '#fff'] as [string, string], // numara rengi (acik formada koyu)
   kit2: ['#ffffff', '#ffffff'] as [string, string], kitPat: [0, 0] as [number, number], // forma deseni: ikinci renk ve desen
@@ -45,9 +45,10 @@ function bar(): string {
   const st = M.st!; const rep = !!M.replay; const ment = iopts('match.ment.' + M.ment);
   return String(html`
   <div class="mTop">
-    <div class="sc"><span class="tm"><i style="background:${M.kit[0]}"></i>${st.teams[0].short}</span><b id="mScore">${st.stats[0].goals} : ${st.stats[1].goals}</b><span class="tm b">${st.teams[1].short}<i style="background:${M.kit[1]}"></i></span></div>
+    <div class="xs h"><i style="background:${M.kit[0]}"></i><span>${st.teams[0].short}</span><b id="mSh">${st.stats[0].goals}</b></div>
+    <div class="xs a"><i style="background:${M.kit[1]}"></i><span>${st.teams[1].short}</span><b id="mSa">${st.stats[1].goals}</b></div><b id="mScore" hidden>${st.stats[0].goals} : ${st.stats[1].goals}</b>
     <div class="clk" id="mClock">0:00</div>${raw(wxChip(st))}
-    <div class="right">${rep ? '' : html`<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button><button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html`<button class="ib" id="mExit">✕</button>` : ''}</div>
+    <div class="right">${rep ? '' : html`<div class="ment" id="mMent"><button class="ib" id="mentDn" aria-label="${t('match.ment.less')}">◀</button><span id="mentOut">${ment.label}</span><button class="ib" id="mentUp" aria-label="${t('match.ment.more')}">▶</button></div>`}${M.team ? '' : html`<button class="ib" id="mLayer" aria-pressed="${M.layer}" title="${t('settings.layer')}">▦</button>`}<button class="ib" id="mCam" title="${t('room.camera')}">⌖</button><button class="ib" id="mPause" aria-label="${t('pause.title')}">${M.paused ? '▶' : '❚❚'}</button>${rep ? html`<button class="ib" id="mExit">✕</button>` : ''}</div>
   </div>
   <div class="mStats" id="mStats" ${M.layer ? '' : raw('hidden')}></div>
   <div class="mTicker" id="mTicker"></div>
@@ -83,7 +84,7 @@ function bind() {
   $('mQuit')!.onclick = () => askExit();
   $('mRotExit')!.onclick = () => askExit();
   $('mCam')!.onclick = () => { const ks = Object.keys(CAMS); applyCam(ks[(ks.indexOf(M.camKey) + 1) % ks.length]); };
-  $('mLayer')!.onclick = () => { M.layer = !M.layer; $('mLayer')!.setAttribute('aria-pressed', String(M.layer)); $('mStats')!.hidden = !M.layer; };
+  const ly = $('mLayer'); if (ly) ly.onclick = () => setLayer(!M.layer);
   const dn = $('mentDn'), up = $('mentUp'); if (dn) dn.onclick = () => setMent(M.ment - 1); if (up) up.onclick = () => setMent(M.ment + 1);
   const sp = $('mSpeed'); if (sp) sp.onclick = (e) => { const b = (e.target as HTMLElement).closest('button'); if (!b) return; M.user = +b.dataset.v!; for (const x of sp.children) x.setAttribute('aria-pressed', String(x === b)); };
   root.onkeydown = null;
@@ -93,7 +94,7 @@ function openTac(decide: number | null = null, half = false, tab?: string) {
   if (!M.st || M.replay || M.st.done) return;
   M.decide = decide; ctl.resetInput(); resetPanel(decide, tab ?? (half ? 'menu' : undefined));
   const box = $('mTacBox')!; box.hidden = false; M.tacOpen = true; if (!M.paused) togglePause(true);
-  renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac, exit: () => { askExit(); } });
+  renderPanel(box, { st: M.st, side: M.side, ment: M.ment, decide, half, team: M.team, canMode: true, layer: M.layer, setLayer, setMent, setMode, banner: (text, sub) => banner(text, 'rule', sub), close: closeTac, exit: () => { askExit(); } });
 }
 // oyun modu mac icinde degisir (haktan dusmez): Team play <-> Total simulation
 function setMode(m: 'team' | 'sim') {
@@ -108,6 +109,7 @@ function closeTac() {
   if (M.decide !== null && M.st && !pendingSubs(M.st, M.side).some((q) => q.out === M.decide)) autoSubsFor(M.st, M.side);
   M.decide = null; $('mTacBox')!.hidden = true; M.tacOpen = false; if (M.paused) togglePause(false);
 }
+function setLayer(on: boolean) { M.layer = on; const ly = $('mLayer'); if (ly) ly.setAttribute('aria-pressed', String(on)); const ms = $('mStats'); if (ms) ms.hidden = !on; }
 function setMent(m: number) {
   if (!M.st || M.replay) return; M.ment = Math.max(-2, Math.min(2, m)); setMentality(M.st, M.side, M.ment);
   const o = iopts('match.ment.' + M.ment); const mo = $('mentOut'); if (mo) mo.textContent = o.label; banner(o.label.toUpperCase(), 'info', t('match.mentSub'));
@@ -127,6 +129,7 @@ async function askExit() {
 }
 function applyCam(key: string) {
   M.camKey = key; const c = CAMS[key] || CAMS.full; M.cam.mode = c.mode; M.cam.w = c.w;
+  document.body.classList.toggle('camnear', c.mode === 'smart'); // yakin kamerada sade ust duzen (20 Aralik 2026)
   if (M.st) { M.cam.cx = M.st.ball.x; M.cam.cy = M.st.ball.y; M.cam.vx = 0; M.cam.vy = 0; }
 }
 function fit() {
@@ -173,7 +176,7 @@ export function exit() {
   if (!M.on) return;
   M.on = false; cancelAnimationFrame(M.raf);
   const hooks = M.hooks; M.hooks = null; const fin = M.st; M.st = null; M.replay = null;
-  document.body.classList.remove('match', 'portrait', 'teamplay'); $('match')!.hidden = true; $('mHud')!.innerHTML = '';
+  document.body.classList.remove('match', 'portrait', 'teamplay', 'camnear', 'goalshow'); $('match')!.hidden = true; $('mHud')!.innerHTML = '';
   if (hooks && hooks.onExit) hooks.onExit(fin); // terk edilen macin kalan suresi ayni P ile simule edilir (tekrar tutarliligi): once onExit, sonra P sifirlama
   P.clockRate = 6; P.dt = 0.1; P.playSpeed = 1;
 }
@@ -205,11 +208,11 @@ function frameBody(now: number) {
     }
     alpha = Math.min(1, M.acc);
     if (st.done) { M.endAt = M.endAt || performance.now(); }
-    $('mScore')!.textContent = `${st.stats[0].goals} : ${st.stats[1].goals}`;
+    $('mScore')!.textContent = `${st.stats[0].goals} : ${st.stats[1].goals}`; $('mSh')!.textContent = String(st.stats[0].goals); $('mSa')!.textContent = String(st.stats[1].goals);
     if (M.layer) { const a = st.stats[0], b = st.stats[1], pt = a.possTicks + b.possTicks || 1; $('mStats')!.textContent = `${t('report.poss')} %${Math.round((100 * a.possTicks) / pt)}–%${Math.round((100 * b.possTicks) / pt)} · ${t('report.shots')} ${a.shots}–${b.shots} · xG ${a.xg.toFixed(2)}–${b.xg.toFixed(2)} · ${t('report.corners')} ${a.corners}–${b.corners}`; }
     $('mClock')!.textContent = clockText(st) + (st.half === 2 ? ' · 2' : st.half > 2 ? ' · ET' : '');
   }
-  if (M.endAt && performance.now() - M.endAt > 2200 && M.hooks) { const h = M.hooks; const fin = st; M.hooks = null; M.on = false; document.body.classList.remove('match', 'portrait', 'teamplay'); $('match')!.hidden = true; $('mHud')!.innerHTML = ''; M.st = null; M.replay = null; P.clockRate = 6; P.dt = 0.1; P.playSpeed = 1; h.onEnd(fin); return; }
+  if (M.endAt && performance.now() - M.endAt > 2200 && M.hooks) { const h = M.hooks; const fin = st; M.hooks = null; M.on = false; document.body.classList.remove('match', 'portrait', 'teamplay', 'camnear', 'goalshow'); $('match')!.hidden = true; $('mHud')!.innerHTML = ''; M.st = null; M.replay = null; P.clockRate = 6; P.dt = 0.1; P.playSpeed = 1; h.onEnd(fin); return; }
   draw(st, M.paused || M.reduce ? 1 : alpha, now);
 }
 function banner(text: string, kind: string, sub?: string) { M.banners.push({ text, kind, sub, t0: performance.now() }); if (M.banners.length > 3) M.banners.shift(); }
@@ -220,7 +223,7 @@ function watchEvents(st: MatchState) {
     const pl = e.player ? st.players.find((p) => p.side === e.side && p.num === e.player) : null;
     const who = pl ? `#${pl.num} ${pl.name}` : '';
     if (e.type === 'red' && M.team && e.side === M.side && pl && pl.pos === 'GK') { const n = pl.num; setTimeout(() => { if (M.on && M.st === st) openTac(n); }, 700); }
-    if (e.type === 'goal') { banner(t('ev.goal') + '!', 'goal', `${tm.short} · ${who}`); ticker(`${Math.floor(e.t / 60) + 1}' ${t('ev.goal')} ${tm.short} ${who}`); }
+    if (e.type === 'goal') { document.body.classList.add('goalshow'); clearTimeout(M.goalT); M.goalT = setTimeout(() => document.body.classList.remove('goalshow'), 7000) as unknown as number; banner(t('ev.goal') + '!', 'goal', `${tm.short} · ${who}`); ticker(`${Math.floor(e.t / 60) + 1}' ${t('ev.goal')} ${tm.short} ${who}`); }
     else if (e.type === 'yellow') { banner(t('ev.yellow').toUpperCase(), 'yellow', `${tm.short} · ${who}`); ticker(`${Math.floor(e.t / 60) + 1}' ${t('ev.yellow')} ${tm.short} ${who}`); }
     else if (e.type === 'red') { banner(t('ev.red').toUpperCase(), 'red', `${tm.short} · ${who}`); ticker(`${Math.floor(e.t / 60) + 1}' ${t('ev.red')} ${tm.short} ${who}`); }
     else if (e.type === 'penalty') banner(t('ev.penalty').toUpperCase(), 'info', tm.short);
@@ -237,12 +240,6 @@ function watchEvents(st: MatchState) {
   M.lastDead = st.deadStart;
 }
 // ust seridin alt kenari (tuval pikseli): olcum saniyede bir yenilenir
-const HUD = { t: 0, v: 0 };
-function hudInset(): number {
-  const now = performance.now(); if (now - HUD.t < 1000 && HUD.t) return HUD.v; HUD.t = now;
-  const el = document.querySelector('.mTop') as HTMLElement | null; const r = el ? el.getBoundingClientRect() : null, cr = cv.getBoundingClientRect();
-  HUD.v = r && r.height > 0 && cr.height > 0 ? Math.max(0, Math.min(cv.height * 0.3, (r.bottom - cr.top + 4) * (cv.height / cr.height))) : 0; return HUD.v;
-}
 // ---------- cizim (demo sayfasindan tasindi; saha, oyuncular, efektler, top, pankartlar) ----------
 function draw(st: MatchState, alpha: number, now: number) {
   const Wc = cv.width, Hc = cv.height;
@@ -250,8 +247,7 @@ function draw(st: MatchState, alpha: number, now: number) {
   const PW = 105 + 2 * PADX, PH = 68 + 2 * PADY;
   let s: number, ox: number, oy: number;
   const C = M.cam;
-  // ust serit (skor, sure, dugmeler) sahanin ustune binmesin (20 Aralik 2026): gorus alani seridin altindan baslar
-  const topIn = hudInset();
+  // ust serit yok (20 Aralik 2026 aksam): skor, saat ve dugmeler sahanin iki yanindaki koselerde durur; saha tam yukseklikte
   if (C.mode === 'smart') {
     s = Wc / C.w; const vh = Hc / s;
     const cdt = Math.min(0.05, (now - (C.lt || now)) / 1000); C.lt = now;
@@ -262,9 +258,8 @@ function draw(st: MatchState, alpha: number, now: number) {
     const cv0 = Math.hypot(C.vx, C.vy), vmax = 26; if (cv0 > vmax) { C.vx *= vmax / cv0; C.vy *= vmax / cv0; }
     C.cx += C.vx * cdt; C.cy += C.vy * cdt;
     ox = Math.max(-PADX, Math.min(105 + PADX - C.w, C.cx - C.w / 2));
-    const ti = topIn / s, vis = vh - ti; // gorunen yukseklik (metre): seridin alti
-    oy = vis >= PH ? -PADY - (vis - PH) / 2 - ti : Math.max(-PADY - ti, Math.min(68 + PADY - vh, C.cy - ti - vis / 2));
-  } else { s = Math.min(Wc / PW, (Hc - topIn) / PH); ox = -PADX - (Wc / s - PW) / 2; oy = -PADY - ((Hc - topIn) / s - PH) / 2 - topIn / s; }
+    oy = vh >= PH ? -PADY - (vh - PH) / 2 : Math.max(-PADY, Math.min(68 + PADY - vh, C.cy - vh / 2));
+  } else { s = Math.min(Wc / PW, Hc / PH); ox = -PADX - (Wc / s - PW) / 2; oy = -PADY - (Hc / s - PH) / 2; }
   const X = (x: number) => (x - ox) * s, Y = (y: number) => (y - oy) * s;
   const g1 = css('--grass'), g2 = css('--grass2');
   ctx.fillStyle = g2; ctx.fillRect(0, 0, Wc, Hc); ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, 0, Wc, Hc);

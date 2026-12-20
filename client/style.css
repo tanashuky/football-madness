@@ -560,3 +560,30 @@ body.narrow .pr-kv div { flex-wrap: wrap; gap: 0 8px; }
 body.narrow .px-fac .px-fc h3 { font-size: 1.02em; } body.narrow .px-fac .px-fc .px-ln { font-size: .84em; } body.narrow .px-row .fx .needs { font-size: .84em; }
 body.narrow .px-row .fx .needs.rqs { display: none; }
 .meter.parts small { white-space: normal; }
+
+/* ---------- mac: ust serit yerine kose bloklari (20 Aralik 2026 aksam) ---------- */
+/* tam saha kamerasi: solda ev sahibi skoru + saat (+ hava), sagda deplasman skoru + duraklat + Yaklasim + kamera. Saha tam yukseklikte. */
+.mTop { display: contents; }
+.mTop .xs { position: absolute; top: calc(8px + var(--sit)); display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 92px; box-sizing: border-box; height: 38px; padding: 0 9px; background: rgba(8, 13, 10, .8); border: 1px solid rgba(232, 238, 232, .12); border-radius: 12px; font-family: var(--font-display); font-weight: 700; font-size: 1.1em; }
+.mTop .xs i { width: 10px; height: 10px; border-radius: 50%; flex: none; } .mTop .xs b { color: var(--flood); font-size: 1.45em; line-height: 1; } .mTop .xs span { overflow: hidden; white-space: nowrap; }
+.mTop .xs.h { left: calc(8px + var(--sil)); } .mTop .xs.a { right: calc(8px + var(--sir)); flex-direction: row-reverse; }
+.mTop .clk { position: absolute; top: calc(52px + var(--sit)); left: calc(8px + var(--sil)); width: 92px; box-sizing: border-box; text-align: center; padding: 3px 6px; white-space: nowrap; }
+.mTop .wxc { position: absolute; top: calc(90px + var(--sit)); left: calc(8px + var(--sil)); }
+.mTop .right { position: absolute; top: calc(52px + var(--sit)); right: calc(8px + var(--sir)); margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 92px; }
+.mTop .right #mPause { grid-column: 1 / 3; grid-row: 1; width: 100%; height: 38px; font-size: 1.1em; }
+.mTop .right .ment { grid-column: 1 / 3; grid-row: 2; justify-content: space-between; } .mTop .right .ment span { min-width: 0; flex: 1; font-size: .86em; } .mTop .right .ment .ib { width: 24px; }
+.mTop .right #mCam, .mTop .right #mLayer, .mTop .right #mExit { width: 100%; } body.teamplay .mTop .right #mCam { grid-column: 1 / 3; } body.camnear .mTop .right #mCam { grid-column: auto; }
+.mStats { top: calc(8px + var(--sit)); } .mTicker { top: calc(34px + var(--sit)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+/* yakin kamera: yalniz saydam saat, saydam duraklat ve kucuk kamera tusu; skor golden sonra birkac saniye gorunur */
+body.camnear .mTop .xs, body.camnear .mTop .ment, body.camnear .mTop .wxc { display: none; }
+body.camnear .mTop .clk { top: calc(8px + var(--sit)); width: auto; padding: 3px 12px; background: rgba(8, 13, 10, .35); border-color: rgba(232, 238, 232, .1); }
+body.camnear .mTop .right { top: calc(8px + var(--sit)); display: flex; width: auto; gap: 6px; align-items: center; }
+body.camnear .mTop .right #mPause { order: 3; width: 46px; height: 38px; background: rgba(8, 13, 10, .35); }
+body.camnear .mTop .right #mCam, body.camnear .mTop .right #mLayer, body.camnear .mTop .right #mExit { order: 1; width: 30px; height: 30px; font-size: .85em; background: rgba(8, 13, 10, .3); }
+body.camnear.goalshow .mTop .xs { display: flex; top: calc(8px + var(--sit)); background: rgba(8, 13, 10, .45); height: 32px; }
+body.camnear.goalshow .mTop .xs.h { left: calc(96px + var(--sil)); } body.camnear.goalshow .mTop .xs.a { right: auto; left: calc(194px + var(--sil)); }
+.pfootm #tLayer { margin-left: auto; white-space: nowrap; }
+/* dar ekranda yan bant yok: bloklar sahanin kosesine biner, bu yuzden daha dar ve yari saydam */
+body.narrow .mTop .xs, body.narrow .mTop .clk, body.narrow .mTop .right { width: 80px; } body.narrow .mTop .xs { padding: 0 7px; gap: 4px; }
+body.narrow:not(.camnear) .mTop .xs, body.narrow:not(.camnear) .mTop .clk, body.narrow:not(.camnear) .mTop .ib, body.narrow:not(.camnear) .mTop .ment { background: rgba(8, 13, 10, .5); }
+body.narrow.camnear .mTop .clk, body.narrow.camnear .mTop .right { width: auto; }

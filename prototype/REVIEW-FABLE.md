@@ -813,3 +813,14 @@ Kullanıcının 10:35 geri bildirimi ve 10:46 onayı üzerine tek sürüm. Kural
 - **Uzun kariyer (8 sezon, 6 takım, 10 dk; `/tmp/sim3`):** tam yatırım + Dengeli program (tohum 7 ve 11): borç yok; ekipler 2. sezonda 1, 4. sezonda 3, 7. sezonda 4. seviye; taktik / fizik 55 → 85, uyum 68 → 87–90; sezonda 0–1 sakatlık. Yatırımsız: taktik / fizik sekiz sezon 55'te kalır, uyum 66–72. Zor seviyede aynı yatırımla sıra 1, 1, 2, 2, 3, 2, 3, 6.
 - **Bilinen:** Orta seviyede kullanıcı kadrosu botlardan ~5 GG iyi başladığı için yatırımsız kulüp de sekiz sezon şampiyon oluyor (eski açık konu; bu sürümde dokunulmadı). Dengeli program nötr olduğu için simülasyonda antrenman payı 0; pay yalnız kural denemesinde sınandı. Güç çubuğunun eldeki hissi ve iPhone 11'de üst şerit gerçek cihazda denenmedi.
 - **Denemeler:** `takvim-kurallar.mjs` 140 kontrol; `takvim.cjs` 852, 667, 740, 932, 1180 ve İngilizce 852, 667; `confirm`, `karisik`, `penalti` (yeni), `season`, `flows`, `states`, `clock`, `weather`, `en15`, `kb`, `mmtac`, `exit`, `mmtie`, `teamplay`, `wxplay`, `matchstates`; motor `tie`, `wxphys`, `pitch`, `metrik`, `alisma`; çeviri 1242 / 1242.
+
+## Maçta köşe blokları (20 Aralık, akşam; kullanıcı kararı 22:54)
+
+Öğlenki düzeltme (görüntüyü üst şeridin altına indirmek) sahayı ~%12 küçülttü; kullanıcı beğenmedi. Üç çizim denemesinden sonra karar:
+
+- **Tam saha kamerası:** üst şerit yok. Sol üstte ev sahibi skoru + saat (+ hava), sağ üstte deplasman skoru + duraklat + Yaklaşım + kamera. Saha yeniden tam yükseklikte (`sim.hudInset` kaldırıldı).
+- **Yakın kameralar (`length`, `near`):** yalnız saydam saat, saydam duraklat ve küçük kamera tuşu (`body.camnear`). Skor golden sonra 7 sn saatin yanında (`body.goalshow`); Yaklaşım duraklatma menüsünden.
+- **Katman tuşu:** Team play'de şeritten kalktı; duraklatma menüsünün altında "Canlı istatistik: Açık / Kapalı". İzleme ve tekrar modunda şeritte durur.
+- **Kendi kararlarım:** dar / çentikli telefonlarda (yan bant 92 px'ten dar) bloklar sahanın köşesine biner; orada 80 px ve yarı saydam. iPhone 11'de (896×414) tam sığar. Olay yazısı ve istatistik şeridi üst ortaya alındı.
+- **Denemeler:** `kose.cjs` (896, 852, 667, 1180), `matchstates` (667, 852, 800), `penalti`, `teamplay`, `wxplay`, `weather`, `mmtie`, `exit`, `kb`, `mmtac`. Gerçek telefonda denenmedi.
+

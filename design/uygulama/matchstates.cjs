@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let fails = 0; const chk = (n, c, x = '') => { if (!c) fails++; console.log(c ? '  ✓' : '  ✗', n, x); };
   // üst şerit: Taktik ve çıkış düğmesi yok; duraklat düğmesinin solunda Yaklaşım kısayolu
   chk('üst şeritte Taktik ve ✕ yok, Yaklaşım kısayolu var', await pg.evaluate(() => !document.getElementById('mTac') && !document.getElementById('mExit') && !!document.getElementById('mMent') && document.getElementById('mMent').getBoundingClientRect().right <= document.getElementById('mPause').getBoundingClientRect().left + 1));
-  const m0 = await pg.evaluate(() => document.getElementById('mentOut').textContent); await pg.click('#mentUp'); await sleep(200); const m1 = await pg.evaluate(() => document.getElementById('mentOut').textContent);
+  await pg.evaluate(() => { let n = 0; while (document.body.classList.contains('camnear') && n++ < 3) document.getElementById('mCam').click(); }); await sleep(200); /* Yaklaşım kısayolu yalnız tam saha kamerasında görünür */ const m0 = await pg.evaluate(() => document.getElementById('mentOut').textContent); await pg.click('#mentUp'); await sleep(200); const m1 = await pg.evaluate(() => document.getElementById('mentOut').textContent);
   chk('Yaklaşım kısayolu çalışıyor', m0 === 'Dengeli' && m1 === 'Hücumcu' && await pg.evaluate(() => window.FM.sim ? true : true), `${m0} → ${m1}`); await pg.click('#mentDn'); await sleep(1300);
   // duraklat = maç menüsü
   await pg.click('#mPause'); await sleep(300); await snap('pause');

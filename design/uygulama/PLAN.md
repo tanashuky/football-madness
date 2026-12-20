@@ -70,6 +70,9 @@ Kullanıcının 10:46 onayı üzerine. Ayrıntı `prototype/REVIEW-FABLE.md` son
 - Maç: `controls.ts` (güç eğrisi, güç çubuğu, penaltı düğmeleri), `sim.ts` (`hudInset`), motor (sakatlık riski ve sınırı, `keeperGuess`).
 - Denemeler: `penalti.cjs` (zorla penaltı; üç düğme, atış ve kaleci), `prototype/tests/metrik.ts` (metriklerin sonuca etkisi), `prototype/tests/alisma.ts` (uyum eğrisi).
 
+## 20 Aralık akşam: maçta köşe blokları (bitti)
+Üst şerit kalktı; skor, saat ve düğmeler köşelerde, saha tam yükseklikte. Yakın kamerada sade düzen (`body.camnear`). Stil: `style.css` sonundaki "kose bloklari" bölümü; işaretleme `match/sim.ts` `bar()`. Deneme: `kose.cjs`. Çizim denemeleri: `oneri3.cjs`.
+
 ## Ekran boyutları ve güvenli alan
 - Sanal tuval: yükseklik 360–460 px arası ölçeksiz; altında küçülür; tablet ve masaüstünde 844×390 tasarım boyutu ekrana sığdırılır.
 - Güvenli alan (çentik, köşe yuvarlağı, alt çizgi) `--sil/--sir/--sib` değişkenlerinden okunur; içerik ve ana düğme bu alanın içinde kalır, sol şeridin zemini kenara kadar uzar.
