@@ -790,3 +790,14 @@ Kullanıcının 20 Aralık 02:01 kararı: (1) kariyerde inşaat da takvime geçs
 - İngilizcede özellik adları (Oyun Kurucu, Çalımcı…) Türkçe kalıyor (eskiden beri).
 
 **Yayın (20 Aralık):** `main` ca682b9. Web 03:45 TSİ'de yayında (Pages). iPhone paketi 1.0 (17) olarak yüklendi (03:59 TSİ; simülatörde açılış, yön ve Çıkış denemesi geçti, iOS 27.1 SDK). 16. çalışma ekol kartı düzeltmesi yüzünden iptal edildi, yüklenmedi; test edenlerdeki son paket 1.0 (14) idi. Tasarım tuvalinde öneri satırları oyunun kendi ekran görüntüleriyle değiştirildi (`design/uygulama/canli.cjs`); doküman (Metrik, Ekranlar, Görsel Stil ve Ses, Sistem Akışları) güncellendi.
+
+## Gelişim matematiği, ekip-tesis bağı ve Kulüp binası: öneri (20 Aralık, onay bekliyor)
+
+Kullanıcının 20 Aralık 09:59 notları üzerine hazırlandı. Oyun koduna dokunulmadı; ayrıntı ve tablolar dokümanda (Metrik sekmesi, aynı başlık).
+
+- **Kararlar:** inşaat sırası tek kalır. Güçlendirmenin birimi Kariyer'de ve Online'da ayrı olacak.
+- **Kullanıcının çerçevesi:** programla uğraşmayan oyuncuda uyum / taktik / fizik değişmez; ekip sabit katkı verir ve tesis ister; ekipsiz değer orta bantta kalır; yeni transfer uyumu düşürür, iskelet 4-5 sezonda oturur; yatırım zorunlu değil ama etkili olmalı.
+- **Bugünkü tutarsızlıklar:** kullanıcının değerleri antrenmanla tavana büyüyor (tam yatırımda Dengeli programla taktik 98); botlar zorluğa göre sabit başlıyor, ekip seviyesi başına 2 puan alıyor; kadro değişimi uyumu etkilemiyor.
+- **Ölçüm (`prototype/tests/metrik.ts`):** eşit kadrolarda (GG 62, 10 dakika) değer farkının sonuca etkisi. Etkin güçteki her %1 fark maç başına yaklaşık 0,04 puan. Önerinin tam yatırımlı kulübü (87 / 90 / 90) yatırımsıza (59 / 55 / 55) karşı %49 galibiyet, %29 beraberlik, %22 mağlubiyet (320 maç). Tek değerde fizik en çok, uyum en az etki ediyor (çarpandaki payların tersi). 160 maçlık satırlarda hata payı ±0,1 puan; 55 / 55 / 55 satırı bu pay içinde ters çıktı.
+- **Öneri:** değer = taban (55; uyumda kadro uyumu 40-75) + antrenman payı (±10, varsayılan programda 0) + ekip (seviye başına +5; uyumda psikolojik destek +2) + bina (+5'er). Alışma = 40 + 12 (1 − e^(−hafta/4)) + 23 (1 − e^(−sezon/2)); kadro uyumu ilk 11'in ortalaması (`prototype/tests/alisma.ts`). Ekibin n. seviyesi kendi tesisinin n., yan tesisinin n − 1. seviyesini ister; 4. ve 5. seviye Stadyum 3 ve 5. Dördüncü ana tesis Kulüp binası (5 seviye, 3 dal × 3 bina); Antrenman tesisi 5 seviye. Kariyer'de 1 güçlendirme = 1 hafta.
+- **Açık:** rakam ölçeği, alışma eğrisi, ilk ekip için tesis şartı, Kulüp binasının içeriği, orta zorlukta kadro kalitesi farkı, mevcut kayıtların taşınması. Ekran çizimi yapılmadı.
