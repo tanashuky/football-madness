@@ -1,9 +1,10 @@
 // Kariyer: botlara karsi lig; cihazda oynanir, ilerleme aninda yazilir. Ekonomi dokumandaki Online formullerinin carpanlı halidir
-// (gelir x1,25, maliyet x0,8, sure x0,6). Odul defteri rewards.ts'de.
+// (gelir x1,25, maliyet x0,8). Zaman tek takvimdir (20 Aralik 2026): hafta "Maca git" ile ilerler, ay 4 haftadir; sezon 4 hafta hazirlik +
+// lig haftalari + 2 hafta devre arasidir (12 / 16 / 20 hafta). Hafta isleme manage.ts'de (weekStart / weekEnd). Odul defteri rewards.ts'de.
 import { P, simulate } from '../engine.js';
-import { newRoster, newTeamSetup } from './club.js';
+import { ensureLineup, newRoster, newTeamSetup } from './club.js';
 import { TEMPLATES } from './templates.js';
-import { STADIUM_CAP, afterWeek, fixLineup, gate, paySponsor, seasonPrize, seasonTurn } from './manage.js';
+import { STADIUM_CAP, ensureWages, fixLineup, gate, has, newPlan, payday, paySponsor, seasonPrize, seasonTurn, weekEnd, weekStart } from './manage.js';
 import { openWindow } from './transfer.js';
 import { seasonEndContracts } from './contracts.js';
 import { botLeagueTeamIn, botsSeasonTurn, botsWeekly } from './bots.js';
@@ -42,12 +43,15 @@ export function newCareer(club, o, seed) {
     const team = seed?.team ? { ...newTeamSetup(), ...seed.team } : newTeamSetup();
     const c = {
         startedAt: gameNow(), diff: o.diff, minutes: o.minutes, roster, team, league: newLeague(club, team, o.size, o.diff),
-        fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 }, parking: { level: 0 }, cafe: { level: 0 }, shop: { level: 0 } }, tm: 52,
+        fm: Math.round(2000 * CAREER_K.income), ledger: [], facilities: { stadium: { level: 1 }, academy: { level: 0 }, training: { level: 0 } }, tm: 52,
         stats: { played: 0, won: 0, drawn: 0, lost: 0, seasons: 1 }, trophies: [], history: [],
-        metrics: { U: 55, T: 55, F: 55, M: 70 }, train: { day: '', count: 0, job: null, last: null }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: gameNow(),
+        metrics: { U: 55, T: 55, F: 55, M: 70 }, scout: { job: null, found: null }, pool: [], nextId: 1, lastTick: gameNow(),
         staff: { tactic: 0, physical: 0, psych: 0, physio: 0, fans: 0, manager: 0 }, scoutFree: 0, news: [], cup: null,
         tw: { open: false, kind: 'pre', week: 1, weeks: 4, closing: false, offers: [], listings: [], midDone: false }, youth: [], ticket: 1, gates: [],
+        v: 2, cal: { w: 0, abs: 0 }, weekDone: false, plan: newPlan(), planInd: [], planKeep: true, report: null, build: null, nodes: {}, school: null, staffAt: {}, acc: { pw: 0, st: 0, co: 0, ua: 0, ut: 0 }, debt: 0, owed: false,
     };
+    ensureLineup(c.roster, c.team);
+    ensureWages(c); // ilk 11 ve maaslar ilk haftadan itibaren hazir (hafta isleme, ay sonu odemesi)
     openWindow(c, 'pre');
     paySponsor(c); // kariyer sezon basi transfer donemiyle baslar
     return c;
@@ -151,6 +155,8 @@ export function addLedger(c, text, fm) { c.fm = Math.round(c.fm + fm); c.ledger.
 // kendi macimin sonucu: tablo, istatistik, gelir, taraftar morali; donus: { fm, rank }
 export function applyMyResult(c, oppIdx, home, goals) {
     const l = c.league;
+    if (!c.weekDone)
+        weekStart(c); // hafta raporu gorulmeden maca gelindiyse (hukmen sonuc gibi) haftanin gunleri yine islenir
     const a = home ? 0 : oppIdx, b = home ? oppIdx : 0;
     record(l, a, b, goals[0], goals[1]);
     simOthers(c, true);
@@ -173,18 +179,19 @@ export function applyMyResult(c, oppIdx, home, goals) {
     fm = Math.round(fm);
     addLedger(c, `${l.season}.${l.week + 1} ${home ? 'H' : 'A'} ${gf}-${ga}`, fm);
     if (cafeFm)
-        addLedger(c, 'cafe', cafeFm); // kafe geliri ayri satir (stadyum eklentisi)
-    // taraftar morali: ic saha G +3 / B -1 / M -4, deplasman +2 / 0 / -2; moral: G +2 / M -2
-    c.tm = Math.max(0, Math.min(100, c.tm + (home ? (result === 'win' ? 3 : result === 'draw' ? -1 : c.staff.fans >= 3 ? -3 : -4) : result === 'win' ? 2 : result === 'draw' ? 0 : -2)));
+        addLedger(c, 'cafe', cafeFm); // bufe geliri ayri satir (Ticari dal)
+    // taraftar morali: ic saha G +3 / B -1 / M -4, deplasman +2 / 0 / -2 (Koreografi: ic saha galibiyeti +1 fazla; Kapali tribun: ic saha maglubiyeti 1 az); moral: G +2 / M -2
+    c.tm = Math.max(0, Math.min(100, c.tm + (home ? (result === 'win' ? 3 + (has(c, 'koreo') ? 1 : 0) : result === 'draw' ? -1 : has(c, 'kapali') ? -3 : -4) : result === 'win' ? 2 : result === 'draw' ? 0 : -2)));
     c.metrics.M = Math.max(30, Math.min(95, c.metrics.M + (result === 'win' ? 2 : result === 'loss' ? -2 : 0)));
-    afterWeek(c, c.team.lineup || []);
+    weekEnd(c, c.team.lineup || [], true);
     botsWeekly(c);
     l.week++;
     if (!c.tw.midDone && l.week === Math.floor(l.fixtures.length / 2))
         openWindow(c, 'mid'); // devre arasi transfer donemi
     return { fm, rank: rank(l), result };
 }
-export function skipWeek(c) { simOthers(c, false); afterWeek(c, [], false); botsWeekly(c); c.league.week++; if (!c.tw.midDone && c.league.week === Math.floor(c.league.fixtures.length / 2))
+export function skipWeek(c) { if (!c.weekDone)
+    weekStart(c); simOthers(c, false); weekEnd(c, [], false); botsWeekly(c); c.league.week++; if (!c.tw.midDone && c.league.week === Math.floor(c.league.fixtures.length / 2))
     openWindow(c, 'mid'); }
 // sezon sonu: kupa ve tarihce; ayni lig yeni sezon (fikstur ayni siraya, tablo sifir)
 export function closeSeason(c) {
@@ -197,6 +204,13 @@ export function closeSeason(c) {
     if (r === 1)
         c.trophies.push({ season: l.season, kind: 'league', name: 'Kariyer Ligi' });
     const left = seasonEndContracts(c); // biten sozlesmeler, donen kiraliklar (sezon numarasi degismeden once)
+    // takvim: sezon 4'un kati hafta surer; eski kayitta eksik kalan ay varsa birikeni odenir ve ay sinirina hizalanir
+    if (c.cal.w % 4 !== 0) {
+        payday(c);
+        c.cal.abs = Math.ceil(c.cal.abs / 4) * 4;
+    }
+    c.cal.w = 0;
+    c.weekDone = false;
     l.season++;
     l.week = 0;
     l.results = [];

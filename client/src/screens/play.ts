@@ -8,7 +8,7 @@ import * as sim from '../match/sim.js';
 import { buildReport, type Report } from '../model/report.js';
 import { applyMyResult, weekWeather } from '../model/career.js';
 import { applyCupResult } from '../model/cup.js';
-import { afterWeek, applyCards, fixLineup, injure } from '../model/manage.js';
+import { afterCup, applyCards, fixLineup, injure, matchInputs } from '../model/manage.js';
 import { track } from '../model/missions.js';
 import { grantCareer } from '../model/rewards.js';
 import { kitOf } from '../core/crest.js';
@@ -25,6 +25,8 @@ export function startMatchFlow(c: RoomCtx, me: TeamIn, opp: TeamIn, home: boolea
   const teams: [TeamIn, TeamIn] = home ? [me, opp] : [opp, me];
   const side: 0 | 1 = home ? 0 : 1;
   if (home) me.home = true; else opp.home = true;
+  // kariyer: tesis agaclarinin maca etkisi (ic sahada taraftar morali, Tribun dali ve zemin; Veri merkezi mac ici uyum suresini kisaltir)
+  if (c.kind === 'career' && store.db.career) Object.assign(me, matchInputs(store.db.career, home));
   const seed = (c.seed ?? (Date.now() % 1000000)) | 0;
   const minutes = c.minutes || s.minutes;
   // esitlik: kupada uzatma + penaltilar; Mac Modu'nda maca giriste secilir (beraberlik / altin gol / penaltilar)
@@ -65,7 +67,7 @@ function afterMatch(c: RoomCtx, rep: Report) {
       const r = applyCupResult(k, rep.goals, c.home !== false, rep.shootout);
       rep.cup = { round: k.cup.log[k.cup.log.length - 1].round, win: r.win, title: r.title, kind: k.cup.kind }; rep.fm = r.fm; rep.result = r.win ? 'win' : 'loss';
       if (r.win) rep.pp = grantCareer(db.rewards, r.title ? 'cupTitle' : 'cup');
-      afterWeek(k, k.team.lineup || [], true, false);
+      afterCup(k, k.team.lineup || []); // kupa maci hafta ici oynanir: yalniz mac yorgunlugu (hafta lig maciyla kapanir)
     } else {
       const r = applyMyResult(k, c.oppIdx!, c.home !== false, rep.goals);
       rep.rank = r.rank; rep.fm = r.fm;

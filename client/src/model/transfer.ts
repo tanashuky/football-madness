@@ -4,10 +4,10 @@
 // kapanis gununde yeni islem yok, yalniz bekleyen cevaplar sonuclanir. Havuz dinamik: botlar her hafta alir/satar, alinmayan gider, fiyat duser.
 import type { Career, Offer, PoolItem, RosterPlayer } from './types.js';
 import { addLedger } from './career.js';
-import { FREE_WAGE, ROSTER_MAX, fixLineup, freeNumber, genYouths, marketValue, mkPlayer, sell, signFee } from './manage.js';
+import { FREE_WAGE, ROSTER_MAX, eff, fixLineup, freeNumber, genYouths, idleWeek, marketValue, mkPlayer, sell, signFee } from './manage.js';
 import { loanBids, loanIn, loanOut, loanVerdict, sign, wantsClause } from './contracts.js';
 import type { LoanTerms } from './types.js';
-import { bidOnListings, botWeek, botsIncome, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
+import { bidOnListings, botWeek, botsIncome, botsUpkeep, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
 
 export const FREE_SIZE = 14, WEEKS = { pre: 4, mid: 2 };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -95,25 +95,27 @@ function resolve(c: Career) {
     if (o.amount >= min) {
       if (o.clauseK === 0 && wantsClause(c, m.p)) { o.state = 'counter'; o.counter = o.amount; o.clauseK = 2; o.why = 'wantclause'; } // kulup kabul etti, futbolcu madde talep ediyor
       else if (c.fm >= o.amount && c.roster.length < ROSTER_MAX && take(c, m, o.amount, o.years, o.clauseK)) o.state = 'accepted'; else o.state = 'failed'; }
-    else if (o.amount >= min * 0.6) { o.state = 'counter'; o.counter = round10(Math.max(min, ((min + ask) / 2) * (1 - 0.02 * (c.staff.manager || 0)))); } // menajer karsi teklifi asagi ceker // alt limitin altinda: kulup arada bir fiyat ister
+    else if (o.amount >= min * 0.6) { o.state = 'counter'; o.counter = round10(Math.max(min, ((min + ask) / 2) * (1 - 0.02 * eff(c, 'manager')))); } // menajer karsi teklifi asagi ceker // alt limitin altinda: kulup arada bir fiyat ister
     else { o.state = 'rejected'; o.why = 'low'; }
   }
   // gecen haftanin bot teklifleri: listedeki futbolcuda istenen fiyat karsilandiysa satis tamamlanir, digerleri duser
   for (const l of [...tw.listings]) { if (!c.roster.some((x) => x.id === l.id)) { unlist(c, l.id); continue; } if (l.loan) { l.offer = null; continue; } if (l.offer && l.ask > 0 && l.offer.amount >= l.ask) { acceptBid(c, l.id); continue; } if (l.ask > 0) l.offer = null; else unlist(c, l.id); }
 }
+// donem haftasi da takvim haftasidir (20 Aralik): antrenman programi islenir, insaat ve scout ilerler, hafta macsiz kapanir; botlar haftalik giderini oder
+function windowWeek(c: Career) { idleWeek(c); botsUpkeep(c); }
 const awaiting = (c: Career) => c.tw.offers.some((o) => o.state === 'counter') || c.tw.listings.some((l) => !!l.offer);
 // "Sonraki hafta": cevaplar gelir, botlar hareket eder; son haftadan sonra kapanis gunu; kapanis gununden sonra donem biter
 export function nextWeek(c: Career): 'week' | 'closing' | 'closed' {
   const tw = c.tw; if (!tw.open) return 'closed';
   if (tw.closing) { closeWindow(c); return 'closed'; }
-  resolve(c);
+  resolve(c); windowWeek(c);
   if (tw.week >= tw.weeks) { bidOnListings(c); loanBids(c); tw.closing = true; if (!awaiting(c)) { closeWindow(c); return 'closed'; } return 'closing'; }
   botWeek(c, tw.weeks - tw.week >= 2); bidOnListings(c); loanBids(c); tw.week++; return 'week';
 }
 // "Donemi kapat": kalan haftalar atlanir; bekleyen cevap varsa kapanis gunu, yoksa dogrudan biter
 export function skipWindow(c: Career): 'closing' | 'closed' {
   const tw = c.tw; if (!tw.open) return 'closed'; if (tw.closing) { closeWindow(c); return 'closed'; }
-  resolve(c); for (let w = tw.week; w < tw.weeks; w++) botWeek(c, tw.weeks - w >= 2); tw.week = tw.weeks; tw.closing = true; if (!awaiting(c)) { closeWindow(c); return 'closed'; } return 'closing';
+  resolve(c); for (let w = tw.week; w <= tw.weeks; w++) windowWeek(c); for (let w = tw.week; w < tw.weeks; w++) botWeek(c, tw.weeks - w >= 2); tw.week = tw.weeks; tw.closing = true; if (!awaiting(c)) { closeWindow(c); return 'closed'; } return 'closing';
 }
 function closeWindow(c: Career) {
   const tw = c.tw; tw.open = false; tw.closing = false; tw.offers = []; tw.listings = [];

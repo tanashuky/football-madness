@@ -2,7 +2,7 @@
 // Tarayicinin hazir kutucugu / renk secicisi kullanilmaz: az secenekli secimler yan yana dugme (segc), ac-kapa secimler temali kutucuk (chk).
 import { fmtLeft, gameNow } from '../model/clock.js';
 import { $, Raw, esc, html, raw } from './html.js';
-import { t } from './i18n.js';
+import { money, t } from './i18n.js';
 
 export function toast(msg: string, kind: '' | 'ok' | 'err' = '') {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
@@ -10,8 +10,34 @@ export function toast(msg: string, kind: '' | 'ok' | 'err' = '') {
 }
 // canli geri sayim: metni main.ts'teki saniyelik sayac gunceller (oyun saatine gore, saniyesine kadar)
 export const cd = (until: number) => html`<span class="cd" data-until="${until}">${fmtLeft(until - gameNow(), true)}</span>`;
-// bitmis isler (insaat, antrenman, scout) icin bildirim
-export function announceDone(done: string[]) { for (const d of done) toast(t('done.' + d.split(':')[0]) + (d.startsWith('fac:') ? ': ' + t('fac.' + d.slice(4)) : ''), 'ok'); }
+// bir kez gosterilen bildirimler: biten insaat / scout, ay sonu odemesi, borc, ayrilan ekip (model: Career.notes)
+export function announceDone(done: string[]) {
+  for (const d of done) { const i = d.indexOf(':'); const a = i < 0 ? d : d.slice(0, i), b = i < 0 ? '' : d.slice(i + 1);
+    if (a === 'fac') toast(`${t('done.fac')}: ${t('fac.' + b)}`, 'ok');
+    else if (a === 'node') toast(`${t('done.fac')}: ${t('node.' + b)}`, 'ok');
+    else if (a === 'school') toast(`${t('done.fac')}: ${t('school.' + b)}`, 'ok');
+    else if (a === 'pay') toast(t('note.pay', { fm: money(+b) }));
+    else if (a === 'owed') toast(t('note.owed'), 'err');
+    else if (a === 'debt') toast(t('note.debt', { n: b }), 'err');
+    else if (a === 'debtfree') toast(t('note.debtfree'), 'ok');
+    else if (a === 'staffleft') toast(t('note.staffleft', { name: t('staff.' + b) }), 'err');
+    else if (a === 'inj') toast(t('note.inj', { name: b }), 'err');
+    else toast(t('done.' + a), 'ok'); }
+}
+// serbest govdeli pencere (dilim secimi gibi): govdeyi bind baglar ve gerektiginde yeniden cizer; Onay -> true
+export function formBox(title: string, body: Raw | string, bind: (root: HTMLElement) => void, okLabel = t('btn.apply')): Promise<boolean> {
+  return new Promise((res) => {
+    const m = $('modal')!;
+    m.innerHTML = String(html`<div class="box pay form" role="dialog" aria-modal="true"><h3>${title}</h3><div class="fbody">${body instanceof Raw ? body : raw(body)}</div><div class="row end"><button class="btn ghost" id="mNo">${t('btn.cancel')}</button><button class="btn prim" id="mOk">${okLabel}</button></div></div>`);
+    m.hidden = false;
+    const done = (v: boolean) => { m.hidden = true; m.innerHTML = ''; document.removeEventListener('keydown', key); res(v); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') done(false); };
+    document.addEventListener('keydown', key);
+    $('mNo')!.onclick = () => done(false); $('mOk')!.onclick = () => done(true);
+    m.onclick = (e) => { if (e.target === m) done(false); };
+    bind(m.querySelector<HTMLElement>('.fbody')!);
+  });
+}
 // odeme / geri alinamaz islem onayi (karar 19 Aralik 2026): para cikan, surekli gider baslatan ya da geri alinamayan her islem once sorulur.
 // rows: [etiket, deger] satirlari (ne odenecek, haftalik gider, sure); note: geri alinamazlik ya da kural uyarisi.
 export function confirmPay(title: string, rows: [string, string][], note = '', okLabel = t('btn.confirm'), danger = false): Promise<boolean> {

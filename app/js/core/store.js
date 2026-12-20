@@ -80,10 +80,21 @@ function normalizeCareer(c) {
     {
         const f0 = c.facilities || {};
         const lv0 = (k) => ({ level: 0, ...(f0[k] || {}) }); // yeni tesisler (antrenman tesisi, stadyum eklentileri) eski kayitlarda 0'dan baslar
-        c.facilities = { stadium: { level: 1, ...(f0.stadium || {}) }, academy: lv0('academy'), training: lv0('training'), parking: lv0('parking'), cafe: lv0('cafe'), shop: lv0('shop') };
-    }
+        c.facilities = { ...f0, stadium: { level: 1, ...(f0.stadium || {}) }, academy: lv0('academy'), training: lv0('training') };
+    } // parking / cafe / shop yalniz eski kayitta durur (dugume tasinir)
     c.metrics = { U: 55, T: 55, F: 55, M: 70, ...(c.metrics || {}) };
-    c.train = { day: '', count: 0, job: null, last: null, ...(c.train || {}) };
+    // tek takvim (kural surumu 2): eksik alanlar guvenli varsayilanla dolar; eski kayit ilk tick()'te tasinir (manage.migrate)
+    c.cal = c.cal && Number.isFinite(c.cal.w) && Number.isFinite(c.cal.abs) ? c.cal : { w: 0, abs: 0 };
+    c.plan = Array.isArray(c.plan) ? c.plan : [];
+    c.planInd = Array.isArray(c.planInd) ? c.planInd : [];
+    c.planKeep = c.planKeep !== false;
+    c.report = c.report || null;
+    c.build = c.build || null;
+    c.nodes = c.nodes || {};
+    c.school = c.school || null;
+    c.staffAt = c.staffAt || {};
+    c.acc = { pw: 0, st: 0, co: 0, ua: 0, ut: 0, ...(c.acc || {}) };
+    c.debt = c.debt || 0;
     c.scout = { job: null, found: null, ...(c.scout || {}) };
     c.pool = (Array.isArray(c.pool) ? c.pool : []).map((it) => ({ left: 0, fresh: false, club: '', ...it })).filter((it) => !it.club); // havuzda yalniz serbestler kalir; digerleri bot kadrolarinda
     c.tw = { open: false, kind: 'pre', week: 1, weeks: 4, closing: false, offers: [], listings: [], midDone: true, ...(c.tw || {}) };

@@ -19,7 +19,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await go('career', { tab: 'renew' }); await pg.click('#aSubs [data-sub="pool"]'); await snap('pool'); await pg.click('#tFilter'); await snap('filter'); await pg.click('#sheet .dim', { position: { x: 10, y: 10 } });
   for (const v of ['offers', 'sell', 'scout', 'youth']) { await pg.click(`#aSubs [data-sub="${v}"]`); await snap('renew-' + v); }
   await pg.click('#aSubs [data-sub="pool"]'); await sleep(150); await pg.click('tbody tr'); await snap('player'); await go('career', { tab: 'renew' }); await pg.click('#aSubs [data-sub="sell"]'); await sleep(150); await pg.click('tbody tr'); await snap('player-squad');
-  await go('career', { tab: 'match', sub: 'fixture' }); await pg.click('#aFoot [data-go="room"]'); await sleep(300); await snap('room');
+  await go('career', { tab: 'team', sub: 'plan' }); await snap('plan'); for (const tr of ['stadium', 'academy', 'training']) { await go('career', { tab: 'club', sub: 'fac', tree: tr }); await snap('tree-' + tr); }
+  await go('career', { tab: 'match', sub: 'fixture' }); { const g = await pg.$('#sGo'); if (g) { await g.click(); await sleep(300); } } await snap('week-report'); await pg.click('#aFoot [data-go="room"]'); await sleep(300); await snap('room');
   await go('squad'); await snap('squad'); await go('tactics'); await snap('tactics'); await go('tactics', { level: 'mid' }); await snap('mid'); await go('tactics', { level: 'deep' }); await snap('deep'); await go('tactics', { level: 'deep', dtab: 'rules' }); await snap('rules');
   await go('mm'); await snap('mm'); await pg.click('#mmGo'); await sleep(300); await snap('mmroom');
   await go('home'); await go('missions'); await snap('missions'); await go('rewards'); await snap('rewards'); await go('profile'); await snap('profile'); await go('careerNew'); await snap('careerNew');

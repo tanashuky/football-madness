@@ -648,6 +648,21 @@ export function verifyReplay(r) {
 }
 export function createMatch(a0, b0, seed, opts) {
     const wx0 = weatherOf(opts?.weather, seed);
+    // ev sahibinin zemin yatirimi (drenaj, zemin isitma, hibrit cim): zemine bagli hava etkileri notre yaklasir; ruzgar, vurus hatasi ve kondisyon ayni kalir.
+    // Takimlar kayda yazildigi icin tekrar oynatma ayni sonucu verir; alan yoksa hicbir sey degismez.
+    {
+        const pt = a0.home ? a0.pitch : b0.home ? b0.pitch : undefined;
+        if (pt) {
+            const k = wx0.kind === 'rain' ? pt.rain : wx0.kind === 'snow' ? pt.snow : undefined;
+            if (k !== undefined && k >= 0 && k < 1) {
+                for (const f of ['fric', 'rest', 'skid', 'ctrl', 'speed', 'accel'])
+                    wx0[f] = 1 + (wx0[f] - 1) * k;
+                wx0.ctrlV *= k;
+            }
+            if (pt.inj !== undefined && pt.inj > 0)
+                wx0.injury *= pt.inj;
+        }
+    }
     WX = wx0;
     validateTeam(a0, a0.name ?? 'A');
     validateTeam(b0, b0.name ?? 'B');
@@ -1008,7 +1023,7 @@ export function applyDutiesRules(st, side, du, rules) {
     st.teams[side].rules = rules.slice(0, RULES_MAX);
     st.rec = wasRec;
     st.tacticChanges[side]++;
-    st.adaptUntil[side] = st.clock + P.adaptMin * 60;
+    st.adaptUntil[side] = st.clock + (st.teams[side].adaptMin ?? P.adaptMin) * 60;
     st.events.push({ t: st.clock, type: 'tactic', side, text: 'görev' });
     return true;
 }
@@ -2215,7 +2230,7 @@ export function setTactic(st, side, patch, formation) {
         st._inTac = false;
     }
     st.tacticChanges[side]++;
-    st.adaptUntil[side] = st.clock + P.adaptMin * 60;
+    st.adaptUntil[side] = st.clock + (st.teams[side].adaptMin ?? P.adaptMin) * 60;
     st.events.push({ t: st.clock, type: 'tactic', side, text: formation ?? '' });
     return true;
 }

@@ -24,7 +24,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await pg.click('#aSubs [data-sub="pool"]'); await sleep(150); await pg.click('#tNews'); await snap(pg, 'tw-news'); await pg.click('#sheet .dim', { position: { x: 10, y: 10 } });
     await pg.click('tbody tr'); await snap(pg, 'tw-player');
     // bireysel antrenman seçimi
-    await go(pg, 'career', { tab: 'team', tk: 'individual' }); await pg.click('#trPick'); await sleep(250); await pg.click('#sheet .li[data-id]'); await snap(pg, 'pick');
+    await go(pg, 'career', { tab: 'team', sub: 'plan' }); await snap(pg, 'plan'); await pg.click('#plInd'); await sleep(250); await pg.click('#sheet .li[data-id]'); await snap(pg, 'pick');
     await pg.click('#trPickOk'); await snap(pg, 'pick-done');
     // sezon sonu
     await pg.evaluate(() => { const k = window.FM.store.db.career; k.tw.open = false; k.league.week = k.league.fixtures.length; }); await go(pg, 'career', { tab: 'match', sub: 'table' }); await snap(pg, 'season-end'); await go(pg, 'home'); await snap(pg, 'season-home');
@@ -82,7 +82,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   { const { ctx, pg } = await open();
     await pg.evaluate(() => { const s = window.FM.store.db.settings; s.textScale = 1.3; s.contrast = true; }); await go(pg, 'settings', { sub: 'access' }); await pg.click('.seg.opt[data-k="textScale"] [data-v="1.3"]'); await sleep(250); await snap(pg, 'big-settings');
     await go(pg, 'home'); await snap(pg, 'big-home'); await go(pg, 'career', { tab: 'team' }); await snap(pg, 'big-team'); await go(pg, 'career', { tab: 'renew' }); await snap(pg, 'big-pool'); await pg.click('tbody tr'); await snap(pg, 'big-player');
-    await go(pg, 'career', { tab: 'match', sub: 'fixture' }); await pg.click('#aFoot [data-go="room"]'); await sleep(300); await snap(pg, 'big-room'); await go(pg, 'tactics', { level: 'mid' }); await snap(pg, 'big-mid'); await go(pg, 'mm'); await snap(pg, 'big-mm');
+    await go(pg, 'career', { tab: 'match', sub: 'fixture' }); { const g = await pg.$('#sGo'); if (g) { await g.click(); await sleep(300); } } await pg.click('#aFoot [data-go="room"]'); await sleep(300); await snap(pg, 'big-room'); await go(pg, 'tactics', { level: 'mid' }); await snap(pg, 'big-mid'); await go(pg, 'mm'); await snap(pg, 'big-mm');
     await ctx.close(); }
   await br.close(); console.log('states bitti; errors:', errs.length ? [...new Set(errs)].slice(0, 6) : 'none');
 })().catch((e) => { console.error('FAIL', String(e).split('\n').slice(0, 8).join(' | ')); process.exit(1); });

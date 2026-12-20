@@ -1,4 +1,5 @@
-// Oyun saati: sayaçlar sunucu saatine bağlı; cihaz saati değişince etkilenmez; çevrimdışı açılışta son bilinen oyun saatinden sürer;
+// Oyun saati: görev ve ödül günleri sunucu saatine bağlı; cihaz saati değişince etkilenmez; çevrimdışı açılışta son bilinen oyun saatinden sürer;
+// kariyerde inşaat takvimle ilerler (saatle değil);
 // sunucu saati hiç alınamadıysa eski davranış (cihaz saati); oyun günü 00:00 TSİ; canlı geri sayım ve dil birimleri
 const { chromium } = require('playwright'); const fs = require('fs'); const BASE = 'http://127.0.0.1:8765/football-madness/app/'; const DIR = '/home/claude/design';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const DAY = 86400e3;
@@ -17,29 +18,22 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const DAY = 86400e3
   let a = await G(pg);
   ok('açılışta sunucu saatiyle eşitlendi (cihazdan 5 gün ileride)', a.synced && a.trusted && Math.abs(a.g - a.d - 5 * DAY) < 3000 && calls >= 1, `fark ${((a.g - a.d) / DAY).toFixed(3)} gün, istek ${calls}`);
   await sleep(600); a = await G(pg); ok('oyun saati cihazda saklandı', !!a.saved && a.saved.ok === true && Math.abs(a.saved.t - a.g) < 20000);
-  // inşaat başlat: bitiş oyun saatine göre
-  await pg.evaluate(() => { window.FM.store.db.career.fm = 100000; window.FM.go('career', { tab: 'club', sub: 'fac' }); }); await sleep(300);
+  // kariyerde inşaat takvimle ilerler (20 Aralık 2026): cihazın ya da sunucunun saati ilerlese de inşaat ilerlemez; yalnız hafta geçince ilerler
+  await pg.evaluate(() => { window.FM.store.db.career.fm = 100000; window.FM.go('career', { tab: 'club', sub: 'fac', tree: 'stadium' }); }); await sleep(300);
   await pg.click('[data-up="stadium"]'); await sleep(250);
   const dlg = await pg.evaluate(() => { const b = document.querySelector('#modal .box.pay'); return b ? b.innerText.replace(/\n/g, ' | ') : null; });
-  ok('inşaat onay penceresi: ödenecek, süre, kasada kalan', !!dlg && /3\.200\.000/.test(dlg) && /Kasada kalan/.test(dlg) && /iptal edilemez/.test(dlg), dlg);
+  ok('inşaat onay penceresi: ödenecek, süre (hafta), kasada kalan', !!dlg && /3\.200\.000/.test(dlg) && /1 hafta/.test(dlg) && /Kasada kalan/.test(dlg) && /iptal edilemez/.test(dlg), dlg);
   await pg.click('#mOk'); await sleep(300);
-  let b = await pg.evaluate(async () => { const M = await import('./js/model/clock.js'); const f = window.FM.store.db.career.facilities.stadium; const el = document.querySelector('.fcard[data-fac="stadium"] .cd'); return { until: f.busyUntil, g: M.gameNow(), d: Date.now(), txt: el && el.textContent }; });
-  ok('bitiş zamanı oyun saatine göre yazıldı (cihaz saatine göre değil)', b.until - b.g > 4 * DAY && b.until - b.g < 4.3 * DAY && b.until - b.d > 9 * DAY, `${((b.until - b.g) / DAY).toFixed(2)} gün`);
-  ok('canlı geri sayım saniyesine kadar yazıyor', /^4g \d\d:\d\d:\d\d$/.test(b.txt || ''), b.txt);
-  await sleep(2200); const t2 = await pg.evaluate(() => document.querySelector('.fcard[data-fac="stadium"] .cd').textContent);
-  ok('geri sayım canlı akıyor (ekran yenilenmeden)', t2 !== b.txt && /^4g \d\d:\d\d:\d\d$/.test(t2), `${b.txt} → ${t2}`);
+  const B = () => pg.evaluate(() => { const k = window.FM.store.db.career; return { lv: k.facilities.stadium.level, left: k.build ? k.build.left : null, cd: document.querySelectorAll('.cd[data-until]').length }; });
+  let b = await B(); ok('inşaat takvim günüyle yazıldı (7 gün), canlı saniye sayacı yok', b.lv === 1 && b.left === 7 && b.cd === 0, JSON.stringify(b));
   await pg.screenshot({ path: `${DIR}/shots2/clock-cd.png` });
-  // cihaz saati 30 gün ileri alınır
   await pg.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 30 * 86400e3; }); await sleep(2300);
-  let c2 = await pg.evaluate(async () => { const M = await import('./js/model/clock.js'); const f = window.FM.store.db.career.facilities.stadium; return { lv: f.level, busy: !!f.busyUntil, g: M.gameNow(), d: Date.now(), txt: document.querySelector('.fcard[data-fac="stadium"] .cd').textContent }; });
-  ok('cihaz saati 30 gün ileri alındı: inşaat bitmedi, sayaç değişmedi', c2.lv === 1 && c2.busy && /^4g /.test(c2.txt) && c2.d - c2.g > 20 * DAY, c2.txt);
   await pg.evaluate(() => { window.FM.go('home', {}); window.FM.go('career', { tab: 'club', sub: 'fac' }); }); await sleep(400);
-  c2 = await pg.evaluate(() => ({ lv: window.FM.store.db.career.facilities.stadium.level, busy: !!window.FM.store.db.career.facilities.stadium.busyUntil }));
-  ok('ekran yenilenince de bitmiyor', c2.lv === 1 && c2.busy);
-  // sunucuda gerçekten 5 gün daha geçti: eşitleme gelince inşaat biter (hangi ekranda olursa olsun)
+  b = await B(); ok('cihaz saati 30 gün ileri alındı: inşaat ilerlemedi', b.lv === 1 && b.left === 7, JSON.stringify(b));
   srvAhead = 10 * DAY; await pg.evaluate(async () => { window.FM.go('home', {}); const C = await import('./js/core/clock.js'); await C.syncClock(); }); await sleep(1600);
-  const c3 = await pg.evaluate(() => ({ lv: window.FM.store.db.career.facilities.stadium.level, busy: !!window.FM.store.db.career.facilities.stadium.busyUntil, toast: [...document.querySelectorAll('#toasts > *')].map((e) => e.textContent).join(' | ') }));
-  ok('sunucu saati ilerleyince inşaat bitti ve bildirildi (ana menüdeyken)', c3.lv === 2 && !c3.busy, c3.toast || '(bildirim kapanmış)');
+  b = await B(); ok('sunucu saati 5 gün ilerledi: inşaat yine ilerlemedi', b.lv === 1 && b.left === 7, JSON.stringify(b));
+  await pg.evaluate(async () => { const M = await import('./js/model/manage.js'); const k = window.FM.store.db.career; k.weekDone = false; M.weekStart(k); window.FM.go('career', { tab: 'club', sub: 'fac' }); }); await sleep(400);
+  b = await B(); ok('hafta işlenince inşaat bitti (stadyum 2)', b.lv === 2 && b.left === null, JSON.stringify(b));
   // oyun günü: 00:00 TSİ; cihaz saat dilimi New York
   const dk = await pg.evaluate(async () => { const M = await import('./js/model/clock.js'); return [M.gameDayKey(Date.UTC(2026, 11, 19, 20, 59)), M.gameDayKey(Date.UTC(2026, 11, 19, 21, 1)), M.gameDate(Date.UTC(2026, 11, 20, 12, 0)).week, new Date(Date.UTC(2026, 11, 19, 21, 1)).getDate(), M.fmtLeft(90061000), M.fmtLeft(90061000, true), M.fmtLeft(3725000, true), M.fmtLeft(65000, true), M.fmtLeft(59000)]; });
   ok('oyun günü 00:00 TSİ’de döner (cihaz New York saatinde)', dk[0] === '2026-12-19' && dk[1] === '2026-12-20' && dk[2] === '2026-12-14' && dk[3] === 19, JSON.stringify(dk.slice(0, 4)));
@@ -47,8 +41,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const DAY = 86400e3
   await pg.evaluate(() => window.FM.go('settings', { sub: 'game' })); await sleep(250); await pg.click('.seg.opt[data-k="lang"] [data-v="en"]'); await sleep(300);
   const en = await pg.evaluate(async () => { const M = await import('./js/model/clock.js'); return [M.fmtLeft(90061000), M.fmtLeft(90061000, true), M.fmtLeft(3725000), M.fmtLeft(125000), M.fmtLeft(59000)]; });
   ok('süre yazımı (İngilizce): 1d 1h · 1d 01:01:01 · 1h 2m · 2m · 59s', JSON.stringify(en) === JSON.stringify(['1d 1h', '1d 01:01:01', '1h 2m', '2m', '59s']), JSON.stringify(en));
-  await pg.evaluate(() => { window.FM.store.db.career.fm = 100000; window.FM.go('career', { tab: 'club', sub: 'fac' }); }); await sleep(300);
-  const enCard = await pg.evaluate(() => document.querySelector('.fcard[data-fac="stadium"] .end').innerText.replace(/\n/g, ' | ')); ok('İngilizce kartta süre birimleri İngilizce', /\d+d \d+h/.test(enCard) && !/\dg \d+s/.test(enCard), enCard);
+  await pg.evaluate(() => { window.FM.go('career', { tab: 'club', sub: 'fac', tree: 'stadium' }); }); await sleep(300);
+  const enCard = await pg.evaluate(() => { const b = document.querySelector('[data-node="otopark"]'); if (b) b.click(); return ''; }); await sleep(250);
+  const enDet = await pg.evaluate(() => document.querySelector('.px-det').innerText.replace(/\n/g, ' | ')); ok('İngilizce ayrıntıda süre haftayla yazılır (2 wk)', /2 wk/.test(enDet) && !/hafta/.test(enDet), enDet);
   const savedT = (await G(pg)).saved.t; await sleep(300);
   // ---- B) çevrimdışı yeniden açılış, cihaz saati 30 gün ileride ----
   srvAhead = null; await pg.addInitScript(() => { const real = Date.now.bind(Date); Date.now = () => real() + 30 * 86400e3; });

@@ -25,6 +25,9 @@ export function opts(key) { const parts = t(key).split('|'); return { label: par
 export function tn(key, n, params) { return t(n === 1 ? `${key}.one` : `${key}.other`, { n, ...(params || {}) }); }
 export function locale() { return lang === 'tr' ? 'tr-TR' : 'en-US'; }
 export function fmtNum(n) { return new Intl.NumberFormat(locale()).format(n); }
+// ondalikli deger (antrenman kazanci gibi): sabit basamak; sg = isaretli (+0,8 / −0,5)
+export function fmtDec(n, d = 1) { return new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }).format(n); }
+export function sg(n, d = 1) { const r = Math.round(n * Math.pow(10, d)) / Math.pow(10, d); return (r < 0 ? '−' : '+') + fmtDec(Math.abs(r), d); }
 // oyun parasi: ic deger x 1.000 euro olarak gosterilir ("€2,5 M", "€625 K"); yalniz gosterim, denge degismez
 export function money(fm) {
     const v = Math.abs(fm) * 1000, sign = fm < 0 ? '−' : '';

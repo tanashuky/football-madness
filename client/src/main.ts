@@ -24,6 +24,7 @@ import { enter, leave, needAuth, openNewPassword } from './screens/auth.js';
 
 function init() {
   load();
+  if (store.db.career) tick(store.db.career); // eski kayit tek takvime bir kez tasinir (bildirimler ilk kariyer ekraninda gosterilir)
   applySettings();
   setLang(store.db.settings.lang);
   installFit();
@@ -36,8 +37,9 @@ function init() {
     const db = store.db; if (!db.account) return '';
     const k = db.career; const out: Raw[] = [];
     if (screen === 'home' || screen === 'rewards' || screen === 'missions') out.push(tag(html`${fmtNum(db.rewards.pp)} ${t('home.pp')}`, 'y'), tag(html`${db.rewards.boosts} ${t('home.boosts')}`));
-    if (k && hasTabs) out.push(html`<span class="wk">${t('career.season', { n: k.league.season })} · ${seasonDone(k.league) ? t('career.seasonend') : t('career.week', { n: k.league.week + 1 })}</span>`);
-    if (k && (hasTabs || screen === 'home')) out.push(tag(money(k.fm), 'g'));
+    // takvim: sezon · ay · hafta (ay 4 haftadir; hazirlik ve devre arasi haftalari da sayilir)
+    if (k && hasTabs) out.push(html`<span class="wk">${seasonDone(k.league) ? `${t('career.season', { n: k.league.season })} · ${t('career.seasonend')}` : t('cal.chip', { s: k.league.season, m: Math.floor(k.cal.w / 4) + 1, w: (k.cal.w % 4) + 1 })}</span>`);
+    if (k && (hasTabs || screen === 'home')) out.push(tag(money(k.fm), k.fm < 0 ? 'r' : 'g')); // kasa eksideyse kirmizi
     return html`${out}`;
   };
   $('aHome')!.onclick = () => { if (store.db.account) home(); else go('login', {}, false); };
@@ -65,6 +67,7 @@ function init() {
   setInterval(() => {
     const n = gameNow(); for (const el of document.querySelectorAll<HTMLElement>('.cd[data-until]')) { const v = fmtLeft(+el.dataset.until! - n, true); if (el.textContent !== v) el.textContent = v; }
     const k = store.db.career; if (!k || sim.isOn()) return;
+    if (R.screen === 'career' || R.screen === 'renew') return; // kariyer ekrani bildirimleri kendi ciziminde gosterir
     const done = tick(k, n); if (!done.length) return;
     save(); announceDone(done);
     if ((R.screen !== 'career' && R.screen !== 'renew') || !$('modal')!.hidden || !$('sheet')!.hidden) return; const ae = document.activeElement; if (ae && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT')) return; render();

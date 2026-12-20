@@ -5,7 +5,7 @@
 import { FORM_POS } from '../engine.js';
 import type { Career, LoanTerms, RosterPlayer } from './types.js';
 import { addLedger } from './career.js';
-import { ROSTER_MAX, ROSTER_MIN, freeNumber, marketValue, signFee, wageFor } from './manage.js';
+import { ROSTER_MAX, ROSTER_MIN, eff, freeNumber, marketValue, signFee, wageFor } from './manage.js';
 import { BOT_KEEP, moveToBot, refreshGG, round10, severance, verdict, wages } from './bots.js';
 
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) % 1000; };
@@ -23,7 +23,7 @@ export function ensureContracts(c: Career) {
 }
 // imza: sure ve madde secilebilir; dusuk madde maasi dusurur (1,5x: %10, 2x: %5), maddesiz %5 pahali
 export const clauseWage = (k: number) => (k === 1.5 ? 0.9 : k === 2 ? 0.95 : k === 0 ? 1.05 : 1);
-export function sign(c: Career, p: RosterPlayer, years = defaultYears(p), clauseK?: number) { p.end = c.league.season + Math.max(1, Math.min(maxYears(p), years)) - 1; delete p.loan; if (clauseK !== undefined) { p.wage = Math.max(1, Math.round((p.wage || wageFor(p.gg)) * clauseWage(clauseK) * (1 - 0.03 * (c.staff.manager || 0)))); if (clauseK > 0) p.clause = round10(marketValue(p) * clauseK); else delete p.clause; } }
+export function sign(c: Career, p: RosterPlayer, years = defaultYears(p), clauseK?: number) { p.end = c.league.season + Math.max(1, Math.min(maxYears(p), years)) - 1; delete p.loan; if (clauseK !== undefined) { p.wage = Math.max(1, Math.round((p.wage || wageFor(p.gg)) * clauseWage(clauseK) * (1 - 0.03 * eff(c, 'manager')))); if (clauseK > 0) p.clause = round10(marketValue(p) * clauseK); else delete p.clause; } }
 // yildiz oyuncu maddesiz sozlesmeyi kabul etmez: madde talep eder
 export const wantsClause = (c: Career, p: RosterPlayer) => p.gg >= c.roster.reduce((a, q) => a + q.gg, 0) / Math.max(1, c.roster.length) + 4;
 // sozlesmesi bitmeyen oyuncuyu serbest birakmak: kalan maasi odenir
@@ -35,7 +35,7 @@ export function releasePlayer(c: Career, id: string): 'ok' | 'fm' | 'min' | 'no'
 // madde: dusuk madde kabul edersen maas talebi duser (1,5x: %10, 2x: %5), maddesiz sozlesme %5 pahali
 export const CLAUSES = [0, 1.5, 2, 3];
 export function renewDemand(c: Career, p: RosterPlayer, clauseK: number): number {
-  const k = (p.age >= 30 ? 1.15 : 1.05) * (1 - 0.03 * (c.staff.manager || 0)) * (clauseK === 1.5 ? 0.9 : clauseK === 2 ? 0.95 : clauseK === 0 ? 1.05 : 1);
+  const k = (p.age >= 30 ? 1.15 : 1.05) * (1 - 0.03 * eff(c, 'manager')) * (clauseK === 1.5 ? 0.9 : clauseK === 2 ? 0.95 : clauseK === 0 ? 1.05 : 1);
   return Math.max(p.wage || 0, Math.round(wageFor(p.gg) * k));
 }
 export const maxYears = (p: RosterPlayer) => (p.age >= 34 ? 1 : p.age >= 31 ? 2 : 5);
@@ -105,7 +105,7 @@ export function exerciseOption(c: Career, id: string): 'ok' | 'fm' | 'no' {
 // sezon sonu: suresi dolan kiraliklar doner (bot opsiyonunu kendi cikarina gore kullanir), biten sozlesmeler serbest kalir.
 // Menajer varsa karar verilmemis isleri kendi onerisine gore sonuclandirir.
 export function seasonEndContracts(c: Career): string[] {
-  ensureContracts(c); const s = c.league.season; const out: string[] = []; const mgr = (c.staff.manager || 0) > 0;
+  ensureContracts(c); const s = c.league.season; const out: string[] = []; const mgr = eff(c, 'manager') > 0;
   for (const p of [...c.roster]) { if (!p.loan || p.loan.until > s) continue;
     if (mgr && adviseOption(c, p) && exerciseOption(c, p.id) === 'ok') { out.push(`opt|${p.name}`); continue; }
     const tm = c.league.teams[p.loan.from]; c.roster.splice(c.roster.indexOf(p), 1); clean(c, p.id); delete p.loan; delete p.coach; if (tm && tm.roster) { p.num = freeNumber(tm.roster); tm.roster.push(p); refreshGG(tm); } out.push(`back|${p.name}`); }

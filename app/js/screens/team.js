@@ -4,12 +4,12 @@ import { DOCTRINES, DOCTRINE_LIST, FORMATION_LIST, FORM_POS, RULE_TEMPLATES, RUL
 import { $, html, raw } from '../core/html.js';
 import { t, money, opts as iopts } from '../core/i18n.js';
 import { go, register } from '../core/router.js';
-import { save } from '../core/store.js';
+import { store, save } from '../core/store.js';
 import { bindSeg, card, lay, pane, seg, segVal, segc, tag, toast, confirmPay } from '../core/ui.js';
 import { reslot, setShirtNumber, swapPlayers, userShapes, userTeamIn } from '../model/club.js';
 import { careerTabs, onCareerTab } from './career.js';
 import { mmLast, mmSave, teamSrc } from './teamsrc.js';
-import { coachWage, overpaid, trainCap } from '../model/manage.js';
+import { coachQuota, coachWage, coached, inDebt, monthly, overpaid, trainCap } from '../model/manage.js';
 const posName = (p) => t('pos.' + p);
 register('squad', (c) => {
     const S = teamSrc(c);
@@ -27,8 +27,8 @@ register('squad', (c) => {
     const p = sel !== null ? all.find((q) => q.id === sel) : null;
     const row = (q) => html `<button class="li ${q.id === sel ? 'sel' : ''}" data-go="squad" data-push="0" data-ctx='${JSON.stringify(c.swap ? { ...c, target: q.id } : { sel: q.id })}'><div class="num">${q.num}</div><div><div class="nm">${q.name}</div><div class="sub">${q.xi ? posName(q.pos) : posName(q.natPos)} · ${q.age}${(q.traits || []).map((tr) => ` · ${tr}`).join('')}${injOf(q.id) ? html ` ${tag('✚ ' + t('inj.matches', { n: injOf(q.id) }), 'r')}` : ''}${rp(q.id).reg === false ? html ` ${tag(t('reg.nocup'), 'o')}` : ''}${rp(q.id).susp ? html ` ${tag('🟥 ' + t('ban.matches', { n: rp(q.id).susp }), 'r')}` : ''}${rp(q.id).suspCup ? html ` ${tag('🟥 ' + t('ban.cup', { n: rp(q.id).suspCup }), 'r')}` : ''}${q.xi && q.natPos !== q.pos ? html ` ${tag(posName(q.natPos), 'o')}` : ''}</div></div><div class="gg">${q.gg}</div></button>`;
     const cardHtml = p ? card(html `${p.num} ${p.name} <small>${posName(p.natPos)}${p.xi ? ` · ${posName(p.pos)}` : ' · ' + t('squad.bench')}</small>`, html `
-        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${mm ? '' : html `${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(rp(p.id).wage || 0) }), overpaid(rp(p.id)) ? 'o' : '')}`}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
-        ${mm ? '' : html `<label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>`}
+        <div class="tags">${tag(`${t('squad.gg')} ${p.gg}`, 'y')}${tag(`${p.age} ${t('squad.age')}`)}${(p.traits || []).map((tr) => tag(tr, 'g'))}${mm ? '' : html `${tag(`${t('squad.fatigue')} ${p.fatigue ?? 20}`)}${tag(t('wage.per', { n: money(monthly(rp(p.id).wage || 0)) }), overpaid(rp(p.id)) ? 'o' : '')}`}${rp(p.id).yel ? tag(`🟨 ${rp(p.id).yel}/5`) : ''}${rp(p.id).yelCup ? tag(`🟨 ${t('cup.title.short')} ${rp(p.id).yelCup}/3`) : ''}</div>
+        ${mm ? '' : html `<label class="f gap">${t('coach.title')} · ${t('coach.info.short', { a: (rp(p.id).tg || 0).toFixed(1), b: trainCap(rp(p.id)) })}${store.db.career ? ' · ' + t('coach.quota', { a: coached(store.db.career), b: coachQuota(store.db.career) }) : ''}<select id="sqCoach">${[0, 1, 2, 3].map((lv) => html `<option value="${lv}" ${lv === (rp(p.id).coach || 0) ? raw('selected') : ''}>${lv ? `${t('coach.' + lv)} · ${money(coachWage(lv))}` : t('fac.none')}</option>`)}</select></label>`}
         ${c.swap ? html `<div class="row"><span class="muted">${t('squad.swap')}</span><button class="btn sm ghost" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id })}'>${t('btn.cancel')}</button></div>`
         : html `${mm ? '' : html `<div class="row nowrap"><span class="muted small">${t('squad.number')}</span><input type="number" id="sqNum" min="1" max="99" value="${p.num}" inputmode="numeric"><button class="btn sm" id="sqNumOk">${t('btn.apply')}</button></div>`}
         <div class="end pfoot" style="padding-top:10px"><button class="btn ghost" id="sqReset">${t('squad.reset.short')}</button><button class="btn soft" data-go="squad" data-push="0" data-ctx='${JSON.stringify({ sel: p.id, swap: p.id })}'>${t('squad.swapBtn')}</button></div>`}`, 'col grow')
@@ -52,7 +52,19 @@ register('squad', (c) => {
             const cs = $('sqCoach');
             if (cs)
                 cs.onchange = async () => {
-                    const lv = +cs.value, cur = rp(sel).coach || 0; // surekli gider baslatan secim once sorulur
+                    const lv = +cs.value, cur = rp(sel).coach || 0;
+                    const kk = store.db.career; // surekli gider baslatan secim once sorulur
+                    // kontenjan: ayni anda 1 + antrenman tesisi seviyesi kadar futbolcuya antrenor tutulur; borcluyken yeni gider baslatilamaz
+                    if (kk && lv > cur && inDebt(kk)) {
+                        toast(t('mng.err.debt'), 'err');
+                        go('squad', { sel }, false);
+                        return;
+                    }
+                    if (kk && lv > 0 && cur === 0 && coached(kk) >= coachQuota(kk)) {
+                        toast(t('coach.quota.full', { n: coachQuota(kk) }), 'err');
+                        go('squad', { sel }, false);
+                        return;
+                    }
                     if (lv > cur && !(await confirmPay(`${rp(sel).name}: ${t('coach.' + lv)}`, [[t('pay.wage'), `${money(coachWage(cur))} → ${money(coachWage(lv))}`]], t('pay.note.coach')))) {
                         go('squad', { sel }, false);
                         return;

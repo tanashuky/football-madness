@@ -688,9 +688,9 @@ Kullanıcı mesajları (09:00, 09:10, 09:24):
 
 **Açık kalanlar:** açılış görseli Capacitor'ın varsayılanı (özelleştirilmedi; mağaza öncesi bakılacak). Katlanır iPhone'da yerleşim görülmedi. Capacitor sürümü sabit (8.7.1); 8.7.1 şablonu sahne temsilcisini her role atıyor, bizim `AppDelegate` yalnız pencere rolüne atıyor (Capacitor geçiş notundaki düzeltilmiş biçim).
 
-## Öneri (onay bekliyor): aylık ödeme, ekipler, tesis ağaçları (19 Aralık, akşam)
+## Öneri (20 Aralık 02:01'de onaylandı, oyuna işlendi): aylık ödeme, ekipler, tesis ağaçları (19 Aralık, akşam)
 
-Kullanıcının 19 Aralık 21:21 mesajı üzerine hazırlandı. **Oyuna hiçbir şey işlenmedi**; "başla" bekleniyor.
+Kullanıcının 19 Aralık 21:21 mesajı üzerine hazırlandı. Bu bölüm önerinin yazıldığı günkü hâlidir; oyuna işlenen son kurallar dosyanın sonundaki "oyuna işlendi" bölümündedir.
 
 **İstenenler:** giderler aylık hesaplansın ve maaşlar bu gözle denetlensin; ekipte "kur / yükselt / kov" akışı (seviye düşürme yok, kovulursa baştan), bütçe yetmiyorsa yükseltme yok, ay sonunda ödenmezse ekip etkisi her ödenmeyen hafta bir seviye düşsün (etkisini hesapla); tesisler ana tesis + dallı ağaç olsun (stadyumda finans ve taraftar dalı, altyapıda ekoller).
 
@@ -709,9 +709,9 @@ Kullanıcının 19 Aralık 21:21 mesajı üzerine hazırlandı. **Oyuna hiçbir 
 
 **Denetlenmeyenler:** yeni kurallar simülasyona işlenmedi; geri ödeme süreleri ve "16 sezonda yaklaşık 100 milyon € boşalır, 28 düğüm 96,6 milyon € tutar" dengesi mevcut simülasyonun gelir ve seyirci rakamlarından elle hesaplandı. Uygulamadan önce `career-sim.mjs` yeni kurallarla çalıştırılacak.
 
-## Öneri (onay bekliyor): zaman, antrenman takvimi, tutar denetimi (20 Aralık, gece)
+## Öneri (20 Aralık 02:01'de onaylandı, oyuna işlendi): zaman, antrenman takvimi, tutar denetimi (20 Aralık, gece)
 
-Kullanıcının 20 Aralık 01:07 mesajı üzerine. **Oyuna hiçbir şey işlenmedi** (yalnız simülasyon aracının JSON çıktısına iki alan eklendi); "başla" bekleniyor.
+Kullanıcının 20 Aralık 01:07 mesajı üzerine. Bu bölüm önerinin yazıldığı andaki hâlidir; oyuna işlenen son kurallar bir sonraki bölümdedir.
 
 **Kullanıcının söyledikleri:** 19 Aralık çizimleri beğenildi (ekranlar, dallar, ekol kombinasyonları); stadyumda doktrin mi serbest mi emin değil; tutarlar absürt geliyor, denetlendi mi; kariyerde antrenman "çortluyor", takvim gibi bir haftalık program önerdi (dilimlere antrenman, yoğunluk, dinlenme; maç ve etkinlikler işaretli); online'da ay gerçek ay, kariyerde 4 hafta = 4 maç; oyundaki zaman kavramına bakıp yorum ve akış istedi.
 
@@ -735,3 +735,56 @@ Kullanıcının 20 Aralık 01:07 mesajı üzerine. **Oyuna hiçbir şey işlenme
 - `client/tests/career-sim.mjs`: `--json` çıktısına sezon sonu antrenman değerleri (`met`) ve ortalama yorgunluk (`fat`) eklendi.
 
 **Denetlenmeyenler:** yeni takvim ve fiyatlar simülasyona işlenmedi. Haftalık denge tablosu tek kulüp, ekipsiz ve tesissiz, 60 haftalık düz hesap; maç etkisi (yorgunluğun güce etkisi) içinde yok. "İnşaatların hepsi yaklaşık 110 hafta" toplamı düğüm sürelerinin haftaya yuvarlanmış tahmini. Gerçek dünya rakamları İngiltere ligleri içindir; Türkiye için ayrıca bakılmadı.
+
+## Tek takvim, haftalık program, aylık ödeme, ekip akışı, tesis ağaçları: oyuna işlendi (20 Aralık, sabaha karşı)
+
+Kullanıcının 20 Aralık 02:01 kararı: (1) kariyerde inşaat da takvime geçsin ("yap bakalım, görelim"), (2) hazırlık ve devre arası haftaları aya sayılsın, (3) tutarlar son önerideki gibi olsun; "konuştuğumuz tüm genel çerçeveyi canlıya al, sabah test ederiz". 19 ve 20 Aralık önerilerinin ikisi de bu yayınla oyunda.
+
+**Model (`client/src/model/`):**
+- `tree.ts` (yeni): 25 düğüm (stadyum 13: Ticari 5, Tribün 5, Zemin 3; altyapı tarama ağı 3; antrenman tesisi 9: Saha, Performans, Sağlık üçer), dört ekol ve üç kademesi, ekiplerin bina koşulu, gövde süreleri (takvim haftası).
+- `manage.ts` baştan düzenlendi: tek inşaat sırası (`c.build`: gövde, düğüm ya da ekol; `startUpgrade` / `startNode` / `startSchool`), ekip akışı (`staffNext` / `staffUp` / `staffFire`, etkin seviye `eff`), haftalık program (`plan`, `setSlot`, `slotFx`, `forecast`), hafta işleme (`weekStart`: program + 7 gün; `weekEnd`: maç yorgunluğu, pazar, sakatlık, birikim, ay sonu, borç; `idleWeek`: maçsız hafta; `afterCup`), ay sonu (`payday`, `dueAtMonthEnd`), borç (`debtWeek`), maç girdileri (`matchInputs`), eski kaydın taşınması (`migrate`, `tick` içinde bir kez), bildirimler (`c.notes`, `tick` verir).
+- `career.ts`: yeni kariyer alanları, `applyMyResult` / `skipWeek` hafta kapatır, `closeSeason` takvimi sıfırlar. `transfer.ts`: dönem haftası takvim haftasıdır (`windowWeek`). `bots.ts`: aylık gider tablosu (`monthlyCost`), her takvim haftasında dörtte biri (`botsUpkeep`), eklentiler tek seviye, ekibin 3-5. seviyesi antrenman tesisi 1-3 ister. `contracts.ts`, `transfer.ts`, `bots.ts`: menajer etkisi etkin seviyeyle.
+- Motor (`prototype/src/engine.ts`): `TeamIn.pitch` (ev sahibinin zemini: yağmur ve kar etkisinin kalan payı, sakatlık çarpanı) ve `TeamIn.adaptMin` (maç içi uyum süresi). Verilmezse davranış aynı: `same.ts` iki ölçekte de eski motorla bayt bayt aynı.
+
+**Ekranlar (`client/src/screens/`):** `facilities.ts` (Tesisler: üç kart + inşaat şeridi; ağaç görünümü ve ayrıntı panosu; altyapıda ekol kartları; Ekipler: kur / yükselt / kov; Finans: aylık gider dökümü ve ay sonunda ödenecek tutar), `training.ts` (Haftalık program takvimi, dilim penceresi, şablonlar, bireysel antrenman seçimi; hafta raporu), `career.ts` (Maç: "Maça git" → hafta raporu → "Maç odası"; Takım: Durum / Antrenman), `core/icons.ts`, üst şeritte "sezon · ay · hafta". Maaşlar her yerde aylık gösterilir.
+
+**Uygulama sırasında verdiğim kararlar (kullanıcı söylemedi; raporda bildirildi):**
+- **Maç yorgunluğu 9 → 28.** Haftada 42 puan toparlanan takvimde 9 hiçbir şey ifade etmiyordu: her programda maç günü yorgunluk 0, dinlenme dilimi anlamsız. 28 ile Dengeli program dengede (pazartesi 25, maç günü 3), Yükleme haftada ~9 puan biriktirir (8 haftada 80'i geçer; fizyoterapist 3 ile dengelenir), Hafif boşaltır.
+- **Güçlendirme = 1 takvim günü** (onaylanan kural). Haftalık takvimde ancak 7 güçlendirme bir hafta eder; tek güçlendirme çoğu zaman bir şey değiştirmez. Açık soru olarak kullanıcıya bildirildi.
+- **Borç:** ödeme kasayı eksiye düşürdüğü hafta ceza yok (uyarı); izleyen her hafta etkin seviye −1, moral −3; etkin seviyesi 0'a inen ekip bir hafta daha ödenmezse ayrılır.
+- **Kupa maçı** hafta içi sayılır: haftayı işlemez, yalnız ilk 11'e maç yorgunluğu yazar.
+- **Kişisel antrenör kontenjanı** dolunca yeni atama reddedilir; borçluyken yeni antrenör tutulamaz.
+- **Eski kayıt:** eklentiler düğüme (2-3. seviyelerin bedeli iade), "taraftar grupları" ekibi seviye sayısı kadar Tribün düğümüne, altyapı ve antrenman tesisi gövde fiyat farkları iadeye, süren inşaat kalan gününe (en çok planlanan süre), süren antrenman seansı hemen etkisine, scout "gelecek hafta"ya çevrilir. Tek yönlüdür.
+- **Adlandırma:** lig turu "Lig N. hafta"; üst şerit takvimi gösterir ("1. sezon · 2. ay · 3. hafta"). Yeni kariyer seçeneklerinde "N takım (M maç)".
+- **Dar ekran (667×375):** kalabalık ağaçta (stadyum) düğümler simgeyle gösterilir, adı ayrıntı panosunda; ekip satırında etki adın altına iner; ekol kartında yalnız ad ve kademe kalır.
+- **Görevler:** "antrenman seansı başlat" görevleri "programında antrenman olan hafta oyna" oldu.
+- Tribün düğümü yokken iç saha çarpanı 0,5 (eskiden motorun varsayılanı 0,55): fark binde 1,4.
+
+**Denemeler (hepsi geçti):**
+- `client/tests/takvim-kurallar.mjs` (yeni, model kuralları): takvim ve ay sonu ödemesi, ay ortasında başlayan gider, ekip akışı, borç, inşaat sırası ve süreleri, düğüm ön koşulları, ekol seçimi ve değişimi, düğüm etkileri (bilet, büfe, otopark, aylık gelirler, taraftar morali, iç saha etkisi, maç girdileri, sakatlık süresi), tesisleşme ağırlıkları, haftalık program (gerileme, toparlanma, dinlenme, cumartesi kuralı, üçüncü dilim, bireysel, antrenör kontenjanı), scout, ekollere göre genç çıkışı (600'er çekiliş), eski kaydın üç hâli, 4 ve 6 takımlı sezon uzunluğu.
+- Motor: `same.ts` (CR 6 ve 9) eski motorla aynı; `tie.ts` 3 × 40 maç hatasız; `wxphys.ts`; `pitch.ts` (yeni: zemin girdisi, uyum süresi, tekrar doğrulaması).
+- Tarayıcı: `takvim.cjs` (yeni; 852×393, 667×375, 740×360, 932×430, 1180×820 ve İngilizce 852×393, 667×375: eski kayıt taşıması, tesisler, üç ağaç, düğüm inşaatı, ekip kur / kov, borç görünümü, finans, program, dilim penceresi, şablon, bireysel seçim, Maça git, hafta raporu, maç odası; taşma denetimi), `season.cjs` (iki tam sezon: 12 hafta, 3 ödeme, yeni sezonda takvim sıfır, kupa), `flows.cjs`, `confirm.cjs` (852 ve 667, Türkçe ve İngilizce), `clock.cjs` (inşaat cihaz ya da sunucu saatiyle ilerlemez, hafta işlenince biter), `states.cjs`, `weather.cjs`, `en15.cjs`, `kb.cjs`, `mmtac.cjs`, `exit.cjs`, `mmtie.cjs`, `matchstates.cjs` (üç boyut), `teamplay.cjs`, `wxplay.cjs`. `facilities.cjs` kaldırıldı (eski eklentileri deniyordu).
+
+**Uzun kariyer simülasyonu** (`client/tests/career-sim.mjs`, yeni kurallara göre yeniden yazıldı; 6 takım, orta zorluk, 10 dakika, sim oyuncu her şeyi en ucuzdan başlayarak alır; tek tohum tek kariyerdir):
+| Koşu | Sıra (sezon sezon) | Kasa, ilk → son sezon (FM) | Sezon geliri (FM) | Aylık gider, ilk → son | Son durumda |
+| --- | --- | --- | --- | --- | --- |
+| Dengeli, tohum 7 (8 sezon) | 1 1 1 1 1 1 1 1 | 21.718 → 50.090 | 29.355 → 56.340 | 1.403 → 4.330 | stadyum 5, altyapı 5, antrenman 3; düğüm 9/3/9; ekol III; ekipler 5; U/T/F 82/98/81 |
+| Dengeli, tohum 11 | 1 1 1 1 1 1 1 1 | 22.254 → 55.338 | 30.311 → 64.422 | 1.348 → 4.163 | stadyum 6, altyapı 5, antrenman 3; düğüm 11/3/9 |
+| Dengeli, tohum 23 | 3 1 1 1 1 1 1 2 | 17.152 → 73.827 | 23.889 → 102.414 (son sezonda satış) | 1.348 → 3.943 | stadyum 6, altyapı 5, antrenman 3 |
+| Zor, tohum 7 | 1 1 4 3 2 1 2 1 | 22.369 → 36.222 | 29.151 → 45.750 | 1.333 → 3.558 | stadyum 5, altyapı 4, antrenman 3 |
+| 4 takım, tohum 7 | 1 1 3 1 1 1 3 2 | 21.023 → 26.989 | 20.171 – 34.083 | 1.273 → 3.543 | stadyum 4, altyapı 4, antrenman 3 |
+| 8 takım, tohum 7 (6 sezon) | 4 1 1 1 2 1 | 15.046 → 35.715 | 23.991 → 81.461 | 1.348 → 3.553 | stadyum 5, altyapı 5, antrenman 3 |
+| İnşaat ve ekip yok, tohum 7 | 2 1 1 1 1 1 1 1 | 24.813 → 165.659 | 21.290 → 39.082 (+ satışlar) | 883 → 2.110 | stadyum 1; U/T/F 72/77/47 |
+
+- Borca düşen koşu olmadı. Kasa 20-35 bin FM bandında kalırken sekiz sezonda neredeyse her şey alınıyor; stadyumun 6. seviyesi (26.720) ve sonrası asıl uzun vadeli hedef.
+- Ekipler: beşi de ilk hafta kuruluyor (toplam 400), 2. seviyeye 1. sezonun 6. haftasında, 3. seviyeye 2. sezonda (bina koşulu), 4. seviyeye 2. sezon sonu - 3. sezonda, 5. seviyeye 4. sezonda çıkılıyor; menajerin 5. seviyesi 7-8. sezon (altyapı 5 ister). Eski düzende 3. maçta son seviye alınabiliyordu.
+- Futbolcu maaşı sekiz sezonda toplam giderin yaklaşık %12'si; en büyük kalem inşaat (gövde + düğüm ≈ 173 bin FM), sonra ekipler (aylık 36,6 bin + ücret 8 bin).
+- Antrenman değerleri (Dengeli program): ilk sezon sonu 60/68/56, dördüncü sezon 75/94/73, sekizinci 82/98/81. Yükleme programında taktik 1. sezon sonunda 82, 3. sezonda 100; moral 88-95.
+- Maç yorgunluğu 28 iken (5 sezonluk iki koşu, tohum 7): Dengeli programda maç günü yorgunluk 0-1 (sonuçlar yukarıdaki koşuyla aynı); Yükleme'de 13 → 3 → 2 → 0 (fizyoterapist ekibi büyüdükçe taşınıyor), antrenman sakatlığı ilk sezonda 3.
+
+**Denetlenmeyenler ve bilinen eksikler:**
+- Gerçek telefonda bakılmadı (iPhone paketi GitHub'da derlenir).
+- Aynı hesapta eski uygulama sürümü (TestFlight 1.0 (15) ve öncesi) taşınmış kaydı eski kurallarla işler; iki sürüm aynı hesapta karışık kullanılmamalı.
+- Online tabloları (gerçek ay, canlı sayaç) dokümanda duruyor, istemcide online yok.
+- Denge tek tohumlu koşulara dayanıyor. Tam yatırımda (ekip 5, tesis 3, Taktik odası) Dengeli program bile taktiği 98'e taşıyor; haftada 1 puanlık gerileme yüksek değerlerde zayıf kalıyor. Sim oyuncu orta zorlukta hemen her sezon şampiyon (tesisler olmadan da): ligin zorluğu bu paketin konusu değildi.
+- İngilizcede özellik adları (Oyun Kurucu, Çalımcı…) Türkçe kalıyor (eskiden beri).

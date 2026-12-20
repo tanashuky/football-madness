@@ -1,0 +1,29 @@
+const N = (id, tree, branch, need, cost, weeks, prev) => ({ id, tree, branch, need, cost, weeks, prev });
+export const NODES = [
+    // Stadyum · Ticari (gelir): bufeler seyirci basina 10 euro, otopark talep +%8, magaza aylik taraftar morali x 6.000 euro, localar bilet +%10, muze aylik 400.000 + kupa basina 100.000 euro
+    N('bufe', 'stadium', 'com', 2, 800, 1), N('otopark', 'stadium', 'com', 3, 1200, 2, 'bufe'), N('magaza', 'stadium', 'com', 4, 2000, 2, 'otopark'), N('loca', 'stadium', 'com', 6, 6000, 3, 'magaza'), N('muze', 'stadium', 'com', 8, 6000, 4, 'loca'),
+    // Stadyum · Tribun (ic saha etkisi): her dugum etkiyi buyutur; kale arkasi ve dev ekran notr taraftar moraline +3, koreografi ic saha galibiyetine +1, kapali tribun ic saha maglubiyetinde 1 az kayip
+    N('kalearkasi', 'stadium', 'trib', 2, 800, 1), N('ses', 'stadium', 'trib', 3, 1200, 2, 'kalearkasi'), N('koreo', 'stadium', 'trib', 5, 3000, 2, 'ses'), N('kapali', 'stadium', 'trib', 6, 6000, 3, 'koreo'), N('ekran', 'stadium', 'trib', 8, 6000, 4, 'kapali'),
+    // Stadyum · Zemin: drenaj yagmurun, zemin isitma karin zemin etkisini ic sahada yariya indirir; hibrit cim ic sahada sakatlik riskini %15 dusurur
+    N('drenaj', 'stadium', 'pitch', 2, 600, 1), N('hibrit', 'stadium', 'pitch', 4, 2500, 2, 'drenaj'), N('isitma', 'stadium', 'pitch', 5, 3500, 2, 'hibrit'),
+    // Altyapi · Tarama agi: bolge alt GG sinirini 2 yukseltir, ulke %25 ihtimalle bir genc fazla, yurt disi %15 ihtimalle yildiz aday (GG +6, bir ozellik)
+    N('bolge', 'academy', 'scout', 1, 1000, 1), N('ulke', 'academy', 'scout', 3, 3000, 2, 'bolge'), N('yurtdisi', 'academy', 'scout', 5, 7000, 4, 'ulke'),
+    // Antrenman tesisi · Saha: ikinci saha gunde 3 dilim, taktik odasi taktik ve uyum kazanci +%10, veri merkezi mac ici uyum suresi 5 dk yerine 3 dk
+    N('saha2', 'training', 'field', 1, 1500, 1), N('taktikoda', 'training', 'field', 2, 3000, 2, 'saha2'), N('veri', 'training', 'field', 3, 6000, 3, 'taktikoda'),
+    // Antrenman tesisi · Performans: kondisyon salonu fiziksel kazanc +%10, rejenerasyon dinlenme 20 yerine 30 siler, laboratuvar mac yorgunlugu -%10
+    N('kondisyon', 'training', 'perf', 1, 1500, 1), N('rejen', 'training', 'perf', 2, 3000, 2, 'kondisyon'), N('lab', 'training', 'perf', 3, 6000, 3, 'rejen'),
+    // Antrenman tesisi · Saglik: klinik sakatlik suresi -%15, hekimlik -%30 ve agir antrenman riski %5 yerine %3, havuz sakatliktan donenin yorgunlugunu sifirlar
+    N('klinik', 'training', 'health', 1, 1500, 1), N('hekim', 'training', 'health', 2, 3000, 2, 'klinik'), N('havuz', 'training', 'health', 3, 6000, 3, 'hekim'),
+];
+export const NODE = Object.fromEntries(NODES.map((n) => [n.id, n]));
+export const BRANCHES = { stadium: ['com', 'trib', 'pitch'], academy: ['scout'], training: ['field', 'perf', 'health'] };
+export const branchNodes = (tree, branch) => NODES.filter((n) => n.tree === tree && n.branch === branch);
+export const TREE_NODES = { stadium: NODES.filter((n) => n.tree === 'stadium').map((n) => n.id), academy: NODES.filter((n) => n.tree === 'academy').map((n) => n.id), training: NODES.filter((n) => n.tree === 'training').map((n) => n.id) };
+export const TRIBUNE = ['kalearkasi', 'ses', 'koreo', 'kapali', 'ekran'];
+export const SCHOOLS = ['cat', 'ger', 'ned', 'ita'];
+export const SCHOOL_TIER = [null, { need: 1, cost: 1500, weeks: 1 }, { need: 3, cost: 4000, weeks: 2 }, { need: 5, cost: 9000, weeks: 4 }];
+// ekiplerin 3., 4. ve 5. seviyesi ilgili dalin 1., 2. ve 3. binasini ister (20 Aralik): taktik -> Saha, fiziksel -> Performans,
+// fizyoterapist ve psikolojik destek -> Saglik, menajer -> altyapinin tarama agi
+export const STAFF_NODES = { tactic: ['saha2', 'taktikoda', 'veri'], physical: ['kondisyon', 'rejen', 'lab'], physio: ['klinik', 'hekim', 'havuz'], psych: ['klinik', 'hekim', 'havuz'], manager: ['bolge', 'ulke', 'yurtdisi'] };
+// govde yapim suresi (takvim haftasi), hedef seviyeye gore: Online tablosunun 0,6 kati, haftaya yuvarlanir
+export const TRUNK_WEEKS = { stadium: [0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 5], academy: [0, 1, 2, 4, 5, 7], training: [0, 1, 2, 4] };

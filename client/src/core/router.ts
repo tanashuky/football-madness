@@ -32,6 +32,7 @@ export function parentOf(s: string = R.screen, c: any = R.ctx): { s: string; c: 
   if (s === 'player') return { s: 'career', c: { tab: 'renew' } };
   if (s === 'room') return c.kind === 'mm' ? { s: 'mm', c: { mine: c.mine, opp: c.tpl, diff: c.diff, minutes: c.minutes } } : { s: 'career', c: { tab: 'match' } };
   if (s === 'report') return c && c.rep && c.rep.kind === 'career' ? { s: 'career', c: { tab: 'match' } } : { s: 'home', c: {} };
+  if (s === 'career' && c && c.tab === 'club' && c.sub === 'fac' && c.tree) return { s: 'career', c: { tab: 'club', sub: 'fac' } }; // tesis agaci -> tesisler
   return { s: 'home', c: {} }; // career, careerNew, mm
 }
 let armed = false; // tarayici gecmisinde tek nobetci kayit: telefonun geri tusu "ust ekran" olarak calisir

@@ -1,4 +1,5 @@
-// Tam sezon: yeni kullanıcı -> 4 takımlı lig -> bütün maçlar anında simüle -> sezon sonu -> yeni sezon -> kupa maçı -> kupa sekmesi
+// Tam sezon: yeni kullanıcı -> 4 takımlı lig -> her hafta Maça git -> hafta raporu -> maç odası -> anında simüle -> sezon sonu -> yeni sezon -> kupa maçı -> kupa sekmesi
+// Tek takvim (20 Aralık 2026): sezon 4 hazırlık + lig + 2 devre arası haftasıdır; ay sonu ödemeleri sayılır.
 const { chromium } = require('playwright'); const BASE = 'http://127.0.0.1:8765/football-madness/app/'; const OUT = '/home/claude/design/shots2';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
@@ -16,6 +17,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let guard = 0; guard < 40; guard++) {
       await pg.evaluate(() => window.FM.go('career', { tab: 'match', sub: 'fixture' })); await sleep(220);
       if (await K(() => window.FM.store.db.career.tw.open)) { if (n === 0 && label === 's2') await snap('s2-window'); await closeWindow(); continue; }
+      const goB = await pg.$('#sGo'); if (goB) { await goB.tap(); await sleep(300); if (n === 0) await snap(label + '-rapor'); continue; } // haftanın günleri işlenir, rapor açılır
       const room = await pg.$('#aFoot [data-go="room"]'); const bye = await pg.$('#sBye'); const again = await pg.$('#sAgain');
       if (again) break;
       if (bye) { await bye.tap(); await sleep(250); continue; }
@@ -28,13 +30,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await pg.tap('#aFoot .btn'); await sleep(250); n++;
     }
     return n; };
-  const n1 = await playAll('s1'); const s1 = await K(() => { const k = window.FM.store.db.career; return { week: k.league.week, weeks: k.league.fixtures.length, season: k.league.season, fm: k.fm, pts: k.league.table[0].pts }; });
+  const n1 = await playAll('s1'); const s1 = await K(() => { const k = window.FM.store.db.career; return { week: k.league.week, weeks: k.league.fixtures.length, season: k.league.season, fm: k.fm, pts: k.league.table[0].pts, cal: k.cal.w, pays: k.ledger.filter((l) => l.text === 'pwages').length, U: k.metrics.U }; });
   ok('1. sezon tamamlandı', s1.week === s1.weeks, JSON.stringify({ n1, ...s1 })); await snap('s1-end');
+  ok('takvim: 4 hazırlık + 6 lig + 2 devre arası = 12 hafta, 3 ay sonu ödemesi', s1.cal === 12 && s1.pays === 3, JSON.stringify({ cal: s1.cal, pays: s1.pays }));
   await pg.evaluate(() => window.FM.go('career', { tab: 'match', sub: 'table' })); await snap('s1-table');
   await pg.evaluate(() => window.FM.go('career', { tab: 'club', sub: 'mus' })); await snap('s1-museum-before');
   await pg.evaluate(() => window.FM.go('career', { tab: 'match', sub: 'fixture' })); await sleep(200); await pg.tap('#sAgain'); await sleep(1500); await snap('s2-start');
   const s2 = await K(() => { const k = window.FM.store.db.career; return { season: k.league.season, week: k.league.week, cup: !!k.cup, open: k.tw.open, roster: k.roster.length }; });
   ok('2. sezon başladı, kupa kuruldu', s2.season === 2 && s2.week === 0 && s2.cup, JSON.stringify(s2));
+  ok('yeni sezonda takvim sıfırdan başlar', await K(() => window.FM.store.db.career.cal.w === 0));
   await pg.evaluate(() => window.FM.go('career', { tab: 'club', sub: 'mus' })); await snap('s2-museum');
   const n2 = await playAll('s2'); const e2 = await K(() => { const k = window.FM.store.db.career; return { week: k.league.week, weeks: k.league.fixtures.length, cupLog: k.cup ? k.cup.log.length : -1, alive: k.cup && k.cup.alive, done: k.cup && k.cup.done }; });
   ok('2. sezon tamamlandı, kupa maçı oynandı', e2.week === e2.weeks && e2.cupLog > 0, JSON.stringify({ n2, ...e2 }));

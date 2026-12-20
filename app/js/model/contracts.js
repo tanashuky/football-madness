@@ -4,7 +4,7 @@
 // Kiralama: sure (sezon sonu / +1 / +2 sezon), maas paylasimi, istege bagli satin alma opsiyonu (kiralayan, sure bitmeden ya da bittiginde o tutara alir).
 import { FORM_POS } from '../engine.js';
 import { addLedger } from './career.js';
-import { ROSTER_MAX, ROSTER_MIN, freeNumber, marketValue, signFee, wageFor } from './manage.js';
+import { ROSTER_MAX, ROSTER_MIN, eff, freeNumber, marketValue, signFee, wageFor } from './manage.js';
 import { BOT_KEEP, moveToBot, refreshGG, round10, severance, verdict, wages } from './bots.js';
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++)
     h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) % 1000; };
@@ -40,7 +40,7 @@ export function ensureContracts(c) {
 // imza: sure ve madde secilebilir; dusuk madde maasi dusurur (1,5x: %10, 2x: %5), maddesiz %5 pahali
 export const clauseWage = (k) => (k === 1.5 ? 0.9 : k === 2 ? 0.95 : k === 0 ? 1.05 : 1);
 export function sign(c, p, years = defaultYears(p), clauseK) { p.end = c.league.season + Math.max(1, Math.min(maxYears(p), years)) - 1; delete p.loan; if (clauseK !== undefined) {
-    p.wage = Math.max(1, Math.round((p.wage || wageFor(p.gg)) * clauseWage(clauseK) * (1 - 0.03 * (c.staff.manager || 0))));
+    p.wage = Math.max(1, Math.round((p.wage || wageFor(p.gg)) * clauseWage(clauseK) * (1 - 0.03 * eff(c, 'manager'))));
     if (clauseK > 0)
         p.clause = round10(marketValue(p) * clauseK);
     else
@@ -72,7 +72,7 @@ export function releasePlayer(c, id) {
 // madde: dusuk madde kabul edersen maas talebi duser (1,5x: %10, 2x: %5), maddesiz sozlesme %5 pahali
 export const CLAUSES = [0, 1.5, 2, 3];
 export function renewDemand(c, p, clauseK) {
-    const k = (p.age >= 30 ? 1.15 : 1.05) * (1 - 0.03 * (c.staff.manager || 0)) * (clauseK === 1.5 ? 0.9 : clauseK === 2 ? 0.95 : clauseK === 0 ? 1.05 : 1);
+    const k = (p.age >= 30 ? 1.15 : 1.05) * (1 - 0.03 * eff(c, 'manager')) * (clauseK === 1.5 ? 0.9 : clauseK === 2 ? 0.95 : clauseK === 0 ? 1.05 : 1);
     return Math.max(p.wage || 0, Math.round(wageFor(p.gg) * k));
 }
 export const maxYears = (p) => (p.age >= 34 ? 1 : p.age >= 31 ? 2 : 5);
@@ -234,7 +234,7 @@ export function seasonEndContracts(c) {
     ensureContracts(c);
     const s = c.league.season;
     const out = [];
-    const mgr = (c.staff.manager || 0) > 0;
+    const mgr = eff(c, 'manager') > 0;
     for (const p of [...c.roster]) {
         if (!p.loan || p.loan.until > s)
             continue;

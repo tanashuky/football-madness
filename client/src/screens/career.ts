@@ -1,15 +1,15 @@
 // Kariyer: yeni kariyer kurulumu ve dort sekmeli kulup ekrani (Kulup · Takim · Mac · Transfer).
 // Yatay duzen: sekmeler solda seritte; ikinci seviye sekmeler ust seritte; icerik yan yana panolarda; ana dugme sag altta.
 import { $, html, raw, type Raw } from '../core/html.js';
-import { t, fmtNum, fmtDate, money } from '../core/i18n.js';
+import { t, fmtDec, fmtNum, money } from '../core/i18n.js';
 import { go, home, register, render, type Tab, type View } from '../core/router.js';
 import { store, save, takePendingDemoSquad } from '../core/store.js';
-import { announceDone, bindSeg, card, cd, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, segVal, segc, tag, toast } from '../core/ui.js';
+import { announceDone, bindSeg, card, confirmBox, infoBtn, kv, lay, pane, segVal, segc, tag, toast } from '../core/ui.js';
 import { crestSvg, type Badge } from '../core/crest.js';
 import { DIFFS } from '../model/templates.js';
 import { closeSeason, form, newCareer, nextFixture, order, rank, seasonDone, skipWeek, weekSeed, STADIUM_CAP } from '../model/career.js';
 import type { Career, League } from '../model/types.js';
-import { CAFE_SPEND, FAC_KEYS, FAC_MAX, INTENSITY, PARK_DEMAND, SESSIONS_PER_DAY, TRAIN_FAT, TRAIN_GAIN, academyUpkeep, facUpkeep, shopIncome, trainFatK, trainingUpkeep, upkeepAt, STAFF, building, coachWages, fmtLeft, playerWages, setStaff, staffWage, staffWages, ts, sessionsToday, startTraining, startUpgrade, tick, tmNeutral, trainMs, upgradeInfo, useBoost, type FacKey, type TrainKind } from '../model/manage.js';
+import { DAYS, avgFat, forecast, planId, slotsPerDay, tick, weekStart } from '../model/manage.js';
 import { DOCTRINES } from '../engine.js';
 import { ROUNDS, cupDue } from '../model/cup.js';
 import { track } from '../model/missions.js';
@@ -18,6 +18,8 @@ import { bindRenew, bindWindowBar, renewView, windowCard } from './transfer.js';
 import { TICKET_BASE, TICKET_STEPS, occupancy } from '../model/manage.js';
 import { grantCareer } from '../model/rewards.js';
 import { userShapes, userTeamIn } from '../model/club.js';
+import { bindBoost, bindClub, facView, finView, staffView } from './facilities.js';
+import { bindPlan, planView, reportView, weekToast } from './training.js';
 import { museumPanes } from './side.js';
 
 // lig takiminin armasi: 0 = kullanicinin kulubu (kendi arma ve forma secimiyle)
@@ -40,44 +42,22 @@ export const onCareerTab = (id: string) => go('career', { tab: id }, false);
 const LAST: Record<string, string> = {}; // sekmeye donunce son acik ikinci seviye sekme
 const formTags = (f: ('W' | 'D' | 'L')[]) => f.length ? html`${f.map((x) => tag(x === 'W' ? t('th.w') : x === 'D' ? t('th.d') : t('th.l'), x === 'W' ? 'g' : x === 'L' ? 'r' : ''))}` : html`<span class="muted">–</span>`;
 
-const left = (until: number) => cd(until); // canli geri sayim (oyun saati)
-const boostBtn = (what: string) => (store.db.rewards.boosts > 0 ? html`<button class="btn sm ghost" data-boost="${what}">⚡ ${t('mng.boost')}</button>` : html``);
-const ledgerText = (x: string) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, (ROUNDS as readonly string[]).indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
+const ROMAN = ['', 'I', 'II', 'III'];
+const ledgerText = (x: string) => { const [a, b, c2] = x.split(':'); return a === 'build' ? `${t('fac.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'node' ? t('node.' + b) : a === 'school' ? `${t('school.' + b)} · ${ROMAN[+c2] || c2}` : a === 'museum' ? t('node.muze') : a === 'refund' ? t('fin.refund') : a === 'scout' ? `${t('renew.scout')} (${t('scout.' + b)})` : a === 'buy' ? `${t('mng.buy')}: ${b}` : a === 'sell' ? `${t('mng.sell')}: ${b}` : a === 'upkeep' ? t(b === 'training' ? 'mng.upkeep.training' : 'mng.upkeep') : a === 'cafe' ? t('fin.cafe') : a === 'shop' ? t('fac.shop') : a === 'wages' ? t('staff.wages') : a === 'pwages' ? t('wage.players') : a === 'coach' ? t('coach.title') : a === 'mission' ? t('missions.title') : a === 'staff' ? `${t('staff.' + b)} → ${t('fac.level', { n: c2 })}` : a === 'sponsor' ? t('fin.sponsor') : a === 'prize' ? `${t('fin.prize')} (${t('career.rank', { n: b })})` : a === 'cup' ? `${t('cup.title.short')} · ${b === 'entry' ? t('cup.entry') : t('cup.r.' + Math.max(0, (ROUNDS as readonly string[]).indexOf(b))) + ' ' + (c2 || '')}` : a === 'signfee' ? `${t('pool.signfee.long')}: ${b}` : a === 'release' ? `${t('pl.release.btn')}: ${b}` : a === 'clause' ? `${t('cl.title')}: ${b}` : a === 'loanfee' || a === 'loanout' ? `${t('loan.tag')}: ${b}` : a === 'option' || a === 'optsold' ? `${t('loan.opt')}: ${b}` : /^\d+\.\d+ [HA] /.test(x) ? x.replace(' H ', ` ${t('career.home')} `).replace(' A ', ` ${t('career.away')} `) : x; };
 
 type Part = Pick<View, 'html' | 'subs' | 'onSub' | 'foot' | 'title'>;
 const subsOf = (tab: string, list: [string, string, number?][], on: string): Pick<View, 'subs' | 'onSub'> => ({ subs: list.map(([id, label, badge]) => ({ id, label, on: id === on, badge })), onSub: (id) => { LAST[tab] = id; go('career', { tab, sub: id }, false); } });
 
 // ---- Kulup: Ozet · Tesisler · Ekipler · Finans · Bilet · Muze ----
-function clubTab(k: Career, sub: string): Part {
+function clubTab(k: Career, sub: string, cx: any): Part {
   const l = k.league; const c = store.db.account!.club;
   const ds = decisions(k); const out = loanedOut(k); const mgr = (k.staff.manager || 0) > 0;
   const list: [string, string, number?][] = [['sum', t('club.sum'), ds.length || undefined], ['fac', t('club.facilities')], ['staff', t('club.staff')], ['fin', t('club.finance')], ['tk', t('tk.title')], ['mus', t('profile.trophies')]];
   let body: Raw;
-  if (sub === 'fac') {
-    const bld = building(k);
-    // alti kalem, iki sira: ustte tesisler (stadyum, altyapi, antrenman tesisi), altta stadyum eklentileri (otopark, kafe, taraftar magazasi)
-    const fac = (f: FacKey) => { const lv = k.facilities[f].level; const u = upgradeInfo(k, f); const busy = k.facilities[f].busyUntil; const addon = f === 'parking' || f === 'cafe' || f === 'shop';
-      const line = f === 'stadium' ? t('fac.cap', { cap: fmtNum(STADIUM_CAP[lv]) }) : f === 'academy' ? (lv ? t('fac.upkeep', { up: money(academyUpkeep(k)) }) : t('fac.academy.none.short'))
-        : f === 'training' ? (lv ? t('fac.training.line', { g: Math.round(TRAIN_GAIN * lv * 100) }) : t('fac.training.none'))
-        : f === 'parking' ? (lv ? t('fac.parking.line', { p: Math.round(PARK_DEMAND * lv * 100) }) : t('fac.parking.none'))
-        : f === 'cafe' ? (lv ? t('fac.cafe.line', { fm: money(CAFE_SPEND * lv) }) : t('fac.cafe.none')) : lv ? t('fac.shop.line', { fm: money(shopIncome(lv, k.tm)) }) : t('fac.shop.none');
-      const infoTxt = (f === 'stadium' ? t('fac.stadium.info', { cap: fmtNum(STADIUM_CAP[lv]), tm: Math.round(tmNeutral(k)) }) : f === 'academy' ? (lv ? t('fac.academy.info', { up: money(academyUpkeep(k)) }) : t('fac.academy.none'))
-        : f === 'training' ? t('fac.training.info', { g: Math.round(TRAIN_GAIN * 100), f: Math.round(TRAIN_FAT * 100) }) + (lv ? ' ' + t('fac.upkeep', { up: money(trainingUpkeep(k)) }) + '.' : '') : f === 'parking' ? t('fac.parking.info', { p: Math.round(PARK_DEMAND * 100) }) : f === 'cafe' ? t('fac.cafe.info', { fm: money(CAFE_SPEND) }) : t('fac.shop.info'))
-        + (addon ? ' ' + t('fac.addon.rule') : '') + ' ' + t('fac.rule');
-      return html`<section class="card fcard${addon ? ' addon' : ''}" data-fac="${f}"><h3><span class="nm">${t('fac.' + f)}</span>${infoBtn(t('fac.' + f), infoTxt)}<span class="lv">${lv}<small>/${FAC_MAX[f]}</small></span></h3>
-        <p class="muted small ln1">${line}</p>
-        <div class="end">${busy ? html`<div class="row" style="margin:0"><span class="tag o">🏗 ${t('fac.level', { n: lv + 1 })} · ${left(busy)}</span>${boostBtn('build')}</div>`
-          : !u ? html`<span class="tag g">${t('fac.max')}</span>`
-          : u.need ? html`<p class="muted small" style="margin:0">${money(u.cost)} · ${fmtLeft(u.ms)}</p><button class="btn" disabled>${t('fac.need', { n: u.need })}</button>`
-          : html`<p class="muted small" style="margin:0">${money(u.cost)} · ${fmtLeft(u.ms)}</p><button class="btn ${bld || k.fm < u.cost ? '' : 'soft'}" data-up="${f}" ${bld || k.fm < u.cost ? raw('disabled') : ''}>${t('fac.upgrade.to', { n: u.to })}</button>`}</div></section>`; };
-    body = html`<div class="facs six">${FAC_KEYS.map(fac)}</div>`;
-  } else if (sub === 'staff') {
-    body = lay('c1', pane('', card(html`${t('club.staff')} <small>${t('staff.sub', { w: money(staffWages(k)), ts: ts(k) })}</small>`, html`<div class="staffgrid">${STAFF.map((sk) => html`<div class="srowx"><span class="who">${t('staff.' + sk)}${infoBtn(t('staff.' + sk), t('staff.fx.' + sk))}</span><select class="stf" data-k="${sk}" aria-label="${t('staff.' + sk)}">${[0, 1, 2, 3, 4, 5].map((lv) => html`<option value="${lv}" ${lv === k.staff[sk] ? raw('selected') : ''}>${lv ? `${t('fac.level', { n: lv })} · ${money(staffWage(lv))}` : t('fac.none')}</option>`)}</select></div>`)}</div>`, 'grow', t('staff.rule'))));
-  } else if (sub === 'fin') {
-    body = lay('c12',
-      pane('', card(t('club.finance'), html`<div class="fin"><div class="total">${money(k.fm)}</div></div><div class="kvs">${kv(t('fin.tm'), '%' + Math.round(k.tm))}${kv(t('fin.occ.short'), '%' + Math.round(occupancy(k) * 100))}${kv(t('wage.players'), money(playerWages(k)))}${kv(t('staff.wages'), money(staffWages(k)))}${kv(t('coach.title'), money(coachWages(k)))}${kv(t('fin.facUpkeep'), money(facUpkeep(k)))}</div><p class="muted small">${t('fin.weekly.short')}</p>`, 'grow')),
-      pane('', card(t('fin.ledger'), k.ledger.length ? html`<div class="list compact">${k.ledger.slice(0, 20).map((e) => html`<div class="li static"><div><div class="nm">${ledgerText(e.text)}</div><div class="sub">${fmtDate(e.t)}</div></div><div class="gg ${e.fm >= 0 ? 'pos' : 'neg'}">${e.fm >= 0 ? '+' : ''}${money(e.fm)}</div></div>`)}</div>` : html`<p class="empty">${t('finance.empty.short')}</p>`, 'grow')));
-  } else if (sub === 'tk') {
+  if (sub === 'fac') body = facView(k, cx);
+  else if (sub === 'staff') body = staffView(k);
+  else if (sub === 'fin') body = finView(k, ledgerText);
+  else if (sub === 'tk') {
     body = lay('c12',
       pane('', card(t('tk.price'), html`<select id="tkPrice" aria-label="${t('tk.price')}">${TICKET_STEPS.map((x) => html`<option value="${x}" ${x === k.ticket ? raw('selected') : ''}>${money(TICKET_BASE * x)}</option>`)}</select>
         <div class="kvs">${kv(t('fin.tm'), '%' + Math.round(k.tm))}${kv(t('fac.cap.short'), fmtNum(STADIUM_CAP[k.facilities.stadium.level]))}</div>`, 'grow', t('tk.desc'))),
@@ -95,31 +75,29 @@ function clubTab(k: Career, sub: string): Part {
   }
   return { html: body, ...subsOf('club', list, sub) };
 }
-// ---- Takim: durum · kadro (dizilisin kucuk sahasi) · antrenman ----
-const TRAIN_KINDS: TrainKind[] = ['cohesion', 'tactic', 'physical', 'individual', 'rest'];
-function teamTab(k: Career, c: any): Part {
-  const tt = k.team; const m = k.metrics; const job = k.train.job; const n = sessionsToday(k);
-  const fat = Math.round(k.roster.reduce((a, p) => a + p.fatigue, 0) / k.roster.length);
-  const bar = (lab: string, v: number) => html`<div class="meter"><span>${lab}</span><div class="k"><i style="width:${Math.round(v)}%"></i></div><b>${v.toFixed(1)}</b></div>`;
-  const kind: TrainKind = c.tk || 'cohesion'; const lv = c.tl ?? 1; const I = INTENSITY[lv]; const picks: string[] = Array.isArray(c.tp) ? c.tp.filter((id: string) => k.roster.some((p) => p.id === id)) : [];
+// ---- Takim: Durum (degerler, kadro, bu haftanin ozeti) · Antrenman (haftalik program) ----
+function teamTab(k: Career, sub: string): Part {
+  const list: [string, string, number?][] = [['state', t('team.state')], ['plan', t('team.training')]];
+  if (sub === 'plan') return { ...planView(k), ...subsOf('team', list, 'plan') };
+  const tt = k.team; const m = k.metrics; const fat = Math.round(avgFat(k));
+  const bar = (lab: string, v: number) => html`<div class="meter"><span>${lab}</span><div class="k"><i style="width:${Math.round(v)}%"></i></div><b>${fmtDec(v)}</b></div>`;
   const club = store.db.account!.club; const team = userTeamIn(club, k.roster, tt); const shape = userShapes(tt).def;
   const mini = html`<div class="pitchmini ro">${shape.map(([x, y], i) => html`<div class="dot" style="left:${(x / 105) * 100}%;top:${(y / 68) * 100}%;background:${team.color}">${team.players[i].num}</div>`)}</div>`;
-  const effect = `${t('train.effect.' + kind)} · ${fmtLeft(trainMs(kind, lv))}${kind === 'rest' ? '' : ` · ${t('squad.fatigue')} +${Math.round((kind === 'cohesion' ? I.fat / 2 : I.fat) * trainFatK(k) * 10) / 10}`}`;
-  const train = job ? html`<div class="row" style="margin-top:0"><span class="tag o">${t('train.' + job.kind)}${job.kind === 'rest' ? '' : ' · ' + t('train.lv.' + job.level)} · ${left(job.until)}</span>${boostBtn('train')}</div>`
-    : html`<div class="wz" style="gap:8px">${segc(t('train.kind'), 'trKind', TRAIN_KINDS.map((x) => [x, t('train.' + x)] as [string, string]), kind, 'wrap')}${kind === 'rest' ? '' : segc(t('train.level'), 'trLv', [0, 1, 2].map((x) => [x, t('train.lv.' + x)] as [number, string]), lv)}
-        ${kind === 'individual' ? html`<button class="btn two wide" id="trPick"><span>${picks.length ? picks.map((id) => k.roster.find((p) => p.id === id)?.name || '').filter(Boolean).join(', ') : t('train.pick')}</span><small>${picks.length}/3</small></button>` : ''}</div>`;
-  return { title: t('tab.team'), html: lay('c2a',
+  const f = forecast(k); const pid = planId(k); const n = slotsPerDay(k); const slots = k.plan.flatMap((d) => d.slice(0, n)).filter(Boolean);
+  const week = card(t('team.week'), html`<div class="kvs one">${kv(t('plan.tpl'), t(pid ? 'plan.tpl.' + pid : 'plan.tpl.custom'))}${kv(t('team.week.load'), t('team.week.n', { a: slots.filter((x) => x!.k !== 'rest').length, r: slots.filter((x) => x!.k === 'rest').length }))}${kv(t('plan.fore'), `${t('met.fat')} ${Math.round(f.fat[DAYS])}`)}</div>`, 'grow', t('plan.info'));
+  return { html: lay('c2a',
       pane('', card(t('team.metrics'), html`${bar(t('met.U'), m.U)}${bar(t('met.T'), m.T)}${bar(t('met.F'), m.F)}${bar(t('met.M'), m.M)}${bar(t('met.fat'), fat)}`, 'grow', t('met.desc'))),
       pane('fix', card(html`${t('team.squad')} <small>${k.roster.length}</small>`, html`${mini}<p class="muted small" style="margin-bottom:0">${tt.formation} → ${tt.formationAtt || tt.formation} · ${DOCTRINES[tt.doctrine].label}</p>`, 'grow'),
         html`<div class="pfoot"><button class="btn" data-go="squad">${t('team.squad')}</button><button class="btn" data-go="tactics">${t('match.tactic')}</button></div>`),
-      pane('', card(html`${t('team.training')} <small>${t('train.today', { n, max: SESSIONS_PER_DAY })}</small>`, html`${train}${!job && k.train.last ? html`<p class="muted small">${t('train.last')}: ${t('train.' + k.train.last.kind)} ${k.train.last.text === 'rest' ? '' : k.train.last.text}</p>` : ''}`, 'grow', job ? t('train.running') : effect))),
-    foot: job ? undefined : html`<button class="btn prim" id="trGo" ${n >= SESSIONS_PER_DAY ? raw('disabled') : ''}>${n >= SESSIONS_PER_DAY ? t('train.limit') : t('train.start')}</button>` };
+      pane('', week)),
+    foot: html`<button class="btn prim" id="tPlan">${t('plan.title')}</button>`, ...subsOf('team', list, 'state') };
 }
 // ---- Mac: Fikstur · Puan durumu · Kupa; sagda siradaki is ve ana dugme ----
 function matchTab(k: Career, sub: string): Part {
   const l = k.league; const done = seasonDone(l); const nxt = nextFixture(l); const ord = order(l);
   const cup = k.cup; const due = cupDue(k);
-  const list: [string, string, number?][] = [['fixture', t('match.fixture')], ['table', t('match.table')]]; if (cup) list.push(['cup', t('cup.title.short')]);
+  const rep = k.weekDone && k.report && !k.tw.open && !done ? k.report : null; // haftanin gunleri islendi, mac bekleniyor
+  const list: [string, string, number?][] = []; if (rep) list.push(['rep', t('rep.title')]); list.push(['fixture', t('match.fixture')], ['table', t('match.table')]); if (cup) list.push(['cup', t('cup.title.short')]);
   let side: Raw; let foot: Raw | undefined;
   const fx = (a: Raw, b: Raw) => html`<div class="fxt">${a}${b}</div>`;
   if (k.tw.open) { const w = windowCard(k); side = w.card; foot = w.foot; }
@@ -131,13 +109,15 @@ function matchTab(k: Career, sub: string): Part {
     side = html`<section class="card hero nextc col grow"><span class="lab">${t('career.seasonend')}</span><div class="fxt"><span>${t('career.rank', { n: rank(l) })}</span></div><span class="muted small">${t('career.result', { w: l.table[0].w, d: l.table[0].d, l: l.table[0].l, gf: l.table[0].gf, ga: l.table[0].ga })}</span><div class="end" style="padding-top:10px"><button class="btn ghost danger sm wide" id="sDel">${t('career.endleague')}</button></div></section>`;
     foot = html`<button class="btn prim" id="sAgain">${t('career.newseason.short')}</button>`;
   } else if (nxt) {
-    const me = teamChip(l, 0, 22, 'me'), op = teamChip(l, nxt.oppIdx, 22);
-    side = html`<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })} · ${nxt.home ? t('career.home') : t('career.away')}</span>${nxt.home ? fx(me, op) : fx(op, me)}<span class="muted small">${t('career.form')}: ${formTags(form(l, nxt.oppIdx))}</span></section>`;
-    foot = html`<button class="btn prim" data-go="room" data-ctx='${JSON.stringify({ kind: 'career', oppIdx: nxt.oppIdx, home: nxt.home, week: l.week + 1, minutes: k.minutes, diff: k.diff, seed: weekSeed(l) })}'>${t('career.room')}</button>`;
+    const me = teamChip(l, 0, 22, 'me'), op = teamChip(l, nxt.oppIdx, 22); const pid = planId(k);
+    side = html`<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })} · ${nxt.home ? t('career.home') : t('career.away')}</span>${nxt.home ? fx(me, op) : fx(op, me)}<span class="muted small">${t('career.form')}: ${formTags(form(l, nxt.oppIdx))}</span>${rep ? '' : html`<span class="muted small gohint">${t('career.go.hint', { tpl: t(pid ? 'plan.tpl.' + pid : 'plan.tpl.custom') })}</span>`}</section>`;
+    // "Maca git": haftanin gunleri (antrenman programi, insaat, scout) islenir, hafta raporu acilir; mac odasi rapordan sonra
+    foot = rep ? html`<button class="btn prim" data-go="room" data-ctx='${JSON.stringify({ kind: 'career', oppIdx: nxt.oppIdx, home: nxt.home, week: l.week + 1, minutes: k.minutes, diff: k.diff, seed: weekSeed(l) })}'>${t('career.room')}</button>` : html`<button class="btn prim" id="sGo">${t('career.go')}</button>`;
   } else {
     side = html`<section class="card hero nextc grow"><span class="lab">${t('career.week', { n: l.week + 1 })}</span><div class="fxt"><span>${t('career.bye.short')}</span></div></section>`;
     foot = html`<button class="btn prim" id="sBye">${t('career.skipweek')}</button>`;
   }
+  if (sub === 'rep' && rep) { const rv = reportView(k, rep); return { html: lay('ca', pane('', rv.main), pane('', rv.side)), foot, ...subsOf('match', list, sub) }; }
   let main: Raw;
   if (sub === 'table') main = card('', html`<table class="tbl"><tr><th>#</th><th class="l">${t('th.team')}</th><th>${t('th.p')}</th><th>${t('th.w')}</th><th>${t('th.d')}</th><th>${t('th.l')}</th><th>${t('th.ga')}</th><th>${t('th.av')}</th><th>${t('th.pts')}</th></tr>${ord.map((i, r) => { const row = l.table[i]; return html`<tr class="${i === 0 ? 'me' : ''} ${r === 0 ? 'up' : ''}"><td>${r + 1}</td><td class="l">${crestSvg(badgeOf(l, i), 18)}${l.teams[i].name}</td><td>${row.p}</td><td>${row.w}</td><td>${row.d}</td><td>${row.l}</td><td>${row.gf}:${row.ga}</td><td>${row.gf - row.ga}</td><td><b>${row.pts}</b></td></tr>`; })}</table>`, 'grow');
   else if (sub === 'cup' && cup) main = card(html`${t('cup.' + cup.kind)} <small>${cup.done ? t('cup.title') : cup.alive ? t('cup.r.' + cup.round) : t('cup.out')}</small>`, html`${cup.log.length ? cup.log.map((g) => html`<div class="ev"><div class="t">${g.gf}–${g.ga}</div><div>${t('cup.r.' + g.round)} · ${g.opp}${g.pens ? ` (${g.pens[0]}–${g.pens[1]} ${t('cup.pens')})` : ''} ${tag(g.win ? t('th.w') : t('th.l'), g.win ? 'g' : 'r')}</div></div>`) : ''}${cup.alive && !cup.done ? html`<p class="muted">${t('career.next')}: ${cup.opps[cup.round].name} · ${due ? t('cup.now') : t('cup.later')}</p>` : ''}`, 'grow', t('cup.knockout'));
@@ -148,37 +128,19 @@ register('career', (c) => {
   const k = store.db.career; if (!k) { go('home', {}, false); return { html: '' }; }
   const tab: string = c.tab || 'match';
   const done = tick(k); if (done.length) { save(); setTimeout(() => announceDone(done), 50); }
-  const defSub = tab === 'club' ? 'sum' : tab === 'match' ? 'fixture' : '';
+  const defSub = tab === 'club' ? 'sum' : tab === 'match' ? 'fixture' : tab === 'team' ? 'state' : '';
   let sub: string = c.sub || LAST[tab] || defSub; if (tab === 'match' && sub === 'cup' && !k.cup) sub = 'fixture';
-  const part: Part = tab === 'club' ? clubTab(k, sub) : tab === 'team' ? teamTab(k, c) : tab === 'renew' ? renewView(k) : matchTab(k, sub);
-  return { ...part, back: false, tabs: careerTabs(tab), onTab: onCareerTab, after: () => {
-    const bye = $('sBye'); if (bye) bye.onclick = () => { skipWeek(k); save(); render(); };
+  if (tab === 'match') { const pend = !!(k.weekDone && k.report && !k.tw.open && !seasonDone(k.league)); if (sub === 'rep' && !pend) { sub = 'fixture'; LAST.match = ''; } else if (pend && !c.sub && !LAST.match) sub = 'rep'; }
+  const part: Part = tab === 'club' ? clubTab(k, sub, c) : tab === 'team' ? teamTab(k, sub) : tab === 'renew' ? renewView(k) : matchTab(k, sub);
+  return { ...part, back: tab === 'club' && sub === 'fac' && !!c.tree, tabs: careerTabs(tab), onTab: onCareerTab, after: () => {
+    const bye = $('sBye'); if (bye) bye.onclick = () => { skipWeek(k); save(); const msg = k.report ? weekToast(k.report) : ''; if (msg) toast(msg, 'ok'); render(); };
+    const goB = $('sGo'); if (goB) goB.onclick = () => { const rep = weekStart(k); if (rep.rows.some((r) => r.k !== 'rest')) track(store.db, { t: 'train' }); LAST.match = 'rep'; save(); go('career', { tab: 'match', sub: 'rep' }, false); };
+    const tPlan = $('tPlan'); if (tPlan) tPlan.onclick = () => { LAST.team = 'plan'; go('career', { tab: 'team', sub: 'plan' }, false); };
     const ag = $('sAgain'); if (ag) ag.onclick = () => { const r = rank(k.league); const cs = closeSeason(k); const youths = cs.youths; setTimeout(() => { toast(t('fin.prize.toast', { fm: money(cs.prize), n: cs.scouts }), 'ok'); for (const x of cs.left.slice(0, 5)) { const [a, n] = x.split('|'); toast(t('se.' + a, { name: n }), a === 'left' || a === 'back' ? '' : 'ok'); } if (youths.length) toast(t('academy.new', { n: youths.length }), 'ok'); toast(t('cup.entered', { cup: t('cup.' + k.cup!.kind) }), 'ok'); }, 400); if (r === 1) { const pp = grantCareer(store.db.rewards, 'title'); if (pp) toast(t('report.reward', { pp }), 'ok'); } save(); toast(t('career.season', { n: k.league.season }), 'ok'); render(); };
     const root = $('aBody')!; const re = (msg?: string, kind: '' | 'ok' | 'err' = 'ok') => { save(); if (msg) toast(msg, kind); render(); };
     const fail = (r: string) => toast(t('mng.err.' + r), 'err');
-    // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
-    for (const b of root.querySelectorAll<HTMLElement>('[data-up]')) b.onclick = async () => { const f = b.dataset.up as FacKey; const u = upgradeInfo(k, f); if (!u) return; const upk = upkeepAt(f, u.to);
-      const rows: [string, string][] = [[t('pay.cost'), money(u.cost)], [t('pay.time'), fmtLeft(u.ms)]]; if (upk) rows.push([t('pay.weekly'), money(upk)]); rows.push([t('pay.cash'), money(k.fm - u.cost)]);
-      if (!(await confirmPay(`${t('fac.' + f)} → ${t('fac.level', { n: u.to })}`, rows, t('pay.note.build')))) return;
-      const r = startUpgrade(k, f); if (r === 'ok') re(t('fac.started')); else fail(r); };
-    for (const b of root.querySelectorAll<HTMLElement>('[data-boost]')) b.onclick = async () => { if (!(await confirmPay(t('mng.boost'), [[t('pay.boost.left'), String(store.db.rewards.boosts)]], t('pay.note.boost')))) return; if (useBoost(k, store.db.rewards, b.dataset.boost as any)) re(t('mng.boosted')); };
-    for (const el of root.querySelectorAll<HTMLSelectElement>('.stf')) el.onchange = async () => { const sk = el.dataset.k as (typeof STAFF)[number]; const lv = +el.value, cur = k.staff[sk]; if (lv === cur) return;
-      const title = `${t('staff.' + sk)} → ${lv ? t('fac.level', { n: lv }) : t('fac.none')}`; const wages: [string, string] = [t('pay.wage'), `${money(staffWage(cur))} → ${money(staffWage(lv))}`];
-      const yes = lv > cur ? await confirmPay(title, [[t('pay.fee.sign'), money(2 * staffWage(lv))], wages, [t('pay.cash'), money(k.fm - 2 * staffWage(lv))]], t('pay.note.staff.up'))
-        : await confirmPay(title, [wages], t('pay.note.staff.down'), t('btn.confirm'), true);
-      if (!yes) { render(); return; } // vazgecildi: secim eski seviyeye doner
-      const r = setStaff(k, sk, lv); if (r === 'ok') re(t('toast.saved')); else { if (r === 'fm') fail('fm'); render(); } };
-    if (tab === 'team') {
-      bindSeg(root, (kk, v) => { if (kk === 'trKind') go('career', { ...c, tk: v }, false); else if (kk === 'trLv') go('career', { ...c, tl: +v }, false); });
-      const tp = $('trPick'); if (tp) tp.onclick = () => {
-        let sel: string[] = Array.isArray(c.tp) ? [...c.tp] : [];
-        openSheet(t('train.pick'), html`<div class="list compact">${[...k.roster].sort((a, b) => a.age - b.age).map((p) => html`<button class="li ${sel.includes(p.id) ? 'sel' : ''}" data-id="${p.id}"><div class="num">${p.num}</div><div><div class="nm">${p.name}</div><div class="sub">${p.natPos} · ${p.age} ${t('squad.age')}</div></div><div class="gg">${Math.round(p.gg)}</div></button>`)}</div>`, (sh, close) => {
-          for (const b of sh.querySelectorAll<HTMLElement>('.li[data-id]')) b.onclick = () => { const id = b.dataset.id!; if (sel.includes(id)) sel = sel.filter((x) => x !== id); else if (sel.length >= 3) { toast(t('train.pick.max'), 'err'); return; } else sel.push(id); b.classList.toggle('sel', sel.includes(id)); };
-          sh.querySelector<HTMLElement>('#trPickOk')!.onclick = () => { close(); go('career', { ...c, tp: sel }, false); };
-        }, html`<button class="btn prim" id="trPickOk">${t('btn.ok')}</button>`);
-      };
-      const tg = $('trGo'); if (tg) tg.onclick = () => { const r = startTraining(k, (segVal(root, 'trKind') || 'cohesion') as TrainKind, +(segVal(root, 'trLv') || 0), Array.isArray(c.tp) ? c.tp : []); if (r === 'ok') track(store.db, { t: 'train' }); if (r === 'ok') re(t('train.started')); else fail(r); };
-    }
+    bindBoost(root, k, re); if (tab === 'club') bindClub(root, k, c, re, fail);
+    if (tab === 'team' && sub === 'plan') bindPlan(root, k, re);
     if (tab === 'renew') bindRenew(root, k, re, fail); else bindWindowBar(k);
     const tp = $('tkPrice') as HTMLSelectElement | null; if (tp) tp.onchange = () => { k.ticket = +tp.value; re(t('toast.saved')); };
     const del = $('sDel'); if (del) del.onclick = async () => { if (await confirmBox(t('career.endleague.confirm'), t('career.endleague'), true)) { store.db.career = null; save(); home(); } };

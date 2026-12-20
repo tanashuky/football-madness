@@ -63,7 +63,7 @@ const [W, H] = (process.env.SIZE || '852x393').split('x').map(Number); const LAN
   ok('seçim cihazda saklanır', await pg.evaluate(() => JSON.parse(localStorage.getItem('fm.mm.pick')).weather === 'heat'));
   // kariyer: hava secilmez, mac acik havada oynanir
   await pg.evaluate(() => { const k = window.FM.store.db.career; window.FM.go('career', { tab: 'match' }); }); await sleep(300);
-  const play = await pg.$('#cPlay, [data-go="room"]'); if (play) { await play.click(); await sleep(300); }
+  { const g = await pg.$('#sGo'); if (g) { await g.click(); await sleep(300); } } const play = await pg.$('#cPlay, [data-go="room"]'); if (play) { await play.click(); await sleep(300); }
   if ((await scr()) === 'room') {
     const NAMES = LANG === 'en' ? { clear: 'Clear', rain: 'Rain', snow: 'Snow', wind: 'Windy', heat: 'Hot' } : { clear: 'Açık', rain: 'Yağmurlu', snow: 'Karlı', wind: 'Rüzgârlı', heat: 'Sıcak' };
     const cw = await pg.evaluate(async () => { const C = await import('./js/model/career.js'); const k = window.FM.store.db.career; const cnt = {}; const sv = [k.league.season, k.league.week];

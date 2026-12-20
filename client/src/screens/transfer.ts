@@ -7,7 +7,9 @@ import { store, save } from '../core/store.js';
 import { card, cd, chk, confirmBox, confirmPay, infoBtn, kv, lay, openSheet, pane, sel, tag, toast } from '../core/ui.js';
 import type { Career, RosterPlayer } from '../model/types.js';
 import { FREE_WAGE } from '../model/manage.js';
-import { ROSTER_MAX, SCOUTS, fmtLeft, marketValue, overpaid, scoutCost, scoutMs, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
+import { ROSTER_MAX, SCOUTS, SCOUT_WEEKS, eff, marketValue, monthly, overpaid, planId, scoutCost, sellPrice, signFound, startScout, wageFor } from '../model/manage.js';
+import { leftText, weekToast } from './training.js';
+const mw = (u: number) => money(monthly(u)); // maas birimi -> aylik tutar (ekranda her yerde aylik maas gosterilir)
 import { acceptBid, acceptCounter, buyNow, canDeal, declineBid, findMarket, listPlayer, market, nextWeek, offerOf, promoteYouth, quickSell, sendOffer, skipWindow, unlist, withdrawOffer } from '../model/transfer.js';
 import { track } from '../model/missions.js';
 import { CLAUSES, LOAN_FEES, clauseWage, exerciseOption, loanFee, maxYears, payClause, releasePlayer, renew, renewDemand } from '../model/contracts.js';
@@ -26,7 +28,7 @@ const COLS: Record<string, Col> = {
   age: { k: 'age', label: 'col.age', num: true, get: (r) => r.p.age, show: (r) => String(r.p.age) },
   gg: { k: 'gg', label: 'col.gg', num: true, get: (r) => r.p.gg, show: (r) => html`<b>${Math.round(r.p.gg)}</b>` },
   trait: { k: 'trait', label: 'col.trait', get: (r) => r.p.traits.length, show: (r) => r.p.traits.join(', ') || '–' },
-  wage: { k: 'wage', label: 'col.wage', num: true, get: (r) => r.p.wage || 0, show: (r) => html`<span class="${overpaid(r.p) ? 'neg' : ''}">${money(r.p.wage || 0)}</span>` },
+  wage: { k: 'wage', label: 'col.wage', num: true, get: (r) => r.p.wage || 0, show: (r) => html`<span class="${overpaid(r.p) ? 'neg' : ''}">${mw(r.p.wage || 0)}</span>` },
   value: { k: 'value', label: 'col.value', num: true, get: (r) => marketValue(r.p), show: (r) => money(marketValue(r.p)) },
   price: { k: 'price', label: 'col.price', num: true, get: (r) => r.price || 0, show: (r) => r.price ? html`<b>${money(r.price)}</b>${r.club ? '' : html` <small class="muted">${t('pool.signfee')}</small>`}` : html`<span class="muted">${t('pool.ask')}</span>` },
   end: { k: 'end', label: 'col.end', num: true, get: (r) => (r.p.loan ? r.p.loan.until : r.p.end || 0), show: (r) => r.p.loan ? tag(t('loan.tag'), 'o') : r.p.end ? t('con.until', { s: r.p.end }) : '–' },
@@ -47,7 +49,7 @@ const twNextLabel = (k: Career) => (k.tw.closing ? t('tw.finish') : k.tw.week >=
 const twCounts = (k: Career) => { const tw = k.tw; const pend = tw.offers.filter((o) => o.state === 'pending').length, wait = tw.offers.filter((o) => o.state === 'counter').length + tw.listings.filter((l) => !!l.offer).length; return [pend ? t('tw.pending', { n: pend }) : '', wait ? t('tw.waiting', { n: wait }) : ''].filter(Boolean).join(' · '); };
 export function windowCard(k: Career): { card: Raw; foot: Raw } {
   const tw = k.tw;
-  return { card: html`<section class="card hero nextc col grow"><span class="lab">${t('tw.name')}${infoBtn(t('tw.name'), tw.closing ? t('tw.closing.desc') : t('tw.desc'))}</span><div class="fxt"><span>${tw.closing ? t('tw.closing.short') : `${t('tw.' + tw.kind)} · ${t('tw.weekof', { w: tw.week, n: tw.weeks })}`}</span></div><span class="muted small">${twCounts(k)}</span>
+  return { card: html`<section class="card hero nextc col grow"><span class="lab">${t('tw.name')}${infoBtn(t('tw.name'), tw.closing ? t('tw.closing.desc') : t('tw.desc'))}</span><div class="fxt"><span>${tw.closing ? t('tw.closing.short') : `${t('tw.' + tw.kind)} · ${t('tw.weekof', { w: tw.week, n: tw.weeks })}`}</span></div><span class="muted small">${twCounts(k)}</span>${tw.closing ? '' : html`<span class="muted small gohint">${t('tw.cal.hint', { tpl: t(planId(k) ? 'plan.tpl.' + planId(k) : 'plan.tpl.custom') })}</span>`}
       ${tw.closing ? '' : html`<div class="end" style="padding-top:10px"><button class="btn ghost sm wide" id="twSkip">${t('tw.skip')}</button></div>`}</section>`,
     foot: html`<button class="btn prim" id="twNext">${twNextLabel(k)}</button>` };
 }
@@ -57,9 +59,10 @@ function windowLine(k: Career): Raw {
     ${tw.closing ? '' : html`<button class="btn sm ghost" id="twSkip">${t('tw.skip')}</button>`}<button class="btn sm soft" id="twNext">${twNextLabel(k)}</button></div>`;
 }
 export function bindWindowBar(k: Career) {
-  const say = (r: string) => { save(); toast(r === 'closed' ? t('tw.done') : r === 'closing' ? t('tw.closing') : t('tw.week', { w: k.tw.week }), 'ok'); render(); };
-  const n = $('twNext'); if (n) n.onclick = () => say(nextWeek(k));
-  const s = $('twSkip'); if (s) s.onclick = async () => { if (await confirmBox(t('tw.skip.confirm'), t('tw.skip'))) say(skipWindow(k)); };
+  // donem haftasi takvim haftasidir: antrenman programi islenir (kisa ozet), ay sonu odemesi gibi bildirimler ekran cizilirken gosterilir
+  const say = (r: string, w0?: number) => { save(); toast(r === 'closed' ? t('tw.done') : r === 'closing' ? t('tw.closing') : t('tw.week', { w: k.tw.week }), 'ok'); if (k.report && w0 !== undefined && k.cal.w !== w0) { if (k.report.rows.some((r) => r.k !== 'rest')) track(store.db, { t: 'train' }); const m = weekToast(k.report); if (m) toast(m); } render(); };
+  const n = $('twNext'); if (n) n.onclick = () => { const w0 = k.cal.w; say(nextWeek(k), w0); };
+  const s = $('twSkip'); if (s) s.onclick = async () => { if (await confirmBox(t('tw.skip.confirm'), t('tw.skip'))) { const w0 = k.cal.w; say(skipWindow(k), w0); } };
 }
 const left = (until: number) => cd(until); // canli geri sayim (oyun saati)
 const poolRows = (k: Career): { rows: Row[]; all: number } => {
@@ -112,9 +115,9 @@ export function renewView(k: Career): Part {
       pane('', card(t('tw.mylist.short'), html`${bids.length ? html`<div class="list compact">${bids}</div>` : html`<p class="empty">${t('tw.mylist.none.short')}</p>`}<div class="end" style="padding-top:8px">${chk('noBids', t('bid.auto.short'), !!k.noBids)}</div>`, 'col grow', t('bid.auto.team'))))}</div>`;
   } else if (V.sub === 'scout') {
     const sc = k.scout; const full = k.roster.length >= ROSTER_MAX;
-    body = wrap(lay('c1', pane('', card(html`${t('renew.scout')} <small>${t('mng.roster', { n: k.roster.length, max: ROSTER_MAX })}</small>`, sc.found ? html`<div class="li" data-go="player" data-ctx='{"id":"${sc.found.id}","src":"scout"}'><div class="num">${sc.found.natPos}</div><div><div class="nm">${sc.found.name}</div><div class="sub">${t('squad.gg')} ${Math.round(sc.found.gg)} · ${sc.found.age} ${t('squad.age')} · ${money(sc.found.wage || 0)}${sc.found.traits.map((x) => ' · ' + x).join('')}</div></div><div class="gg">${money(marketValue(sc.found))}</div></div>
+    body = wrap(lay('c1', pane('', card(html`${t('renew.scout')} <small>${t('mng.roster', { n: k.roster.length, max: ROSTER_MAX })}</small>`, sc.found ? html`<div class="li" data-go="player" data-ctx='{"id":"${sc.found.id}","src":"scout"}'><div class="num">${sc.found.natPos}</div><div><div class="nm">${sc.found.name}</div><div class="sub">${t('squad.gg')} ${Math.round(sc.found.gg)} · ${sc.found.age} ${t('squad.age')} · ${mw(sc.found.wage || 0)}${sc.found.traits.map((x) => ' · ' + x).join('')}</div></div><div class="gg">${money(marketValue(sc.found))}</div></div>
         <div class="row"><button class="btn soft" id="scSign" ${full || !canDeal(k) ? raw('disabled') : ''}>${t('scout.sign')}</button><button class="btn ghost" id="scDrop">${t('scout.drop')}</button>${canDeal(k) ? '' : html`<span class="muted small">${t('scout.wait.short')}</span>`}</div>`
-      : sc.job ? html`<div class="row" style="margin-top:0"><span class="tag o">${t('scout.' + SCOUTS[sc.job.tier].id)} · ${left(sc.job.until)}</span>${store.db.rewards.boosts > 0 ? html`<button class="btn sm ghost" data-boost="scout">⚡ ${t('mng.boost')}</button>` : ''}</div>`
+      : sc.job ? html`<div class="row" style="margin-top:0"><span class="tag o">${t('scout.' + SCOUTS[sc.job.tier].id)} · ${t('cal.left', { x: leftText(sc.job.left ?? 7) })}</span>${store.db.rewards.boosts > 0 ? html`<button class="btn sm ghost" data-boost="scout">⚡ ${t('mng.boost')}</button>` : ''}</div>`
       : html`<div style="max-width:220px">${sel(t('scout.pos'), 'scPos', [['', t('scout.any')], ...POS_ORDER.map((x) => [x, t('pos.' + x)] as [string, string])], '')}</div>
         <div class="row">${SCOUTS.map((s2, i) => html`<button class="btn" data-scout="${i}" ${k.fm < scoutCost(i) && !(i === 0 && k.scoutFree > 0) ? raw('disabled') : ''}>${t('scout.' + s2.id)} · ${t('squad.gg')} ${s2.gg[0]}–${s2.gg[1]}<small>${i === 0 && k.scoutFree > 0 ? t('scout.free', { n: k.scoutFree }) : money(scoutCost(i))}</small></button>`)}</div>`, 'grow', t('scout.desc')))));
   } else {
@@ -130,10 +133,10 @@ export function bindRenew(root: HTMLElement, k: Career, re: (msg?: string, kind?
   for (const b of root.querySelectorAll<HTMLElement>('[data-sort]')) b.onclick = (e) => { e.stopPropagation(); const id = b.closest<HTMLElement>('[data-tbl]')!.dataset.tbl!; const s = V.sort[id]; if (s.k === b.dataset.sort) s.d = -s.d; else { s.k = b.dataset.sort!; s.d = COLS[s.k].num ? -1 : 1; } render(); };
   // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
   for (const b of root.querySelectorAll<HTMLElement>('[data-scout]')) b.onclick = async () => { const i = +b.dataset.scout!; const free = i === 0 && k.scoutFree > 0; const pos = (($('scPos') as HTMLSelectElement).value || '') as any;
-    const rows: [string, string][] = [[t('pay.cost'), free ? `${t('pay.free')} (${k.scoutFree})` : money(scoutCost(i))], [t('pay.time'), fmtLeft(scoutMs())]]; if (!free) rows.push([t('pay.cash'), money(k.fm - scoutCost(i))]);
+    const rows: [string, string][] = [[t('pay.cost'), free ? `${t('pay.free')} (${k.scoutFree})` : money(scoutCost(i))], [t('pay.time'), t('cal.w', { n: SCOUT_WEEKS })]]; if (!free) rows.push([t('pay.cash'), money(k.fm - scoutCost(i))]);
     if (!(await confirmPay(t('scout.' + SCOUTS[i].id), rows, t('pay.note.scout')))) return;
     const r = startScout(k, i, pos); if (r === 'ok') { track(store.db, { t: 'scout' }); re(t('scout.started')); } else fail(r); };
-  const askSign = (p: RosterPlayer) => confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), money(p.wage || wageFor(p.gg))]], t('pay.note.sign'));
+  const askSign = (p: RosterPlayer) => confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), mw(p.wage || wageFor(p.gg))]], t('pay.note.sign'));
   const ss = $('scSign'); if (ss) ss.onclick = async () => { const f = k.scout.found; if (!f || !canDeal(k) || !(await askSign(f))) return; if (signFound(k)) re(t('scout.signed')); };
   const sd = $('scDrop'); if (sd) sd.onclick = () => { k.scout.found = null; re(); };
   for (const b of root.querySelectorAll<HTMLElement>('[data-cacc]')) b.onclick = async () => { const o = k.tw.offers.find((x) => x.id === b.dataset.cacc); if (!o) return;
@@ -146,7 +149,7 @@ export function bindRenew(root: HTMLElement, k: Career, re: (msg?: string, kind?
   for (const b of root.querySelectorAll<HTMLElement>('[data-bdec]')) b.onclick = () => { declineBid(k, b.dataset.bdec!); re(); };
   for (const b of root.querySelectorAll<HTMLElement>('[data-unl]')) b.onclick = () => { unlist(k, b.dataset.unl!); re(); };
   for (const b of root.querySelectorAll<HTMLElement>('[data-promo]')) b.onclick = async () => { const y = k.youth.find((x) => x.id === b.dataset.promo); if (!y) return;
-    if (!(await confirmPay(`${t('youth.promote')}: ${y.name}`, [[t('pay.wage'), money(y.wage || wageFor(y.gg))]], t('pay.note.sign')))) return;
+    if (!(await confirmPay(`${t('youth.promote')}: ${y.name}`, [[t('pay.wage'), mw(y.wage || wageFor(y.gg))]], t('pay.note.sign')))) return;
     if (promoteYouth(k, y.id)) re(k.tw.open ? t('youth.promoted') : t('youth.promoted.nocup')); };
 }
 
@@ -173,7 +176,7 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
     actions = card(t('pl.actions'), html`
       ${it.ask === undefined ? html`<p class="muted small">${t('pl.notlisted.short', { club: it.club })}</p>` : ''}
       <label class="f">${t('con.years')}<select id="sgY">${Array.from({ length: Math.min(maxYears(p), 5) }, (_, i) => i + 1).map((y) => html`<option value="${y}" ${y === Math.min(3, maxYears(p)) ? raw('selected') : ''}>${t('loan.y', { n: y })}</option>`)}</select></label>
-      <label class="f">${t('cl.title')}<select id="sgC">${CLAUSES.map((x) => html`<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((marketValue(p) * x) / 10) * 10) : t('cl.none')} · ${money(Math.max(1, Math.round((p.wage || 0) * (it.ti < 0 ? FREE_WAGE : 1) * clauseWage(x) * (1 - 0.03 * (k.staff.manager || 0)))))}${t('con.perweek')}</option>`)}</select></label>
+      <label class="f">${t('cl.title')}<select id="sgC">${CLAUSES.map((x) => html`<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((marketValue(p) * x) / 10) * 10) : t('cl.none')} · ${mw(Math.max(1, Math.round((p.wage || 0) * (it.ti < 0 ? FREE_WAGE : 1) * clauseWage(x) * (1 - 0.03 * eff(k, 'manager')))))}${t('con.perweek')}</option>`)}</select></label>
       <label class="f">${t(it.ti < 0 ? 'pl.offer.free' : 'pl.offer')}${it.ti < 0 ? pct(it.ask!, [50, 60, 70, 80, 90], 'pOfferPct', 80) : pct(marketValue(p), [0, 25, 50, 70, 80, 90, 100, 110, 125, 150, 200], 'pOfferPct', it.ask !== undefined ? Math.max(25, [25, 50, 70, 80, 90, 100, 110, 125].filter((x) => (marketValue(p) * x) / 100 <= it.ask! * 0.92).pop() || 25) : 110)}</label>
       <button class="btn" id="pOffer" ${!deal ? raw('disabled') : ''}>${o ? t('pl.offer.update') : t('pl.offer.send')}</button>
       ${o ? html`<p class="muted small">${t('pl.offer.state', { fm: money(o.amount), s: t('offer.' + o.state) })}${o.state === 'counter' ? ` ${money(o.counter || 0)}` : ''}${(o.state === 'rejected' || o.why === 'wantclause') && o.why ? ' · ' + t('why.' + o.why) : ''}</p>${o.state === 'counter' ? html`<button class="btn soft" id="pCounter">${t('offer.accept')} · ${money(o.counter || 0)}</button>` : ''}` : ''}
@@ -186,7 +189,7 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
     if (p.loan.opt) foot = big('pOpt', t('loan.opt.use.short'), money(p.loan.opt), k.fm < p.loan.opt);
   } else if (c.src === 'squad') {
     const v = sellPrice(p) / 0.9; const my = Math.min(maxYears(p), 5);
-    extra = html`${card(t('con.title'), html`<p class="muted small" style="margin-top:0">${t('con.now', { s: p.end || season, w: money(p.wage || 0) })}${p.clause ? ' · ' + t('cl.short', { fm: money(p.clause) }) : ''}</p>
+    extra = html`${card(t('con.title'), html`<p class="muted small" style="margin-top:0">${t('con.now', { s: p.end || season, w: mw(p.wage || 0) })}${p.clause ? ' · ' + t('cl.short', { fm: money(p.clause) }) : ''}</p>
         <div class="filters"><label>${t('con.years')}<select id="cnY">${Array.from({ length: my }, (_, i) => i + 1).map((y) => html`<option value="${y}" ${y === Math.min(2, my) ? raw('selected') : ''}>${t('loan.y', { n: y })}</option>`)}</select></label>
         <label>${t('cl.title')}<select id="cnC">${CLAUSES.map((x) => html`<option value="${x}" ${x === 3 ? raw('selected') : ''}>${x ? money(Math.round((v0 * x) / 10) * 10) : t('cl.none')} · ${money(renewDemand(k, p, x))}${t('con.perweek')}</option>`)}</select></label></div>
         <div class="row end"><button class="btn sm" id="pRenew">${t('con.renew')}</button></div>`, '', t('con.hint'))}
@@ -216,12 +219,12 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
   }
   const id = html`<section class="card hero pid grow"><h3>${p.name}<small>${t('pos.' + p.natPos)}${it && it.club ? ' · ' + it.club : it ? ' · ' + t('pool.free') : ''}</small></h3>
       <div class="kvs">${kv(t('col.gg'), String(Math.round(p.gg)))}${kv(t('col.age'), String(p.age))}</div>
-      <div style="margin-top:6px">${dr(t('col.value'), money(marketValue(p)))}${dr(t('col.wage'), html`<span class="${overpaid(p) ? 'neg' : ''}">${money(p.wage || 0)}</span>`)}${dr(t('pl.fairwage'), money(wageFor(p.gg)))}${dr(t('col.trait'), p.traits.join(', ') || '–')}${p.end ? dr(t('col.end'), t('con.until', { s: p.end })) : ''}${p.clause ? dr(t('cl.title.short'), money(p.clause)) : ''}${c.src === 'squad' ? dr(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>`;
+      <div style="margin-top:6px">${dr(t('col.value'), money(marketValue(p)))}${dr(t('col.wage'), html`<span class="${overpaid(p) ? 'neg' : ''}">${mw(p.wage || 0)}</span>`)}${dr(t('pl.fairwage'), mw(wageFor(p.gg)))}${dr(t('col.trait'), p.traits.join(', ') || '–')}${p.end ? dr(t('col.end'), t('con.until', { s: p.end })) : ''}${p.clause ? dr(t('cl.title.short'), money(p.clause)) : ''}${c.src === 'squad' ? dr(t('col.fat'), String(Math.round(p.fatigue))) : ''}</div></section>`;
   return { title: p.name, tabs: careerTabs('renew'), onTab: onCareerTab, foot, html: html`<div class="lay player">${pane('', id)}${pane('', cmp, extra)}${pane('p-act', actions)}</div>`, after: () => {
     const back = (msg: string) => { save(); toast(msg, 'ok'); go('career', { tab: 'renew' }); }; const fail = (r: string) => toast(t('mng.err.' + r), 'err');
     const sg = () => ({ y: +(($('sgY') as HTMLSelectElement | null)?.value || 3), c: +(($('sgC') as HTMLSelectElement | null)?.value || 3) });
     // para cikan ya da geri alinamayan islem once sorulur (karar 19 Aralik 2026)
-    const seasons = (n: number) => t('pay.seasons', { n }); const wageRow: [string, string] = [t('pay.wage'), money(Math.round((p.wage || wageFor(p.gg)) * (it && it.ti < 0 ? FREE_WAGE : 1)))];
+    const seasons = (n: number) => t('pay.seasons', { n }); const wageRow: [string, string] = [t('pay.wage'), mw(Math.round((p.wage || wageFor(p.gg)) * (it && it.ti < 0 ? FREE_WAGE : 1)))];
     const pb = $('pBuy'); if (pb && it) pb.onclick = async () => { const y = sg().y, cl = sg().c; const fee = it.ask || 0;
       if (!(await confirmPay(`${t(it.ti < 0 ? 'pl.sign' : 'pl.buy')}: ${p.name}`, [[t(it.ti < 0 ? 'pay.fee.sign' : 'pay.fee.transfer'), money(fee)], wageRow, [t('pay.years'), seasons(y)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
       const r = buyNow(k, p.id, y, cl); if (r === 'ok') { track(store.db, { t: 'market' }); back(t('mng.bought')); } else fail(r); };
@@ -236,16 +239,16 @@ register('player', (c: { id: string; src: 'pool' | 'squad' | 'scout'; cmp?: stri
     const prl = $('pRelease'); if (prl) prl.onclick = async () => { if (!(await confirmBox(t('pl.release.confirm', { name: p.name, fm: money(severance(k, p)) }), t('pl.release.btn'), true))) return; const r = releasePlayer(k, p.id); if (r === 'ok') back(t('pl.released')); else fail(r); };
     const pn = $('pNfs') as HTMLInputElement | null; if (pn) pn.onchange = () => { p.nfs = pn.checked; if (p.nfs) k.tw.listings = k.tw.listings.filter((l) => l.id !== p.id || l.ask > 0 || l.loan); save(); };
     const pu = $('pUnlist'); if (pu) pu.onclick = () => { unlist(k, p.id); save(); render(); };
-    const ps = $('pSign'); if (ps) ps.onclick = async () => { if (!canDeal(k) || !(await confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), money(p.wage || wageFor(p.gg))]], t('pay.note.sign')))) return; if (signFound(k)) back(t('scout.signed')); };
+    const ps = $('pSign'); if (ps) ps.onclick = async () => { if (!canDeal(k) || !(await confirmPay(`${t('pl.sign')}: ${p.name}`, [[t('pay.wage'), mw(p.wage || wageFor(p.gg))]], t('pay.note.sign')))) return; if (signFound(k)) back(t('scout.signed')); };
     const pcl = $('pClause'); if (pcl && it) pcl.onclick = async () => { if (!(await confirmBox(t('cl.confirm', { name: p.name, fm: money(p.clause || 0) }), t('cl.title')))) return; const r = payClause(k, it.ti, p.id); if (r === 'ok') { track(store.db, { t: 'market' }); back(t('mng.bought')); } else fail(r); };
     const plo = $('pLoan'); if (plo) plo.onclick = async () => { const x = readTerms('lr', v0);
-      if (!(await confirmPay(`${t('loan.req')}: ${p.name}`, [[t('pay.loanfee'), money(x.fee)], [t('pay.wage'), money(Math.round(((p.wage || 0) * x.terms.share) / 100))], [t('pay.years'), seasons(x.terms.years)]], t('pay.note.offer')))) return;
+      if (!(await confirmPay(`${t('loan.req')}: ${p.name}`, [[t('pay.loanfee'), money(x.fee)], [t('pay.wage'), mw(Math.round(((p.wage || 0) * x.terms.share) / 100))], [t('pay.years'), seasons(x.terms.years)]], t('pay.note.offer')))) return;
       if (sendLoanOffer(k, p.id, x.fee, x.terms) === 'ok') { save(); toast(t('loan.sent', { fm: money(x.fee) }), 'ok'); render(); } };
     const pop = $('pOpt'); if (pop) pop.onclick = async () => { const fee = (p.loan && p.loan.opt) || 0;
       if (!(await confirmPay(`${t('pl.buy')}: ${p.name}`, [[t('pay.option'), money(fee)], [t('pay.cash'), money(k.fm - fee)]], t('pay.note.sign')))) return;
       const r = exerciseOption(k, p.id); if (r === 'ok') { save(); toast(t('mng.bought'), 'ok'); render(); } else fail(r); };
     const prn = $('pRenew'); if (prn) prn.onclick = async () => { const y = +($('cnY') as HTMLSelectElement).value, cl = +($('cnC') as HTMLSelectElement).value;
-      if (!(await confirmPay(`${t('con.renew')}: ${p.name}`, [[t('pay.wage'), `${money(p.wage || 0)} → ${money(renewDemand(k, p, cl))}`], [t('pay.years'), seasons(y)]], t('pay.note.renew')))) return;
+      if (!(await confirmPay(`${t('con.renew')}: ${p.name}`, [[t('pay.wage'), `${mw(p.wage || 0)} → ${mw(renewDemand(k, p, cl))}`], [t('pay.years'), seasons(y)]], t('pay.note.renew')))) return;
       if (renew(k, p.id, y, cl)) { save(); toast(t('con.renewed'), 'ok'); render(); } };
     const pll = $('pLoanList'); if (pll) pll.onclick = () => { const x = readTerms('lo', v0); if (listLoan(k, p.id, x.fee, x.terms) === 'ok') { save(); toast(t('loan.listed.toast'), 'ok'); render(); } };
     const pm = $('pCmp') as HTMLSelectElement | null; if (pm) pm.onchange = () => go('player', { ...c, cmp: pm.value });

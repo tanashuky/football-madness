@@ -1,7 +1,7 @@
 import { addLedger } from './career.js';
-import { FREE_WAGE, ROSTER_MAX, fixLineup, freeNumber, genYouths, mkPlayer, sell, signFee } from './manage.js';
+import { FREE_WAGE, ROSTER_MAX, eff, fixLineup, freeNumber, genYouths, idleWeek, mkPlayer, sell, signFee } from './manage.js';
 import { loanBids, loanIn, loanOut, loanVerdict, sign, wantsClause } from './contracts.js';
-import { bidOnListings, botWeek, botsIncome, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
+import { bidOnListings, botWeek, botsIncome, botsUpkeep, ensureBots, moveToBot, round10, takeFromBot, verdict } from './bots.js';
 export const FREE_SIZE = 14, WEEKS = { pre: 4, mid: 2 };
 const rnd = (a, b) => a + Math.random() * (b - a);
 // serbest futbolcular: kulubu olmayanlar. Havuzun geri kalani bot kuluplerin kadrolaridir (simule havuz yok).
@@ -229,7 +229,7 @@ function resolve(c) {
         }
         else if (o.amount >= min * 0.6) {
             o.state = 'counter';
-            o.counter = round10(Math.max(min, ((min + ask) / 2) * (1 - 0.02 * (c.staff.manager || 0))));
+            o.counter = round10(Math.max(min, ((min + ask) / 2) * (1 - 0.02 * eff(c, 'manager'))));
         } // menajer karsi teklifi asagi ceker // alt limitin altinda: kulup arada bir fiyat ister
         else {
             o.state = 'rejected';
@@ -256,6 +256,8 @@ function resolve(c) {
             unlist(c, l.id);
     }
 }
+// donem haftasi da takvim haftasidir (20 Aralik): antrenman programi islenir, insaat ve scout ilerler, hafta macsiz kapanir; botlar haftalik giderini oder
+function windowWeek(c) { idleWeek(c); botsUpkeep(c); }
 const awaiting = (c) => c.tw.offers.some((o) => o.state === 'counter') || c.tw.listings.some((l) => !!l.offer);
 // "Sonraki hafta": cevaplar gelir, botlar hareket eder; son haftadan sonra kapanis gunu; kapanis gununden sonra donem biter
 export function nextWeek(c) {
@@ -267,6 +269,7 @@ export function nextWeek(c) {
         return 'closed';
     }
     resolve(c);
+    windowWeek(c);
     if (tw.week >= tw.weeks) {
         bidOnListings(c);
         loanBids(c);
@@ -293,6 +296,8 @@ export function skipWindow(c) {
         return 'closed';
     }
     resolve(c);
+    for (let w = tw.week; w <= tw.weeks; w++)
+        windowWeek(c);
     for (let w = tw.week; w < tw.weeks; w++)
         botWeek(c, tw.weeks - w >= 2);
     tw.week = tw.weeks;
